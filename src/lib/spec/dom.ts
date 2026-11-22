@@ -19,7 +19,7 @@ export function section(root: ParentNode, title: string): Sec | null {
   const nodes: HTMLElement[] = [];
   for (let n = head.nextElementSibling as HTMLElement | null; n; n = n.nextElementSibling as HTMLElement | null) {
     const t = txt(n);
-    if (HEADS.some((h) => t.startsWith(h))) break;
+    if (t.length < 260 && HEADS.some((h) => t.startsWith(h))) break;
     nodes.push(n);
   }
   return { head, nodes };
