@@ -1661,7 +1661,9 @@ export const api = {
     request<{ message: string }>("/api/referral/redeem", "POST", { code }, token),
 
   savedSalons: (token: string) =>
-    request<number[]>("/api/customer/favorites", "GET", undefined, token).catch(() => [] as number[]),
+    request<unknown[]>("/api/customer/favorites", "GET", undefined, token)
+      .then((rows) => rows.map((r) => (r && typeof r === "object" ? ((r as Record<string, unknown>).business_id ?? (r as Record<string, unknown>).businessId ?? (r as Record<string, unknown>).id) : r)).filter((x) => x != null) as (string | number)[])
+      .catch(() => [] as (string | number)[]),
 
   toggleSaved: (token: string, businessId: Id, saved: boolean) =>
     request<void>(

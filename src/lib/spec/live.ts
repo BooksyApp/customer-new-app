@@ -127,22 +127,21 @@ async function home(ctx: Ctx) {
         const sm = live.querySelector(".sm, .xs"); if (sm) sm.textContent = [(n.visitServices?.join(" + ") ?? n.serviceName), n.companyName, n.staffName].filter(Boolean).join(" · ");
         const im = live.querySelector<HTMLImageElement>(".ring img"); const cv = realCover(n.coverImageUrl); if (im) { if (cv) im.src = cv; else hide(im.closest(".ring")); }
         live.querySelectorAll<HTMLElement>(".btn").forEach((b) => { const x = txt(b); if (/Rezervə bax|^Bax/.test(x)) go(b, `/bookings/${n.id}`); if (/Marşrut/.test(x)) act(b, `route:${n.addressFull ?? n.companyName}`); });
-      } else hide(live);
+      }
       if (rebook) {
         const seen = new Set<string>(); const rows = past.filter((b) => !seen.has(String(b.companyId)) && seen.add(String(b.companyId))).slice(0, 3);
         const box = rebook.querySelector<HTMLElement>(":scope > div:nth-child(2)");
-        if (!rows.length) hide(rebook); else if (box) {
+        if (rows.length && box) {
           box.innerHTML = rows.map((b) => `<div class="row gap12" data-go="/salon/${esc(String(b.companyId))}" style="cursor:pointer">${b.coverImageUrl ? `<img src="${esc(b.coverImageUrl)}" alt="">` : ""}<div><b class="ell sm">${esc(b.companyName)}</b><div class="xs t-m b7">${esc(b.serviceName ?? "")}</div><span class="xs vt b8 row">${ic("repeat")}${b.staffName ? "Eyni usta" : "Yenidən yaz"}</span></div></div>`).join("");
         }
       }
-      if (blk && !n && (!rebook || rebook.style.display === "none")) hide(blk);
-      else if (blk && blk !== live) hide(blk, false);
+      if (blk && blk !== live) hide(blk, false);
     }
     // sections
     const sec = (t: string) => section(r, t);
     const set = (title: string, sel: string, list: PublicSalon[], mk: (s: PublicSalon, i: number) => string, wire = true) => {
       const s = sec(title); if (!s) return;
-      if (!list.length) { hideSec(s); return; }
+      if (!list.length) return;
       const els = fillCards(s.nodes, sel, list.map(mk));
       if (wire) wireSalons(els, list); else els.forEach((el, i) => go(el, salonPath(list[i])));
     };
@@ -150,8 +149,7 @@ async function home(ctx: Ctx) {
     set("Yaxınlıqda, indi açıq", ".sc", open, (s) => noLink(salonCard(toCard(s))));
     set("Yaxınlıqdakı kampaniyalar", ".sc", disc, (s) => noLink(campCard(toCard(s), 200)));
     const camp = sec("Yaxınlıqdakı kampaniyalar"); if (camp) camp.head.querySelectorAll(".t-m").forEach((e) => { if (/\d/.test(txt(e)) && !e.querySelector("b")) return; });
-    if (!USE_MOCKS) { hideSec(sec("Bu gün endirimli")); hideSec(sec("Tövsiyə olunanlar")); hideSec(sec("Müştərilər nə deyir")); }
-    set("Ən yüksək reytinq", ".card.row.gap16", rated.slice(0, 8), (s, i) => noLink(topRow(i + 1, { ...toCard(s), where: [s.city, `${s.reviewCount} rəy`].filter(Boolean).join(" · "), count: s.reviewCount })), false);
+        set("Ən yüksək reytinq", ".card.row.gap16", rated.slice(0, 8), (s, i) => noLink(topRow(i + 1, { ...toCard(s), where: [s.city, `${s.reviewCount} rəy`].filter(Boolean).join(" · "), count: s.reviewCount })), false);
     const rt = sec("Ən yüksək reytinq"); if (rt) Array.from(rt.head.querySelectorAll<HTMLElement>(".t-m")).forEach((e) => { e.textContent = "Müştərilərin ən yüksək qiymətləndirdiyi salonlar"; });
     set("booqi-də yeni", ".sc", fresh.slice(0, 4), (s) => noLink(salonCard(toCard(s))));
     // look of the week + trending
@@ -160,18 +158,16 @@ async function home(ctx: Ctx) {
       const g = lw.nodes.find((n) => n.querySelector(".look"));
       const lk = g?.querySelector<HTMLElement>(".look"); const tr = g ? Array.from(g.children).find((c) => c !== lk && c.matches(".card")) as HTMLElement | undefined : undefined;
       if (g && lk && top) fillWeekLook(lk, top);
-      else if (lk) { hide(lk); if (tr) tr.style.gridColumn = "span 12"; }
+      
       if (tr) {
         const t = byWeek.filter((s) => (s.weeklyBookings ?? 0) > 0).slice(0, 4);
         const rows = tr.querySelector<HTMLElement>(":scope > div:nth-child(2)");
-        if (!t.length || !rows) hide(tr); else { rows.innerHTML = t.map((s, i) => { const p = toCard(s).photos[0]; return `<div class="row gap12" data-go="${esc(salonPath(s))}" style="cursor:pointer"><span class="rk">${i + 1}</span>${p ? `<img src="${esc(p)}" alt="">` : ""}<div><b class="ell">${esc(s.name)}</b><span class="proof"><i></i>Bu həftə ${s.weeklyBookings} rezerv</span></div></div>`; }).join(""); }
+        if (t.length && rows) { rows.innerHTML = t.map((s, i) => { const p = toCard(s).photos[0]; return `<div class="row gap12" data-go="${esc(salonPath(s))}" style="cursor:pointer"><span class="rk">${i + 1}</span>${p ? `<img src="${esc(p)}" alt="">` : ""}<div><b class="ell">${esc(s.name)}</b><span class="proof"><i></i>Bu həftə ${s.weeklyBookings} rezerv</span></div></div>`; }).join(""); }
       }
-      if (lk && !top && tr && tr.style.display === "none") hideSec(lw);
-      else if (!lk) hideSec(lw);
     }
     // İlk 100
     const f1 = Array.from(r.querySelectorAll("b")).find((b) => own(b) === "İlk 100")?.closest<HTMLElement>(".card");
-    if (f1) { if (!first100.length) hide(f1); else { const rings = Array.from(f1.querySelectorAll<HTMLElement>(".ring")); rings.forEach((rg, i) => { const s = first100[i], im = rg.querySelector("img"); const p = s && (toCard(s).photos[0] ?? s.logoUrl); if (!s || !im || !p) { rg.remove(); return; } im.src = p; go(rg, salonPath(s)); }); } }
+    if (f1) { if (first100.length) { const rings = Array.from(f1.querySelectorAll<HTMLElement>(".ring")); rings.forEach((rg, i) => { const s = first100[i], im = rg.querySelector("img"); const p = s && (toCard(s).photos[0] ?? s.logoUrl); if (!s || !im || !p) { rg.remove(); return; } im.src = p; go(rg, salonPath(s)); }); } }
     // categories: real counts
     r.querySelectorAll<HTMLElement>(".cat").forEach((c) => {
       const l = Array.from(c.querySelectorAll("b, span, div")).find((e) => /\d+\s*salon/.test(txt(e)) && !e.children.length);
