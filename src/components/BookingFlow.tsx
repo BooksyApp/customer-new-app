@@ -133,6 +133,8 @@ export function BookingFlow({ profile: p }: { profile: PublicSalonProfile }) {
       const desk = !!r.closest(".dsk");
       // header / back / close
       r.querySelectorAll(".hd > div:nth-child(2) .t-m, .row.sp > div .xs.t-m, .row.sp > div > .xs").forEach((e) => { if (/Mirvari/.test(e.textContent ?? "") || /Son addım|Mirvari/.test(e.textContent ?? "")) e.textContent = p.name; });
+      r.querySelectorAll<HTMLElement>(".sm, .xs, .t-m").forEach((e) => { if (!e.children.length && /^\d+ xidmət · /.test((e.textContent ?? "").trim()) && sel.length) e.textContent = `${sel.length} xidmət · ${dur(sumMin)}`; });
+      if (email || name) r.querySelectorAll<HTMLElement>(".row.sp.xs > span:first-child").forEach((e) => { if (/@mail\.az/.test(e.textContent ?? "")) e.textContent = [name, email].filter(Boolean).join(" · "); });
       r.querySelectorAll(".circ").forEach((c) => { if (c.querySelector("use[href='#i-back']")) act(c, "back"); });
       r.querySelectorAll(".btn").forEach((b) => { if ((b.textContent ?? "").trim() === "Bağla") act(b, "close"); });
       // basket (.bsk with .li) — desktop right column
@@ -206,7 +208,7 @@ export function BookingFlow({ profile: p }: { profile: PublicSalonProfile }) {
         }
         const fld = r.querySelector<HTMLElement>("label.fld b.ph");
         if (fld && !fld.querySelector("input")) { fld.innerHTML = `<input data-note value="" placeholder="${esc(fld.textContent ?? "")}" maxlength="300" style="width:100%;background:transparent;font:inherit;color:inherit;border:0;outline:0">`; fld.classList.remove("ph"); }
-        const you = r.querySelector(".card .row.gap12 > div:last-child"); if (you && name) you.innerHTML = `<b>${esc(name)}</b><div class="sm t-m">${esc(email ?? "")}</div>`;
+        const you = r.querySelector(".card .row.gap12 > div:last-child"); if (you && (name || email)) you.innerHTML = `<b>${esc(name || email || "")}</b>${name ? `<div class="sm t-m">${esc(email ?? "")}</div>` : ""}`;
         if (err) { const c = r.querySelector(".btn-v.w"); if (c && !r.querySelector("[data-err]")) c.insertAdjacentHTML("afterend", `<div data-err class="xs" style="color:#e83e63;margin-top:8px;font-weight:700">${esc(err)}</div>`); }
       }
       if (fid === "W20") {

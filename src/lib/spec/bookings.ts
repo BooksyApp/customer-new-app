@@ -139,7 +139,7 @@ function renderDetail(ctx: Ctx) {
         card.querySelectorAll<HTMLElement>(".hr").forEach((h) => hide(h, !can));
       }
     } else {
-      const live = r.querySelector<HTMLElement>(".live"); if (live) { fillLive(live, b); live.querySelectorAll<HTMLElement>(".btn").forEach((x) => { if (/Gecikirəm/.test(txt(x))) { if (dayDiff(b.startAt) === 0 && canCancel(b)) act(x, "openlate"); else hide(x); } }); }
+      const live = r.querySelector<HTMLElement>(".live"); if (live) { fillLive(live, b); live.querySelectorAll<HTMLElement>(".btn").forEach((x) => { if (/Gecikirəm/.test(txt(x))) { if (dayDiff(b.startAt) === 0 && canCancel(b)) act(x, "openlate"); else if (canCancel(b)) { x.textContent = "Dəyiş / ləğv et"; act(x, "openresched"); } else hide(x); } }); }
       r.querySelectorAll<HTMLElement>(".segc").forEach((e) => hide(e));
       const t = r.querySelector(".ttl"); if (t) t.textContent = STATUS[b.status] ? `${STATUS[b.status]}` : "Rezerv";
     }
