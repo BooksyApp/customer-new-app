@@ -26,12 +26,21 @@ export function section(root: ParentNode, title: string): Sec | null {
 }
 export const hideSec = (s: Sec | null, on = true) => { if (!s) return; hide(s.head, on); s.nodes.forEach((n) => hide(n, on)); };
 
+/** Turns `old` into `nu` IN PLACE: same element (so the block never leaves the page), attributes and children taken from `nu`. */
+export function morph(old: HTMLElement, nu: HTMLElement): HTMLElement {
+  if (old.tagName !== nu.tagName) { old.replaceWith(nu); return nu; }
+  for (const a of Array.from(old.attributes)) if (a.name !== "data-pending" && !nu.hasAttribute(a.name)) old.removeAttribute(a.name);
+  for (const a of Array.from(nu.attributes)) if (old.getAttribute(a.name) !== a.value) old.setAttribute(a.name, a.value);
+  old.replaceChildren(...Array.from(nu.childNodes));
+  return old;
+}
+
 /** Replace the cards matched by `sel` inside the nodes with `html[i]`; surplus cards (and their width wrappers) are removed. */
 export function fillCards(nodes: HTMLElement[], sel: string, html: string[]): HTMLElement[] {
   const cards = nodes.flatMap((n) => (n.matches(sel) ? [n] : Array.from(n.querySelectorAll<HTMLElement>(sel))));
   const out: HTMLElement[] = [];
   cards.forEach((c, i) => {
-    if (i < html.length) { const t = document.createElement("template"); t.innerHTML = html[i].trim(); const el = t.content.firstElementChild as HTMLElement; c.replaceWith(el); out.push(el); return; }
+    if (i < html.length) { const t = document.createElement("template"); t.innerHTML = html[i].trim(); const el = t.content.firstElementChild as HTMLElement; out.push(morph(c, el)); return; }
     if (USE_MOCKS) return; // frame's own sample card stays so the section keeps its shape
     const w = c.parentElement;
     if (w && !nodes.includes(w) && w.querySelectorAll(sel).length === 1 && w.children.length === 1) w.remove(); else c.remove();

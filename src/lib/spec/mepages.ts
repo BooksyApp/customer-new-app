@@ -4,7 +4,7 @@
  * [data-slot] blocks and [data-f] fields; buttons carry data-w and are wired here.
  */
 import { api, ApiError, assetUrl, type CustomerBooking } from "@/lib/api";
-import { accountApi } from "@/lib/api-account";
+import { accountApi, type Payment } from "@/lib/api-account";
 import { messagingApi, MESSAGE_MAX, type MessagingThread } from "@/lib/api-messaging";
 import { CUSTOMER_CATEGORIES, supportApi, type TicketCategory, type TicketStatus } from "@/lib/api-support";
 import { apiBase } from "@/lib/api";
@@ -69,7 +69,23 @@ async function profile(ctx: MeCtx, r: HTMLElement) {
   const split = (me.fullName ?? "").split(" ");
   const get = mountF(r, { firstName: me.firstName ?? split[0] ?? "", lastName: me.lastName ?? (me.firstName ? "" : split.slice(1).join(" ")), phone: me.phone ?? "", email: me.email, curPass: "", newPass: "" }, { dis: ["email"], pw: ["curPass", "newPass"] });
   $$(r, ".be").forEach((b) => b.remove());
-  $$(r, '[data-w="photo"]').forEach((b) => hide(b));
+  const photoBtn = r.querySelector<HTMLElement>('[data-w="photo"]');
+  if (photoBtn) {
+    const ring = photoBtn.closest(".card")?.querySelector<HTMLElement>(".ring");
+    const rm = el(`<span class="xs t-m" role="button" tabindex="0" style="margin-left:12px;cursor:pointer;text-decoration:underline">Sil</span>`);
+    const paint = (url: string | null | undefined) => { if (!ring) return; const u = assetUrl(url ?? null); ring.innerHTML = u ? `<img src="${esc(u)}${u.includes("?") ? "&" : "?"}w=320" alt="" style="width:72px;height:72px;border-radius:50%;object-fit:cover">` : initial(ctx.name, 72); rm.style.display = u ? "" : "none"; };
+    photoBtn.after(rm);
+    const input = document.createElement("input"); input.type = "file"; input.accept = "image/jpeg,image/png"; input.hidden = true; photoBtn.after(input);
+    click(photoBtn, () => input.click());
+    input.addEventListener("change", async () => {
+      const f = input.files?.[0]; input.value = ""; if (!f) return;
+      if (f.size > 5 * 1024 * 1024 || !/^image\/(jpeg|png)$/.test(f.type)) { note(photoBtn, "Şəkil JPEG və ya PNG olmalı, 5 MB-dan çox olmamalıdır.", true); return; }
+      busy(photoBtn, true);
+      try { const p = await accountApi.setPhoto(ctx.tok, f); paint(p.photoUrl); note(photoBtn, "Şəkil yeniləndi ✓"); } catch { note(photoBtn, "Şəkil yüklənmədi. Yenidən cəhd edin.", true); } finally { busy(photoBtn, false); }
+    });
+    click(rm, async () => { try { await accountApi.removePhoto(ctx.tok); paint(null); note(photoBtn, "Şəkil silindi."); } catch { note(photoBtn, "Şəkil silinmədi.", true); } });
+    paint(me.photoUrl);
+  }
   const save = r.querySelector<HTMLElement>('[data-w="save"]')!;
   click(save, async () => {
     if (!get("firstName")) { note(save, "Adı yazın.", true); return; }
@@ -118,7 +134,9 @@ async function settings(ctx: MeCtx, r: HTMLElement) {
   try {
     const c = await api.getConsent(ctx.tok) as unknown as Record<string, boolean>;
     tgs.forEach((t) => { const on = !!c[t.dataset.k!]; t.classList.toggle("off", !on); t.setAttribute("aria-checked", String(on)); t.setAttribute("role", "switch"); t.setAttribute("tabindex", "0"); t.style.cursor = "pointer";
-      const flip = () => { const nxt = t.classList.contains("off"); t.classList.toggle("off", !nxt); t.setAttribute("aria-checked", String(nxt)); void api.updateConsent(ctx.tok, { [t.dataset.k!]: nxt } as never).catch(() => { t.classList.toggle("off", nxt); t.setAttribute("aria-checked", String(!nxt)); }); };
+      const flip = () => { const nxt = t.classList.contains("off"); t.classList.toggle("off", !nxt); t.setAttribute("aria-checked", String(nxt)); void api.updateConsent(ctx.tok, { [t.dataset.k!]: nxt } as never).catch(() => { t.classList.toggle("off", nxt); t.setAttribute("aria-checked", String(!nxt)); });
+        // the same switch also drives the per-type choice the senders read: salon news by e-mail, reminders by SMS
+        void accountApi.updateNotificationPrefs(ctx.tok, t.dataset.k === "allowMarketingEmails" ? { SALON_NEWS: { email: nxt } } : { BOOKING_REMINDER: { sms: nxt }, SALON_NEWS: { sms: nxt } }).catch(() => undefined); };
       t.addEventListener("click", flip); t.addEventListener("keydown", (k) => { if ((k as KeyboardEvent).key === "Enter" || (k as KeyboardEvent).key === " ") { k.preventDefault(); flip(); } }); });
   } catch { tgs.forEach((t) => { const row = t.closest(".card"); if (row) row.innerHTML = `<div class="sm t-m" style="padding:14px 0">Bildiriş ayarları yüklənmədi.</div>`; }); }
 }
@@ -130,7 +148,7 @@ async function payments(ctx: MeCtx, r: HTMLElement) {
   const sid = new URLSearchParams(location.search).get("card_setup");
   if (sid) { try { await accountApi.finishCardSetup(ctx.tok, sid); } catch { /* shown by the list below */ } history.replaceState(null, "", location.pathname); }
   const cardsBox = r.querySelector<HTMLElement>('[data-slot="cards"]')!, histBox = r.querySelector<HTMLElement>('[data-slot="history"]')!;
-  $$(r, ".be").forEach((b) => b.parentElement && /Qəbz/.test(txt(b.parentElement)) ? b.parentElement.remove() : undefined);
+  $$(r, ".be").forEach((b) => b.remove());
   const drawCards = async () => {
     const cards = await accountApi.cards(ctx.tok).catch(() => null);
     cardsBox.innerHTML = cards === null ? `<div class="sm t-m" style="padding:16px 0">Kartlar yüklənmədi.</div>` : cards.length ? cards.map(cardRow).join(LINE) : empty("wallet", "Saxlanılmış kart yoxdur", "Kartı yalnız depozit istəyən salonlar üçün saxlamaq lazımdır. İstəsəniz, indi əlavə edin.");
@@ -143,9 +161,22 @@ async function payments(ctx: MeCtx, r: HTMLElement) {
   const add = r.querySelector<HTMLElement>('[data-w="addcard"]')!;
   click(add, async () => { busy(add, true); try { const u = `${location.origin}/me/payments`; const s = await accountApi.startCardSetup(ctx.tok, `${u}?card_setup={CHECKOUT_SESSION_ID}`, u); location.href = s.url; } catch (x) { note(add, errText(x, "Kart əlavə etmə açılmadı."), true); busy(add, false); } });
   await drawCards();
-  const books = await api.myBookings(ctx.tok).catch(() => null);
-  const paid = (books ?? []).filter((b: CustomerBooking) => b.status === "COMPLETED" && (b.priceAfterDiscount ?? b.price ?? 0) > 0).sort((a, b) => b.startAt.localeCompare(a.startAt)).slice(0, 20);
-  histBox.innerHTML = books === null ? `<div class="sm t-m" style="padding:16px 0">Tarixçə yüklənmədi.</div>` : paid.length ? paid.map((b) => `<div class="row gap12" style="padding:14px 0"><div style="flex:1;min-width:0"><b class="ell" style="display:block">${esc(b.companyName)}</b><div class="xs t-m b7">${dShort(b.startAt)} · ${esc(b.serviceName ?? "")}</div></div><div style="text-align:right"><b>${fmt(b.priceAfterDiscount ?? b.price ?? 0)} ${cur(b.currency)}</b><div class="xs t-m b7">Salonda ödənilib</div></div></div>`).join(LINE) : empty("cash", "Hələ ödəniş yoxdur", "Tamamlanmış görüşləriniz burada görünəcək.", `<a class="btn btn-v s" href="/search" style="margin-top:14px">Salon tap</a>`);
+  const payRow = (p: Payment) => `<div class="row gap12" style="padding:14px 0"><div style="flex:1;min-width:0"><b class="ell" style="display:block">${esc(p.salonName)}</b><div class="xs t-m b7">${dShort(p.paidAt)} · ${esc(p.serviceName ?? "")}</div></div><div style="text-align:right"><b>${fmt(p.amount)} ${cur(p.currency ?? undefined)}</b><div class="xs t-m b7">${{ SALON: "Salonda ödənilib", CARD_DEPOSIT: "Kartla ödənilib", GIFT_CARD: "Hədiyyə kartı ilə", POINTS: "Xallarla" }[p.method] ?? ""}</div><div class="xs vt" role="button" tabindex="0" data-receipt="${esc(p.receiptUrl)}" style="cursor:pointer;margin-top:2px">Qəbz</div></div></div>`;
+  let page = 0; const rows: string[] = [];
+  const drawHist = async () => {
+    const res = await accountApi.payments(ctx.tok, page).catch(() => null);
+    if (res === null && page === 0) { histBox.innerHTML = `<div class="sm t-m" style="padding:16px 0">Tarixçə yüklənmədi.</div>`; return; }
+    if (res) rows.push(...res.items.map(payRow));
+    histBox.innerHTML = rows.length ? rows.join(LINE) + (res?.hasMore ? `<div style="text-align:center;padding:12px 0"><span class="btn btn-ol s" role="button" tabindex="0" data-more>Daha çox</span></div>` : "") : empty("cash", "Hələ ödəniş yoxdur", "Tamamlanmış görüşləriniz burada görünəcək.", `<a class="btn btn-v s" href="/search" style="margin-top:14px">Salon tap</a>`);
+  };
+  histBox.addEventListener("click", async (e) => {
+    const t = e.target as HTMLElement;
+    if (t.closest("[data-more]")) { page += 1; await drawHist(); return; }
+    const rc = t.closest<HTMLElement>("[data-receipt]"); if (!rc) return;
+    const tab = window.open("", "_blank"); busy(rc, true);
+    try { await accountApi.openReceipt(ctx.tok, rc.dataset.receipt!, tab); } catch { note(histBox, "Qəbz açılmadı. Yenidən cəhd edin.", true); } finally { busy(rc, false); }
+  });
+  await drawHist();
 }
 
 // ---------------------------------------------------------------- W33 gift cards

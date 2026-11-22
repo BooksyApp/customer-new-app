@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useRef } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 
 import { hubHref } from "@/lib/hub";
 import { api, salonPath, type PublicSalon } from "@/lib/api";
@@ -44,11 +44,15 @@ function Inner({ id }: { id: string }) {
   const path = usePathname();
   const q = (sp.get("q") ?? "").trim();
   const fkey = sp.get("f") ?? "";
+  const [vp, setVp] = useState(() => (typeof window !== "undefined" && window.matchMedia("(max-width:899px)").matches ? "m" : "d"));
+  useEffect(() => { const mq = window.matchMedia("(max-width:899px)"); const h = () => setVp(mq.matches ? "m" : "d"); mq.addEventListener("change", h); return () => mq.removeEventListener("change", h); }, []);
   const ran = useRef(""); // the data jobs run once per (page, query, filters, signed-in state): effect re-runs from identity changes must not re-render blocks
   const xkey = sp.toString();
   useEffect(() => {
     if (!ready) return;
-    const roots = Array.from(document.querySelectorAll<HTMLElement>(`[data-spec="${id}"]`));
+    // Only the frame that is on screen (dsk >= 900px, mob below) is hydrated: the twin is display:none and does zero work, loads zero images.
+    const roots = Array.from(document.querySelectorAll<HTMLElement>(`[data-spec="${id}"]`)).filter((r) => r.getClientRects().length > 0);
+    if (!roots.length) return;
     const go = (el: Element | null | undefined, href: string) => { if (!el || !href) return; el.setAttribute("data-go", href); el.setAttribute("tabindex", "0"); el.setAttribute("role", "link"); (el as HTMLElement).style.cursor = "pointer"; };
     const act = (el: Element | null | undefined, a: string) => { if (!el) return; el.setAttribute("data-act", a); el.setAttribute("tabindex", "0"); el.setAttribute("role", "button"); (el as HTMLElement).style.cursor = "pointer"; };
     const here = () => location.pathname + location.search;
@@ -118,7 +122,7 @@ function Inner({ id }: { id: string }) {
     const live = true; // jobs outlive effect re-runs (see jkey)
     const ctx: Ctx = { id, roots, token: token || null, name, q, f: fkey ? fkey.split(",") : [], param: path.split("/").filter(Boolean)[1] ?? null, router, here: here() };
     const jobs: Promise<unknown>[] = [];
-    const jkey = `${id}|${q}|${fkey}|${token || ""}|${path}`; const again = ran.current === jkey; ran.current = jkey;
+    const jkey = `${id}|${q}|${fkey}|${token || ""}|${path}|${vp}`; const again = ran.current === jkey; ran.current = jkey;
     if (again) { /* already hydrated for this key */ } else {
     if (id === "W14") jobs.push(hydrateMe(ctx));
     if (id === "W15") jobs.push(hydrateGift(ctx));

@@ -9,7 +9,7 @@ import { realCover } from "@/lib/format";
 import { openStory } from "@/components/StoryViewer";
 import { brandFallback, initialsFallback } from "@/lib/brandFallback";
 import { USE_MOCKS } from "@/lib/mocks";
-import { purgeSamples, act, azDate, cur, emptyCard, fanEmpty, fillBox, fillCards, fmt, go, hide, hideSec, km, own, section, txt } from "./dom";
+import { purgeSamples, act, azDate, cur, emptyCard, fanEmpty, fillBox, fillCards, morph, fmt, go, hide, hideSec, km, own, section, txt } from "./dom";
 import { giftTile } from "./account";
 import { campCard, esc, ic, salonCard, searchCard, setMob, sponCard, topRow, type Card } from "./h";
 
@@ -93,19 +93,20 @@ async function stories(ctx: Ctx) {
       const holder = box.closest<HTMLElement>(".card") ?? box.parentElement ?? box;
       if (!rows.length) { void holder; return; }
       const own0 = box.querySelector(".story"); // "Sizin üçün" stays first
-      Array.from(box.querySelectorAll(".story")).slice(1).forEach((e) => e.remove());
+      const oldSt = Array.from(box.querySelectorAll<HTMLElement>(".story")).slice(1); let k0 = 0; // reuse the spec's ring elements in place
       const max = r.closest(".mob") ? 8 : 12;
       rows.slice(0, max).forEach((s) => {
         const im = realCover(s.coverUrl);
-        const el = document.createElement("div"); el.className = "story";
+        const el = oldSt[k0++] ?? document.createElement("div"); el.className = "story";
         el.innerHTML = `<div class="ring${s.seenByMe ? " seen" : ""}">${im ? `<img src="${esc(im)}" alt="">` : `<img src="${esc(brandFallback(s.name, true))}" alt="">`}</div><span class="n ell">${esc(s.name)}</span>`;
         el.setAttribute("data-sid", s.salonId); el.setAttribute("tabindex", "0"); el.setAttribute("role", "button"); el.style.cursor = "pointer";
         const idx = rows.indexOf(s);
         el.addEventListener("click", () => openStory({ rings: rows.slice(0, max), index: idx }));
         el.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openStory({ rings: rows.slice(0, max), index: idx }); } });
         window.addEventListener("booqi:story-seen", (e) => { if ((e as CustomEvent<string>).detail === s.salonId) el.querySelector(".ring")?.classList.add("seen"); });
-        box.append(el);
+        if (!el.parentElement) box.append(el);
       });
+      oldSt.slice(k0).forEach((e) => e.remove());
       if (own0) go(own0, "/looks");
     });
   }
@@ -249,7 +250,23 @@ function putCards(box: HTMLElement, cards: string[], empty: string): HTMLElement
   if (putSig.get(box) === sig && box.isConnected) return Array.from(box.querySelectorAll<HTMLElement>(sel));
   putSig.set(box, sig);
   const mixed = !!box.querySelector(":scope > .srch, :scope > .chips, :scope > .row.gap8, :scope > .ttl");
-  if (!mixed) { box.innerHTML = cards.length ? cards.join("") : empty; return Array.from(box.querySelectorAll<HTMLElement>(".sc")); }
+  if (!mixed) {
+    // patch the existing cards in place; only surplus / missing ones are removed / added
+    const t = document.createElement("template"); t.innerHTML = cards.length ? cards.join("") : empty;
+    const nu = Array.from(t.content.children) as HTMLElement[], cur_ = Array.from(box.children) as HTMLElement[];
+    nu.forEach((n, i) => { const o = cur_[i]; if (o) morph(o, n); else box.append(n); });
+    cur_.slice(nu.length).forEach((o) => o.remove());
+    return Array.from(box.querySelectorAll<HTMLElement>(".sc"));
+  }
+  const oldSc = Array.from(box.querySelectorAll<HTMLElement>(":scope > .sc"));
+  if (cards.length && oldSc.length) { // mobile list: patch the cards in place, add/remove only the difference
+    const t = document.createElement("template"); t.innerHTML = cards.join("");
+    const nu = Array.from(t.content.children) as HTMLElement[];
+    box.querySelectorAll(":scope > [data-empty]").forEach((e) => e.remove());
+    nu.forEach((n, i) => { const o = oldSc[i]; if (o) morph(o, n); else { box.append(document.createElement("div")); box.append(n); } });
+    oldSc.slice(nu.length).forEach((o) => { const sp = o.nextElementSibling; if (sp && sp.matches(":empty")) sp.remove(); o.remove(); });
+    return Array.from(box.querySelectorAll<HTMLElement>(":scope > .sc"));
+  }
   box.querySelectorAll(":scope > .sc, :scope > div:empty, :scope > [data-empty]").forEach((e) => e.remove());
   box.insertAdjacentHTML("beforeend", cards.length ? cards.join("<div></div>") : `<div data-empty>${empty}</div>`);
   return Array.from(box.querySelectorAll<HTMLElement>(":scope > .sc"));
