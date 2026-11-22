@@ -32,6 +32,9 @@ const D: Record<string, Record<Lang, string>> = {
   continueGuest: { az: 'Qonaq kimi bax', en: 'Browse as guest', ru: 'Смотреть как гость' },
   error: { az: 'Alınmadı. Yenidən cəhd edin.', en: 'Something went wrong. Try again.', ru: 'Не получилось. Повторите.' },
   comingSoon: { az: 'Tezliklə', en: 'Coming soon', ru: 'Скоро' },
+  bkServices: { az: 'Xidmətlər', en: 'Services', ru: 'Услуги' },
+  bkContinue: { az: 'Davam et', en: 'Continue', ru: 'Продолжить' },
+  bkNoServices: { az: 'Bu salonda hələ xidmət yoxdur.', en: 'This salon has no services yet.', ru: 'В этом салоне пока нет услуг.' },
 };
 const Ctx = createContext<{ lang: Lang; setLang: (l: Lang) => void; t: (k: string) => string }>({ lang: 'az', setLang: () => {}, t: (k) => k });
 export const useI18n = () => useContext(Ctx);
