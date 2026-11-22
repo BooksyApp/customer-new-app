@@ -66,6 +66,16 @@ const D: Record<string, Record<Lang, string>> = {
   bkHeldText: { az: 'Siz seçərkən başqası bu vaxta yazıldı. Xidmətlər və usta yadda qalıb, yalnız saatı dəyişin.', en: 'Someone booked this time while you were choosing. Your services and staff are kept; only the time changes.', ru: 'Пока вы выбирали, это время заняли. Услуги и мастер сохранены, поменяйте только время.' },
   bkHeldCta: { az: '{t} ilə davam et', en: 'Continue with {t}', ru: 'Продолжить с {t}' },
   bkOtherDay: { az: 'Başqa gün seç', en: 'Pick another day', ru: 'Выбрать другой день' },
+  bkDoneTitle: { az: 'Yazıldınız!', en: 'You are booked!', ru: 'Вы записаны!' },
+  bkDoneLead: { az: '{who} sizi {when}, saat {time}-də gözləyir.', en: '{who} is expecting you on {when} at {time}.', ru: '{who} ждёт вас {when} в {time}.' },
+  bkPayAtSalonShort: { az: 'salonda', en: 'at the salon', ru: 'в салоне' },
+  bkAddToCal: { az: 'Təqvimə əlavə et', en: 'Add to calendar', ru: 'В календарь' },
+  bkRoute: { az: 'Yol tarifi', en: 'Directions', ru: 'Маршрут' },
+  bkSendFriend: { az: 'Dosta göndər', en: 'Send to a friend', ru: 'Отправить другу' },
+  bkRemindQ: { az: 'Xatırlatma göndərək?', en: 'Send me a reminder?', ru: 'Напомнить?' },
+  bkRemindText: { az: 'Bildirişlərə icazə versəniz, görüşdən əvvəl xəbər edəcəyik.', en: 'If notifications are allowed, we will remind you before the visit.', ru: 'Если разрешите уведомления, напомним до визита.' },
+  bkSoon: { az: 'Tezliklə', en: 'Soon', ru: 'Скоро' },
+  bkSeeBookings: { az: 'Rezervlərimə bax', en: 'View my bookings', ru: 'Мои записи' },
 };
 const Ctx = createContext<{ lang: Lang; setLang: (l: Lang) => void; t: (k: string) => string }>({ lang: 'az', setLang: () => {}, t: (k) => k });
 export const useI18n = () => useContext(Ctx);

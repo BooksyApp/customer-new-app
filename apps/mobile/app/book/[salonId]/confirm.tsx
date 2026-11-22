@@ -46,7 +46,7 @@ export default function Confirm() {
     setBusy(true); setErr(null);
     try {
       await createBooking(sess.token, { salonId, date: bk.date, time: bk.time, items, notes: note.trim() || undefined });
-      router.replace({ pathname: '/book/success', params: { salon: bk.salon?.name ?? '', date: bk.date, time: bk.time, staff: bk.staffName ?? '', total: String(price) } } as any);
+      router.replace({ pathname: '/book/success', params: { salon: bk.salon?.name ?? '', date: bk.date, time: bk.time, staff: bk.staffName ?? '', total: String(price), services: bk.services.map((x) => x.name).join(' · ') } } as any);
     } catch (e) {
       if (e instanceof ApiError && (e.status === 409 || e.status === 422) && bk.date) {
         setHeld(await basketSlots(salonId, bk.date, items));
