@@ -8,7 +8,7 @@ import { realCover } from "@/lib/format";
 import { openStory } from "@/components/StoryViewer";
 import { brandFallback, initialsFallback } from "@/lib/brandFallback";
 import { USE_MOCKS } from "@/lib/mocks";
-import { act, azDate, cur, emptyCard, fanEmpty, fillBox, fillCards, fmt, go, hide, hideSec, km, own, section, txt } from "./dom";
+import { purgeSamples, act, azDate, cur, emptyCard, fanEmpty, fillBox, fillCards, fmt, go, hide, hideSec, km, own, section, txt } from "./dom";
 import { giftTile } from "./account";
 import { campCard, esc, ic, salonCard, searchCard, setMob, sponCard, topRow, type Card } from "./h";
 
@@ -212,6 +212,7 @@ async function home(ctx: Ctx) {
       const name = txt(c).replace(/\d+\s*salon.*$/, "").trim(); const n = catCount(all, name);
       if (l) { if (n) l.textContent = `${n} salon`; else hide(l); }
     });
+    purgeSamples(r);
   }
 }
 function fillWeekLook(lk: HTMLElement, l: Look) {

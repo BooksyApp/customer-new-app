@@ -87,6 +87,25 @@ async function loyalty(ctx: Ctx) {
   box.insertAdjacentHTML("beforeend", cards.length ? cards.map((c) => `<div class="card" style="padding:16px;margin-bottom:10px"><div class="row sp"><b>${esc(c.business_name ?? c.name)}</b><span class="sm b7 vt">${c.stamps} / ${c.visits_required}</span></div><div class="sm t-m" style="margin-top:6px">${c.stamps >= c.visits_required ? "Hədiyyə hazırdır." : `Növbəti hədiyyəyə ${c.visits_required - c.stamps} ziyarət qaldı.`}${c.reward_service_name ? ` ${esc(c.reward_service_name)}` : ""}</div></div>`).join("") : `<div class="t-m">Hələ sadiqlik kartınız yoxdur. Sadiqlik proqramı olan salona yazılın, ştamplar burada görünəcək.</div><a class="btn btn-v w" href="/search" style="margin-top:14px">Salon tap</a>`);
 }
 
+function review(ctx: Ctx, id: string, cid: string, salon: string) {
+  const tok = ctx.token; if (!tok) return;
+  let rating = 5; const files: File[] = [];
+  const p = panel(`Rəy yaz · ${salon}`, `<div class="chips" style="margin-bottom:14px" data-stars>${[1, 2, 3, 4, 5].map((n) => `<span class="chip ${n === 5 ? "on" : ""}" role="button" tabindex="0" data-n="${n}">${n} ★</span>`).join("")}</div>
+  <label class="fld" style="margin-bottom:12px"><small>Rəyiniz (istəyə görə)</small><b><input data-f="comment" maxlength="1000" placeholder="Necə keçdi?" style="width:100%;background:transparent;font:inherit;color:inherit;border:0;outline:0"></b></label>
+  <label class="fld" style="margin-bottom:12px"><small>Foto (istəyə görə, 3-ə qədər)</small><b><input data-f="photos" type="file" accept="image/jpeg,image/png" multiple style="width:100%;font:inherit"></b></label>
+  <div class="btn btn-v w" role="button" tabindex="0" data-send>Göndər</div>`);
+  p.addEventListener("click", (e) => { const n = (e.target as HTMLElement).closest<HTMLElement>("[data-n]"); if (n) { rating = Number(n.dataset.n); p.querySelectorAll("[data-n]").forEach((c) => c.classList.toggle("on", c === n)); } });
+  p.querySelector<HTMLInputElement>("[data-f=photos]")!.addEventListener("change", (e) => { files.splice(0, files.length, ...Array.from((e.target as HTMLInputElement).files ?? []).slice(0, 3)); });
+  const box = p.querySelector(".card") as HTMLElement;
+  p.querySelector("[data-send]")!.addEventListener("click", async () => {
+    try {
+      const ph = await Promise.all(files.map((f) => api.uploadReviewPhoto(tok, f).then((u) => u.id)));
+      await api.createReview(tok, { businessId: cid, appointmentId: id, rating, comment: p.querySelector<HTMLInputElement>("[data-f=comment]")!.value.trim() || undefined, photos: ph.length ? ph : undefined });
+      box.innerHTML = `<div class="h3">Təşəkkür edirik!</div><div class="t-m" style="margin:8px 0 16px">Rəyiniz salonun səhifəsində görünəcək.</div><a class="btn btn-v" href="/bookings">Bağla</a>`;
+    } catch (x) { msg(box, x instanceof ApiError && x.message ? x.message : "Rəy göndərilmədi. Yenidən cəhd edin.", true); }
+  });
+}
+
 export function giftTile(h: number, name: string, cover: string | null, amount: string, sub = "Yalnız bu salonda keçərlidir", sz = 15, big = 28): string {
   const im = cover ?? brandFallback(name);
   return `<div style="height:${h}px;border-radius:22px;position:relative;overflow:hidden;color:#fff;padding:16px 18px;background:radial-gradient(closest-side at 90% 20%,rgba(111,82,237,.95),rgba(111,82,237,0) 70%),#1d1730;display:flex;flex-direction:column;justify-content:space-between;isolation:isolate"><img src="${esc(im)}" alt="" style="position:absolute;right:0;top:0;width:58%;height:100%;object-fit:cover;z-index:-1;opacity:.55;-webkit-mask-image:linear-gradient(90deg,transparent,#000 70%);mask-image:linear-gradient(90deg,transparent,#000 70%)"><div class="row sp"><span class="row gap8"><span style="width:38px;height:38px;border-radius:12px;background:rgba(255,255,255,.14);display:flex;align-items:center;justify-content:center">${ic("gift")}</span><span><b style="font-size:${sz}px">${esc(name)}</b><div class="xs" style="opacity:.75;font-weight:600">${esc(sub)}</div></span></span></div><div class="row sp" style="align-items:flex-end"><span class="xs b7" style="opacity:.7;letter-spacing:.08em">HƏDİYYƏ KARTI</span><b style="font-size:${big}px;letter-spacing:-.02em">${esc(amount)}</b></div></div>`;
@@ -95,7 +114,7 @@ export function giftTile(h: number, name: string, cover: string | null, amount: 
 /** Click targets set by hydrateMe (data-act="me:...") and the account rows. */
 export function accountAct(k: string, v: string, _a: HTMLElement, ctx: Ctx): boolean {
   if (k !== "me") return false;
-  if (v === "profile") void profile(ctx); else if (v === "settings") void settings(ctx); else if (v === "loyalty") void loyalty(ctx);
+  if (v.startsWith("review:")) review(ctx, v.slice(7), _a.dataset.cid ?? "", _a.dataset.bn ?? "Salon"); else if (v === "profile") void profile(ctx); else if (v === "settings") void settings(ctx); else if (v === "loyalty") void loyalty(ctx);
   return true;
 }
 export { realCover, assetUrl };

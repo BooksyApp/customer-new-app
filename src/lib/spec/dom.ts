@@ -54,3 +54,20 @@ const AZM = ["yanvar", "fevral", "mart", "aprel", "may", "iyun", "iyul", "avqust
 const AZW = ["B.", "B.e.", "Ç.a.", "Ç.", "C.a.", "C.", "Ş."];
 /** Azerbaijani date without depending on the browser's ICU data: "25 noyabr" or "Ç., 25 noyabr". */
 export const azDate = (d: Date, weekday = false) => `${weekday ? `${AZW[d.getDay()]}, ` : ""}${d.getDate()} ${AZM[d.getMonth()]}`;
+
+const SAMPLE_RE = /Leyla|Mirvari|Günel|Lale Nail|Barber 28|Brow Studio Nur|Lash Art/;
+/** Live mode safety net: a card that still carries the frame's sample person/salon or a stock photo is hidden; a section left empty goes with it. */
+export function purgeSamples(root: HTMLElement, titles = HEADS) {
+  if (USE_MOCKS) return;
+  const cardSel = ".sc, .look, .card, .story, .cat-sample";
+  root.querySelectorAll<HTMLElement>(cardSel).forEach((c) => {
+    if (c.closest(".hd, .mhd, header")) return;
+    const stock = Array.from(c.querySelectorAll("img")).some((i) => /^\/img\/[pf]\d/.test(i.getAttribute("src") ?? ""));
+    if (SAMPLE_RE.test(c.textContent ?? "") || (stock && !c.querySelector(".card"))) { if (c.parentElement?.closest(".card") === null || !c.querySelector(".card")) hide(c); }
+  });
+  for (const t of titles) {
+    const sec = section(root, t); if (!sec || !sec.nodes.length) continue;
+    const live = sec.nodes.some((n) => n.style.display !== "none" && Array.from(n.querySelectorAll<HTMLElement>(".sc, .look, .card, .story, .cat, .ring")).concat(n.matches(".sc, .look, .card") ? [n] : []).some((x) => x.style.display !== "none" && !x.closest("[style*='display: none']")));
+    if (!live) hideSec(sec);
+  }
+}

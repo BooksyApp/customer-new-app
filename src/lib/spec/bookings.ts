@@ -99,8 +99,9 @@ function renderList(ctx: Ctx) {
         todo.forEach((b) => {
           const el = cloneInto(tpl, body); setImg(el, b.coverImageUrl, b.companyName);
           const bb = el.querySelector("b"); if (bb) bb.textContent = `${b.companyName} · ${names(b)}`; const sm = el.querySelector(".sm"); if (sm) sm.textContent = [dayShort(b.startAt), b.staffName].filter(Boolean).join(" · ");
-          el.querySelectorAll<HTMLElement>(".btn").forEach((x) => go(x, /Yenidən/.test(txt(x)) ? salonPath({ id: b.companyId }) : `/bookings/${b.id}`));
-          el.querySelectorAll<HTMLElement>(".row.gap8 > svg").forEach((s) => go(s, `/bookings/${b.id}`));
+          const rv = (x: HTMLElement) => { act(x, `me:review:${b.id}`); x.setAttribute("data-cid", String(b.companyId)); x.setAttribute("data-bn", b.companyName ?? ""); };
+          el.querySelectorAll<HTMLElement>(".btn").forEach((x) => { if (/Yenidən/.test(txt(x))) go(x, salonPath({ id: b.companyId })); else rv(x); });
+          el.querySelectorAll<HTMLElement>(".row.gap8 > svg").forEach((s) => rv(s as unknown as HTMLElement));
         });
       }
     }

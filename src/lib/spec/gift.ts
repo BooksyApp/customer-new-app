@@ -30,7 +30,7 @@ function render(ctx: Ctx) {
     const { s, o } = cur0; const c = o.currency ? cur(o.currency) : "₼"; const imgs = pic(s); const cover = imgs[st.design] ?? imgs[0] ?? brandFallback(s.name);
     const tot = `${fmt(st.amount)} ${c}`;
     // salon row: name becomes a picker
-    const salonB = Array.from(r.querySelectorAll<HTMLElement>("b")).find((b) => /^(Mirvari Beauty Lounge)$/.test(own(b)) && b.nextElementSibling && /Kart yalnız/.test(txt(b.nextElementSibling)) || b.querySelector("select"));
+    const salonB = Array.from(r.querySelectorAll<HTMLElement>("b")).find((b) => /^(Mirvari Beauty Lounge)$/.test(own(b)) && b.nextElementSibling && /alnız bu salon/i.test(txt(b.nextElementSibling)) || b.querySelector("select"));
     if (salonB && !salonB.querySelector("select")) salonB.innerHTML = `<select data-gk="sel" aria-label="Salon" style="width:100%;background:transparent;font:inherit;color:inherit;border:0;outline:0;cursor:pointer">${st.salons.map((x, i) => `<option value="${i}">${esc(x.s.name)}</option>`).join("")}</select>`;
     const sel = salonB?.querySelector("select"); if (sel) sel.value = String(st.sel);
     const lead = salonB?.closest(".card")?.querySelector<HTMLImageElement>("img"); if (lead) lead.src = imgs[0] ?? brandFallback(s.name);
