@@ -50,7 +50,7 @@ export function AuthForm() {
         const b = l.querySelector("b"); const k = keys[i] as keyof typeof v | undefined; if (!b || !k) return;
         let inp = b.querySelector("input");
         if (!inp) { const ph = b.classList.contains("ph") ? own(b) : ""; b.classList.remove("ph"); b.innerHTML = `<input data-k="${k}" value="" placeholder="${esc(ph)}" style="width:100%;background:transparent;font:inherit;color:inherit;border:0;outline:0">`; inp = b.querySelector("input"); }
-        if (inp) { inp.type = k === "pw" && !show ? "password" : k === "email" ? "email" : "text"; inp.autocomplete = k === "pw" ? (mode === "in" ? "current-password" : "new-password") : k === "email" ? "email" : "off"; if (document.activeElement !== inp && inp.value !== v[k]) inp.value = v[k]; }
+        if (inp) { inp.type = k === "pw" && !show ? "password" : k === "email" ? "email" : k === "phone" ? "tel" : "text"; inp.autocomplete = k === "pw" ? (mode === "in" ? "current-password" : "new-password") : k === "email" ? "email" : k === "phone" ? "tel" : k === "first" ? "given-name" : k === "last" ? "family-name" : "off"; if (k === "phone") inp.inputMode = "tel"; if (document.activeElement !== inp && inp.value !== v[k]) inp.value = v[k]; }
       });
       r.querySelectorAll<HTMLElement>(".fld > span").forEach((e) => { e.setAttribute("data-act", "eye"); e.style.cursor = "pointer"; });
       r.querySelectorAll<HTMLElement>(".btn, .vt").forEach((b) => {

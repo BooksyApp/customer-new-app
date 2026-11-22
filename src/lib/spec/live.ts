@@ -548,6 +548,7 @@ async function saved(ctx: Ctx) {
       mb.querySelector(":scope > .ttl")?.insertAdjacentHTML("afterend", `<div class="segc" data-stabs style="margin:12px 0 14px"><span class="${feed.tab === "salons" ? "on" : ""}" data-act="stab:salons" role="tab" tabindex="0" aria-selected="${feed.tab === "salons"}" style="cursor:pointer">Salonlar · ${mine.length}</span><span class="${feed.tab === "looks" ? "on" : ""}" data-act="stab:looks" role="tab" tabindex="0" aria-selected="${feed.tab === "looks"}" style="cursor:pointer">Görünüşlər · ${sl.items.length}</span></div>`);
       mb.querySelectorAll(":scope > [data-lk]").forEach((e) => e.remove());
       if (feed.tab === "looks") {
+        putSig.delete(mb); // the salon cards / empty card are removed below; coming back must rebuild them, not skip as "unchanged"
         mb.querySelectorAll(":scope > .sc, :scope > div:empty, :scope > [data-empty]").forEach((e) => e.remove());
         mb.insertAdjacentHTML("beforeend", sl.items.length ? `<div data-lk style="columns:2;column-gap:12px">${sl.items.map((l, i) => lookHtml(l, `height:${i % 2 ? 190 : 250}px;margin-bottom:12px;break-inside:avoid;`)).join("")}</div>` : `<div data-lk>${emptyCard("Hələ saxlanılan görünüş yoxdur", "Görünüşlərdə yer işarəsinə toxunun, burada toplansın.", `<span class="btn btn-v" data-go="/looks" style="cursor:pointer">Görünüşlərə bax</span>`, false)}</div>`);
         Array.from(mb.querySelectorAll<HTMLElement>("[data-lk] .look")).forEach((el, i) => { go(el, `/looks/${sl.items[i].id}`); act(el.querySelector(".hrt"), "savelook"); });

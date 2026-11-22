@@ -3,6 +3,8 @@
 import { brandFallback, initialsFallback } from "@/lib/brandFallback";
 import { useEffect } from "react";
 
+import { messagingApi } from "@/lib/api-messaging";
+import { TOKEN_KEY } from "@/lib/sessionStore";
 import { api, assetUrl, type BusinessHoursItem, type PublicSalonProfile, type StaffWorkPhoto } from "@/lib/api";
 import { formatWith } from "@/lib/dates";
 import { money, realCover } from "@/lib/format";
@@ -43,6 +45,16 @@ export function SalonHydrate({ profile: p, portfolio, hours }: { profile: Public
         sts.forEach((st, i) => { const im = st.querySelector("img"); const ph = photos[(i + 1) % Math.max(photos.length, 1)]; if (im && ph) im.src = ph; else st.style.display = "none"; });
         // CTA
         r.querySelectorAll<HTMLElement>(".btn").forEach((b) => { if (/Vaxt seç/.test(b.textContent ?? "")) { b.setAttribute("data-go", bookHref()); b.style.cursor = "pointer"; } });
+        if (!desk) {
+          // Mobile reviews: the frame ships two invented reviews; show the salon's real ones (with photo).
+          const tabs = Array.from(r.querySelectorAll("span")).find((e) => (e.textContent ?? "").trim() === "Haqqında")?.parentElement;
+          const mrevs = tabs?.nextElementSibling as HTMLElement | null;
+          if (mrevs && mrevs.classList.contains("row")) {
+            mrevs.innerHTML = p.reviews.length
+              ? p.reviews.slice(0, 6).map((rv) => `<div class="card" style="width:150px;flex:none;overflow:hidden">${rv.photos?.[0] ? `<img src="${esc(rv.photos[0])}" alt="" style="width:100%;height:84px;object-fit:cover" loading="lazy">` : ""}<div style="padding:8px 10px" class="xs"><b><span class="star">★</span> ${Math.round(rv.rating ?? 5)} · ${esc(rv.authorName ?? "Müştəri")}</b><div class="t-m b7">${esc(rv.comment ?? "")}</div></div></div>`).join("")
+              : '<div class="t-m" style="padding:8px 0">Hələ rəy yoxdur.</div>';
+          }
+        }
         if (!desk) { const t = r.querySelector('div[style*="bottom:0"] .xs'); if (t && sel) t.textContent = sel.name; const pr = r.querySelector('div[style*="bottom:0"] b'); if (pr && sel) pr.textContent = price(sel.price, true); }
       }
       // services (desktop list)
@@ -73,7 +85,7 @@ export function SalonHydrate({ profile: p, portfolio, hours }: { profile: Public
         const revHead = Array.from(dsk.querySelectorAll(".h-sec")).find((h) => /Rəylər/.test(h.textContent ?? ""));
         const revs = revHead?.nextElementSibling;
         if (revHead) { const b = revHead.querySelector("b"); if (b && avg) b.innerHTML = `Rəylər <span class="t-m" style="font-size:18px">★ ${rate(avg)} · ${p.reviews.length}</span>`; }
-        if (revs && p.reviews.length) revs.innerHTML = p.reviews.slice(0, 3).map((r) => `<div class="card" style="overflow:hidden"><div style="padding:12px 14px"><div class="row gap8 sm b7">${Array.from({ length: Math.round(r.rating ?? 5) }, () => '<svg class="ic icf star" style="width:13px;height:13px"><use href="#i-star"/></svg>').join("")} ${esc(r.authorName ?? "Müştəri")}</div><div class="sm" style="margin-top:4px">${esc(r.comment ?? "")}</div></div></div>`).join("");
+        if (revs && p.reviews.length) revs.innerHTML = p.reviews.slice(0, 3).map((r) => `<div class="card" style="overflow:hidden"><div style="padding:12px 14px"><div class="row gap8 sm b7">${Array.from({ length: Math.round(r.rating ?? 5) }, () => '<svg class="ic icf star" style="width:13px;height:13px"><use href="#i-star"/></svg>').join("")} ${esc(r.authorName ?? "Müştəri")}</div><div class="sm" style="margin-top:4px">${esc(r.comment ?? "")}</div></div>${r.photos?.[0] ? `<img src="${esc(r.photos[0])}" alt="" style="width:100%;height:120px;object-fit:cover" loading="lazy">` : ""}</div>`).join("");
         else if (revs) revs.innerHTML = '<div class="t-m">Hələ rəy yoxdur.</div>';
         // hours + address
         const hc = Array.from(dsk.querySelectorAll(".card")).find((c) => /İş saatları/.test(c.textContent ?? ""));
@@ -88,6 +100,15 @@ export function SalonHydrate({ profile: p, portfolio, hours }: { profile: Public
       api.slots(null, p.id, sel.id, today()).then((s) => { if (live) { slots = s; paint(); } }).catch(() => {});
     }
     const click = (e: Event) => {
+      // "Salona yaz": open (or create) the conversation, then land in it. Signed-out visitors sign in first.
+      const chat = (e.target as Element).closest<HTMLElement>(".row.sp")?.querySelector("svg use[href='#i-chat']") ? (e.target as Element).closest<HTMLElement>(".row.sp") : null;
+      if (chat && /Salona yaz/.test(chat.textContent ?? "")) {
+        let tok: string | null = null;
+        try { tok = localStorage.getItem(TOKEN_KEY); } catch { /* storage blocked */ }
+        if (!tok) { window.location.href = `/signin?next=${encodeURIComponent(window.location.pathname)}`; return; }
+        messagingApi.open(tok, p.id).then((t) => { window.location.href = `/me/messages?c=${encodeURIComponent(t.conversationId)}`; }).catch(() => {});
+        return;
+      }
       const row = (e.target as Element).closest<HTMLElement>(".dsk .svc[data-i]");
       if (row) { sel = p.services[Number(row.dataset.i)] ?? sel; slots = []; paint(); if (sel && p.onlineBookingEnabled) api.slots(null, p.id, sel.id, today()).then((s) => { if (live) { slots = s; paint(); } }).catch(() => {}); }
     };
