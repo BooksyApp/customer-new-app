@@ -44,6 +44,7 @@ function Inner({ id }: { id: string }) {
   const path = usePathname();
   const q = (sp.get("q") ?? "").trim();
   const fkey = sp.get("f") ?? "";
+  const xkey = sp.toString();
   useEffect(() => {
     if (!ready) return;
     const roots = Array.from(document.querySelectorAll<HTMLElement>(`[data-spec="${id}"]`));
@@ -85,7 +86,7 @@ function Inner({ id }: { id: string }) {
       r.querySelectorAll<HTMLElement>(".btn, .vt, a").forEach((b) => { if (b.getAttribute("data-go") || b.getAttribute("data-act")) return; const t = txt(b);
         if (/^Pulsuz başlayın|^Salon aç|^Salon hesabı yarat/.test(t)) act(b, "hubreg"); else if (/panelinə daxil|^Biznes girişi/.test(t)) act(b, "hub"); else if (/^Niyə görürəm|^Ətraflı/.test(t)) go(b, "/help"); });
       r.querySelectorAll<HTMLElement>("span, div, .btn").forEach((b) => { if (b.children.length > 3) return; const t = txt(b);
-        if (/^Filtrlər(\s·\s\d+)?$/.test(t)) { act(b, "filters"); if (/·/.test(t)) b.textContent = fkey ? `Filtrlər · ${fkey.split(",").length}` : "Filtrlər"; }
+        if (/^Filtrlər(\s·\s\d+)?$/.test(t)) { act(b, "filters"); if (/·/.test(t)) b.textContent = (() => { const n = (fkey ? fkey.split(",").length : 0) + ["cat", "pmax", "km", "sort", "rmin"].filter((x) => sp.get(x)).length; return n ? `Filtrlər · ${n}` : "Filtrlər"; })(); }
         else if (/^(Bu ərazidə axtar|Ən yaxın)$/.test(t) && !b.querySelector("[data-act]")) go(b, `/search?${new URLSearchParams({ ...(q ? { q } : {}), f: "near" })}`); });
       r.querySelectorAll<HTMLElement>(".btn").forEach((b) => {
         const t = txt(b);
@@ -152,11 +153,7 @@ function Inner({ id }: { id: string }) {
         const raw = a.dataset.act!; const ix = raw.indexOf(":"); const [k, v] = ix < 0 ? [raw, ""] : [raw.slice(0, ix), raw.slice(ix + 1)];
         if (liveAct(k, v, a, ctx) || bookingAct(k, v, a, ctx) || accountAct(k, v, a, ctx) || giftAct(k, v, a, ctx)) return;
         const root = a.closest<HTMLElement>("[data-spec]")!;
-        if (k === "filters") { const cur = new Set(ctx.f); const opts: [string, string][] = [["today", "Bu gün boş vaxt"], ["rating", "Reytinq 4,5+"], ["near", "Yaxınlıqda"], ["price", "Əlverişli qiymət"], ["open", "İndi açıq"]];
-          const el = document.createElement("div"); el.setAttribute("data-panel", ""); el.style.cssText = "position:fixed;inset:0;z-index:80;background:rgba(20,15,35,.5);display:flex;align-items:flex-end;justify-content:center";
-          el.innerHTML = `<div role="dialog" aria-modal="true" aria-label="Filtrlər" class="card" style="width:100%;max-width:460px;padding:22px;border-radius:24px 24px 0 0;background:var(--surface,#fff)"><div class="h3" style="margin-bottom:14px">Filtrlər</div><div class="chips" style="flex-wrap:wrap;gap:8px">${opts.map(([key, l]) => `<span class="chip ${cur.has(key) ? "on" : ""}" role="button" tabindex="0" data-fk="${key}">${l}</span>`).join("")}</div><div class="row gap8" style="margin-top:20px"><span class="btn btn-ol" role="button" tabindex="0" data-fclear>Təmizlə</span><span class="btn btn-v" style="flex:1" role="button" tabindex="0" data-fok>Göstər</span></div></div>`;
-          el.addEventListener("click", (ev) => { const t = ev.target as HTMLElement; if (t === el) el.remove(); const c = t.closest<HTMLElement>("[data-fk]"); if (c) { c.classList.toggle("on"); } if (t.closest("[data-fclear]")) el.querySelectorAll("[data-fk]").forEach((x) => x.classList.remove("on")); if (t.closest("[data-fok]")) { const f = Array.from(el.querySelectorAll<HTMLElement>("[data-fk].on")).map((x) => x.dataset.fk).join(","); el.remove(); router.push(`/search?${new URLSearchParams({ ...(q ? { q } : {}), ...(f ? { f } : {}) })}`); } });
-          document.body.append(el); return; }
+
         if (k === "search") { const inp = root.querySelector<HTMLInputElement>(".srch input[data-q]"); const qq = inp?.value.trim() ?? ""; router.push(qq ? `/search?q=${encodeURIComponent(qq)}` : "/search"); }
         else if (k === "heart") {
           if (!token) { router.push(`/signin?next=${encodeURIComponent(here())}`); return; }
@@ -193,7 +190,7 @@ function Inner({ id }: { id: string }) {
     };
     document.addEventListener("click", click, true); document.addEventListener("keydown", key);
     return () => { live = false; document.removeEventListener("click", click, true); document.removeEventListener("keydown", key); };
-  }, [id, router, token, name, ready, q, fkey, path, signOut]);
+  }, [id, router, token, name, ready, q, fkey, xkey, path, signOut]);
   return null;
 }
 

@@ -25,3 +25,5 @@
 .maplibregl-map{position:relative;overflow:hidden}
 .maplibregl-canvas{position:absolute;left:0;top:0}
 .maplibregl-cooperative-gesture-screen{position:absolute;inset:0;opacity:0;pointer-events:none;z-index:99999;display:flex;align-items:center;justify-content:center}
+/* W04: the drawn price popover of the spec frame is an illustration; the real filter panel is built on demand (no open-then-close flash) */
+[data-spec="W04"] > .card[style*="z-index:25"]{display:none!important}
