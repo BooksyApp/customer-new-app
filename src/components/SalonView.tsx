@@ -86,7 +86,7 @@ export function SalonView({ profile: p, portfolio, hours }: { profile: PublicSal
         <nav aria-label="breadcrumb" className="mb-3 hidden text-[13px] text-muted md:block"><Link href="/" className="hover:text-ink">{t("crumbHome")}</Link> / {p.category && <><Link href={`/search?category=${encodeURIComponent(p.category)}`} className="hover:text-ink">{p.category}</Link> / </>}<span className="text-ink">{p.name}</span></nav>
         <div className="-mx-4 grid gap-2 md:mx-0 md:grid-cols-4 md:grid-rows-2 md:overflow-hidden md:rounded-card">
           <div className="relative aspect-[4/3] overflow-hidden bg-fill md:col-span-2 md:row-span-2 md:aspect-auto md:h-[420px]">
-            {photos[0] ? <img src={photos[0]} alt={p.name} className="h-full w-full object-cover" fetchPriority="high" /> : <img src={brandFallback(p.name)} alt={p.name} className="h-full w-full object-cover" />}
+            {photos[0] ? <img src={photos[0]} alt={p.name} className="h-full w-full object-cover" fetchPriority="high" /> : <img src={brandFallback(p.name, false, p.category)} alt={p.name} className="h-full w-full object-cover" />}
             {photos.length > 1 && <button type="button" onClick={() => setGallery(true)} className="absolute bottom-3 right-3 rounded-full bg-surface px-4 py-2 text-[13px] font-bold shadow-card md:hidden">{t("allPhotos", { n: photos.length })}</button>}
           </div>
           {[1, 2, 3, 4].map((i) => (

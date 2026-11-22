@@ -1088,6 +1088,9 @@ export const api = {
   /** Next free times per salon (card pills): { [salonId]: ["2026-11-22T14:30", ...] }. {} on failure. */
   nextFreeSlots: (ids: string[], limit = 3) =>
     ids.length ? request<Record<string, string[]>>(`/api/public/salons/next-free-slots?ids=${ids.slice(0, 12).map(encodeURIComponent).join(",")}&limit=${limit}`).catch(() => ({} as Record<string, string[]>)) : Promise.resolve({} as Record<string, string[]>),
+  /** Curated real customer reviews for the home page. [] when none or on failure. */
+  featuredReviews: (limit = 3) =>
+    request<Record<string, unknown>[]>(`/api/public/salons/featured-reviews?limit=${limit}`).then((rows) => (Array.isArray(rows) ? rows : []).map((r) => ({ id: String(r.id ?? ""), rating: Number(r.rating ?? 5), comment: String(r.comment ?? "").trim(), authorName: String(r.authorName ?? ""), salonName: String(r.salonName ?? "") })).filter((r) => r.comment && r.salonName)).catch(() => [] as { id: string; rating: number; comment: string; authorName: string; salonName: string }[]),
   /** Curated salons: cover + photos only, best first (keeps photo-less fixtures out). Falls back to the plain list when empty. */
   showcase: (limit = 60) =>
     request<unknown[]>(`/api/public/salons/showcase?limit=${limit}`).then((rows) => (Array.isArray(rows) ? rows : []).map((r) => normalizeSalon(r as Record<string, unknown>)).filter((r): r is PublicSalon => r !== null)).catch(() => [] as PublicSalon[]),

@@ -17,7 +17,7 @@ export function SalonCard({ salon, locale, photo, sponsored, sponsoredLabel, met
   return (
     <Link href={salonPath(salon)} className={`group block w-[260px] shrink-0 snap-start md:w-[300px] ${className ?? ""}`}>
       <div className="relative aspect-[4/3] overflow-hidden rounded-card bg-fill shadow-card">
-        {img ? <img src={img} alt="" loading="lazy" className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.04]" /> : <img src={brandFallback(salon.name)} alt="" loading="lazy" className="h-full w-full object-cover" />}
+        {img ? <img src={img} alt="" loading="lazy" className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.04]" /> : <img src={brandFallback(salon.name, false, salon.category)} alt="" loading="lazy" className="h-full w-full object-cover" />}
         {sponsored && <span className="absolute left-3 top-3 rounded-full bg-surface/95 px-2.5 py-1 text-[11px] font-bold text-ink shadow-card">{sponsoredLabel}</span>}
         {salon.discountPercent ? <span className="absolute right-3 top-3 rounded-full bg-guava px-2.5 py-1 text-[12px] font-extrabold text-white">−{salon.discountPercent}%</span> : null}
         {saved && <span className="absolute bottom-3 right-3 flex h-8 w-8 items-center justify-center rounded-full bg-surface text-guava"><Icon n="heart" s={16} fill /></span>}

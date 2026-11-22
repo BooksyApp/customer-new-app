@@ -39,7 +39,7 @@ export function toCard(s: PublicSalon, dist?: number | null): Card {
   const photos = (s.photos ?? []).map(photoOf).filter((x): x is string => !!x);
   const cover = realCover(s.coverImageUrl);
   if (!photos.length && cover) photos.push(cover);
-  if (!photos.length) photos.push(brandFallback(s.name)); // salon without photos: booqi's own generated picture
+  if (!photos.length) photos.push(brandFallback(s.name, false, s.category)); // salon without photos: booqi's own generated picture
   return {
     href: salonPath(s), name: s.name, rating: s.ratingAverage, count: s.reviewCount,
     meta: [s.category, dist != null ? km(dist) : null].filter(Boolean).join(" · "),
@@ -106,7 +106,7 @@ const hay = (s: PublicSalon) => `${s.name} ${s.category ?? ""} ${(s.topServices 
 const catCount = (all: PublicSalon[], label: string) => { const k = CATS[label.toLowerCase()] ?? [label.toLowerCase()]; return all.filter((s) => k.some((w) => hay(s).includes(w))).length; };
 
 async function home(ctx: Ctx) {
-  const [all, top, books, recs] = await Promise.all([loadSalons(), api.weeklyTopLook(), ctx.token ? api.myBookings(ctx.token).catch(() => []) : Promise.resolve([]), ctx.token ? api.recommendations(ctx.token) : Promise.resolve([] as PublicSalon[])]);
+  const [all, top, books, recs, reviews] = await Promise.all([loadSalons(), api.weeklyTopLook(), ctx.token ? api.myBookings(ctx.token).catch(() => []) : Promise.resolve([]), ctx.token ? api.recommendations(ctx.token) : Promise.resolve([] as PublicSalon[]), api.featuredReviews()]);
   if (ctx.token) savedIds = new Set((await api.savedSalons(ctx.token)).map(String));
   void stories(ctx);
   const byWeek = [...all].sort((a, b) => (b.weeklyBookings ?? 0) - (a.weeklyBookings ?? 0));
@@ -144,13 +144,14 @@ async function home(ctx: Ctx) {
           box.innerHTML = rows.map((b) => `<div class="row gap12" data-go="/salon/${esc(String(b.companyId))}" style="cursor:pointer">${b.coverImageUrl ? `<img src="${esc(b.coverImageUrl)}" alt="">` : ""}<div><b class="ell sm">${esc(b.companyName)}</b><div class="xs t-m b7">${esc(b.serviceName ?? "")}</div><span class="xs vt b8 row">${ic("repeat")}${b.staffName ? "Eyni usta" : "Yenidən yaz"}</span></div></div>`).join("");
         }
       }
-      if (blk && blk !== live) hide(blk, false);
+      if (!USE_MOCKS) { if (!up[0]) hide(live); if (rebook && !past.length) hide(rebook); if (!up[0] && (!rebook || !past.length)) hide(blk); }
+      if (blk && blk !== live && (USE_MOCKS || up[0] || past.length)) hide(blk, false);
     }
     // sections
     const sec = (t: string) => section(r, t);
     const set = (title: string, sel: string, list: PublicSalon[], mk: (s: PublicSalon, i: number) => string, wire = true) => {
       const s = sec(title); if (!s) return;
-      if (!list.length) return;
+      if (!list.length) { if (!USE_MOCKS) hideSec(s); return; } // live mode: no API data, no sample cards
       const els = fillCards(s.nodes, sel, list.map(mk));
       if (wire) wireSalons(els, list); else els.forEach((el, i) => go(el, salonPath(list[i])));
     };
@@ -166,7 +167,7 @@ async function home(ctx: Ctx) {
     if (lw) {
       const g = lw.nodes.find((n) => n.querySelector(".look"));
       const lk = g?.querySelector<HTMLElement>(".look"); const tr = g ? Array.from(g.children).find((c) => c !== lk && c.matches(".card")) as HTMLElement | undefined : undefined;
-      if (g && lk && top) fillWeekLook(lk, top);
+      if (g && lk && top) fillWeekLook(lk, top); else if (!USE_MOCKS) hideSec(lw);
       
       if (tr) {
         const t = byWeek.filter((s) => (s.weeklyBookings ?? 0) > 0).slice(0, 4);
@@ -176,9 +177,11 @@ async function home(ctx: Ctx) {
     }
     // İlk 100
     const f1 = Array.from(r.querySelectorAll("b")).find((b) => own(b) === "İlk 100")?.closest<HTMLElement>(".card");
+    if (f1 && !first100.length && !USE_MOCKS) hide(f1);
     if (f1) { if (first100.length) { const rings = Array.from(f1.querySelectorAll<HTMLElement>(".ring")); rings.forEach((rg, i) => { const s = first100[i], im = rg.querySelector("img"); const p = s && (toCard(s).photos[0] ?? s.logoUrl); if (!s || !im || !p) { rg.remove(); return; } im.src = p; go(rg, salonPath(s)); }); } }
     // Tövsiyə olunanlar: real recommendations fill the frame's own .look cards (photo, name, meta line, link)
     const rc = sec("Tövsiyə olunanlar");
+    if (rc && !recs.length && !USE_MOCKS) hideSec(rc);
     if (rc && recs.length) {
       const cards = rc.nodes.flatMap((n) => Array.from(n.matches(".look") ? [n] : n.querySelectorAll<HTMLElement>(".look")));
       cards.forEach((el, i) => {
@@ -190,6 +193,12 @@ async function home(ctx: Ctx) {
         const st = el.querySelector(".sticker"); if (st) { const tn = Array.from(st.childNodes).reverse().find((n) => n.nodeType === 3); if (tn) tn.textContent = "Sizin üçün"; }
         go(el, salonPath(s));
       });
+    }
+    // reviews: real featured reviews (curated by the backend); no API data -> block hidden
+    const rv = sec("Müştərilər nə deyir");
+    if (rv) {
+      if (!reviews.length) { if (!USE_MOCKS) hideSec(rv); }
+      else fillCards(rv.nodes, ".card", reviews.slice(0, 3).map((x) => `<div class="card" style="padding:22px">${Array.from({ length: Math.max(1, Math.min(5, Math.round(x.rating))) }, () => '<svg class="ic icf star" style="width:16px;height:16px"><use href="#i-star"/></svg>').join("")}<div style="font-size:18px;font-weight:600;line-height:1.4;margin:12px 0">«${esc(x.comment)}»</div><div class="sm t-m b7">${esc(x.authorName)} · <span style="color:var(--ink)">${esc(x.salonName)}</span></div></div>`));
     }
     // categories: real counts
     r.querySelectorAll<HTMLElement>(".cat").forEach((c) => {
