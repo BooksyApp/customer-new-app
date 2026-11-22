@@ -1,15 +1,198 @@
-import React from 'react';
-import { Text, View } from 'react-native';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Linking, Pressable, ScrollView, Text, View } from 'react-native';
+import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@/theme/ThemeContext';
 import { useI18n } from '@/i18n';
+import { Icon } from '@/components/Icon';
+import { Button, Photo, Skeleton } from '@/components/ui';
+import { dateLabel, fill, fmtPrice, isoDate, monthName, parseIso } from '@/components/booking-ui';
+import { listBookings, type Booking } from '@/lib/api-booking';
+import { getSession, onSession } from '@/lib/session';
 import { font } from '@/theme/tokens';
 
-export default function Screen() {
+type Tab = 'upcoming' | 'past';
+type Filter = 'all' | 'done' | 'cancelled';
+const isCancelled = (b: Booking) => b.status.toUpperCase().includes('CANCEL');
+const isPast = (b: Booking, today: string) => !isCancelled(b) && (b.status.toUpperCase() === 'COMPLETED' || b.date < today);
+const byTime = (a: Booking, b: Booking) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`);
+const daysUntil = (iso: string, today: Date) => Math.round((parseIso(iso).getTime() - today.getTime()) / 86400000);
+
+/** F11 (upcoming), F22 (meeting day), F23 and F24 (past and cancelled), F25 (empty). */
+export default function Bookings() {
   const { t } = useTheme(); const { t: tr } = useI18n(); const ins = useSafeAreaInsets();
+  const [sess, setSess] = useState(getSession());
+  const [rows, setRows] = useState<Booking[] | null | 'error'>(null);
+  const [tab, setTab] = useState<Tab>('upcoming');
+  const [filter, setFilter] = useState<Filter>('all');
+  useEffect(() => onSession(setSess), []);
+
+  const load = () => {
+    if (!sess?.token) return;
+    setRows(null);
+    listBookings(sess.token).then(setRows).catch(() => setRows('error'));
+  };
+  useEffect(load, [sess?.token]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const today = useMemo(() => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; }, []);
+  const todayIso = isoDate(today);
+  const list = Array.isArray(rows) ? rows : [];
+  const upcoming = useMemo(() => list.filter((b) => !isCancelled(b) && !isPast(b, todayIso)).sort(byTime), [list, todayIso]);
+  const past = useMemo(() => list.filter((b) => isCancelled(b) || isPast(b, todayIso)).sort((a, b) => byTime(b, a)), [list, todayIso]);
+  const pastShown = past.filter((b) => filter === 'all' || (filter === 'cancelled' ? isCancelled(b) : !isCancelled(b)));
+  const next = upcoming[0];
+  const nextIsToday = !!next && next.date === todayIso;
+
+  if (!sess) {
+    return (
+      <View style={{ flex: 1, backgroundColor: t.canvas, paddingTop: ins.top + 10, paddingHorizontal: 16 }}>
+        <Text style={{ fontFamily: font.x, fontSize: 30, letterSpacing: -1, color: t.ink, paddingVertical: 8 }}>{tr('tabBookings')}</Text>
+        <View style={{ flex: 1, justifyContent: 'center', gap: 14 }}>
+          <Text style={{ fontFamily: font.x, fontSize: 22, color: t.ink }}>{tr('bkGuestTitle')}</Text>
+          <Text style={{ fontFamily: font.s, fontSize: 14.5, lineHeight: 20, color: t.muted }}>{tr('bkGuestText')}</Text>
+          <Button label={tr('signIn')} onPress={() => router.push('/auth' as any)} style={{ width: '100%' }} />
+        </View>
+      </View>
+    );
+  }
+
   return (
-    <View style={{ flex: 1, backgroundColor: t.canvas, paddingTop: ins.top + 24, paddingHorizontal: 16 }}>
-      <Text style={{ fontFamily: font.x, fontSize: 28, letterSpacing: -0.8, color: t.ink }}>{tr('tabBookings')}</Text>
+    <ScrollView style={{ flex: 1, backgroundColor: t.canvas }} contentContainerStyle={{ paddingTop: ins.top + 10, paddingHorizontal: 16, paddingBottom: 120 }} showsVerticalScrollIndicator={false}>
+      <Text style={{ fontFamily: font.x, fontSize: 30, letterSpacing: -1, color: t.ink, paddingVertical: 8 }}>{tr('tabBookings')}</Text>
+      <View style={{ flexDirection: 'row', padding: 4, borderRadius: 999, backgroundColor: t.fill2 }}>
+        {(['upcoming', 'past'] as Tab[]).map((k) => {
+          const on = tab === k;
+          return (
+            <Pressable key={k} onPress={() => setTab(k)} accessibilityRole="tab" accessibilityState={{ selected: on }} style={{ flex: 1, height: 38, borderRadius: 999, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? t.surface : 'transparent' }}>
+              <Text style={{ fontFamily: font.b, fontSize: 14, color: on ? t.ink : t.muted }}>{k === 'upcoming' ? `${tr('bkTabUpcoming')} · ${upcoming.length}` : tr('bkTabPast')}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+
+      {rows === null ? (
+        <View style={{ marginTop: 16, gap: 12 }}><Skeleton w="100%" h={200} r={28} /><Skeleton w="100%" h={70} r={22} /></View>
+      ) : rows === 'error' ? (
+        <View style={{ marginTop: 24, gap: 12 }}>
+          <Text style={{ fontFamily: font.s, fontSize: 14, color: t.gink }}>{tr('error')}</Text>
+          <Button kind="outline" label={tr('bkRetry')} onPress={load} style={{ alignSelf: 'flex-start' }} />
+        </View>
+      ) : list.length === 0 ? (
+        <Empty />
+      ) : tab === 'upcoming' ? (
+        <View style={{ marginTop: 16, gap: 10 }}>
+          {next && nextIsToday && (
+            <View style={{ borderRadius: 24, backgroundColor: t.ink, padding: 18, gap: 8 }}>
+              <Text style={{ fontFamily: font.s, fontSize: 13, color: '#cfc7e6' }}>{tr('bkTodayLeave')}</Text>
+              <Text style={{ fontFamily: font.x, fontSize: 26, color: '#fff', letterSpacing: -0.5 }}>{`${next.time} · ${next.salonName}`}</Text>
+              <Text style={{ fontFamily: font.s, fontSize: 13.5, color: '#cfc7e6' }}>{[next.serviceName, next.staffName].filter(Boolean).join(' · ')}</Text>
+              <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>
+                <Button kind="white" size="md" label={tr('bkRoute')} onPress={() => Linking.openURL(`https://maps.google.com/?q=${encodeURIComponent(next.address ?? next.salonName)}`).catch(() => {})} style={{ flex: 1 }} />
+                <Button kind="hot" size="md" label={tr('bkLate')} onPress={() => router.push(`/booking/${next.id}?sheet=late` as any)} style={{ flex: 1 }} />
+              </View>
+            </View>
+          )}
+          {next && !nextIsToday && <NextCard b={next} days={daysUntil(next.date, today)} />}
+          {upcoming.slice(nextIsToday ? 0 : 1).length > 0 && <Text style={{ fontFamily: font.b, fontSize: 16, color: t.ink, marginTop: 10 }}>{tr('bkLater')}</Text>}
+          {upcoming.slice(nextIsToday ? 0 : 1).map((b) => <Row key={b.id} b={b} />)}
+        </View>
+      ) : (
+        <View style={{ marginTop: 16 }}>
+          <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+            {(['all', 'done', 'cancelled'] as Filter[]).map((k) => {
+              const on = filter === k;
+              return (
+                <Pressable key={k} onPress={() => setFilter(k)} accessibilityRole="button" accessibilityState={{ selected: on }}
+                  style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 999, backgroundColor: on ? t.ink : t.surface, borderWidth: on ? 0 : 1, borderColor: t.line }}>
+                  <Text style={{ fontFamily: font.s, fontSize: 13.5, color: on ? t.canvas : t.ink }}>{tr(k === 'all' ? 'bkFilterAll' : k === 'done' ? 'bkFilterDone' : 'bkFilterCancelled')}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+          {pastShown.length === 0 && <Text style={{ fontFamily: font.s, fontSize: 14, color: t.muted, marginTop: 20 }}>{tr('bkNoPast')}</Text>}
+          {pastShown.map((b, i) => {
+            const month = i === 0 || monthName(parseIso(pastShown[i - 1].date)) !== monthName(parseIso(b.date));
+            return (
+              <View key={b.id}>
+                {month && <Text style={{ fontFamily: font.b, fontSize: 13, color: t.muted, marginTop: 16, marginBottom: 8, textTransform: 'capitalize' }}>{monthName(parseIso(b.date))}</Text>}
+                <PastCard b={b} />
+              </View>
+            );
+          })}
+        </View>
+      )}
+    </ScrollView>
+  );
+}
+
+function NextCard({ b, days }: { b: Booking; days: number }) {
+  const { t } = useTheme(); const { t: tr } = useI18n();
+  return (
+    <Pressable onPress={() => router.push(`/booking/${b.id}` as any)} accessibilityRole="button" style={{ borderRadius: 24, backgroundColor: t.ink, padding: 18, marginTop: 6 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
+        <Text style={{ fontFamily: font.x, fontSize: 40, color: '#fff', letterSpacing: -1 }}>{`${days} ${tr('bkDaysUnit')}`}</Text>
+        <Text style={{ fontFamily: font.s, fontSize: 15, color: '#cfc7e6' }}>{tr('bkLeft')}</Text>
+      </View>
+      <Text style={{ fontFamily: font.x, fontSize: 18, color: '#fff', marginTop: 10 }}>{b.serviceName}</Text>
+      <Text style={{ fontFamily: font.s, fontSize: 13.5, color: '#cfc7e6', marginTop: 4 }}>{`${dateLabel(b.date)} · ${b.time} · ${b.salonName}`}</Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12 }}>
+        <Photo uri={b.coverUrl} name={b.salonName} w={92} style={{ width: 34, height: 34, borderRadius: 17 }} />
+        <Text style={{ flex: 1, fontFamily: font.s, fontSize: 12.5, color: '#fff' }}>{[b.staffName, b.price != null ? fmtPrice(b.price) : null, tr('bkPayAtSalonShort')].filter(Boolean).join(' · ')}</Text>
+      </View>
+      <View style={{ flexDirection: 'row', gap: 8, marginTop: 14 }}>
+        <Button kind="white" size="md" label={tr('bkRoute')} onPress={() => Linking.openURL(`https://maps.google.com/?q=${encodeURIComponent(b.address ?? b.salonName)}`).catch(() => {})} style={{ flex: 1 }} />
+        <Button kind="outline" size="md" label={tr('bkCancel')} disabled style={{ flex: 1 }} />
+      </View>
+      <Text style={{ fontFamily: font.s, fontSize: 12, color: '#cfc7e6', marginTop: 8 }}>{tr('bkNotYet')}</Text>
+    </Pressable>
+  );
+}
+
+function Row({ b }: { b: Booking }) {
+  const { t } = useTheme();
+  return (
+    <Pressable onPress={() => router.push(`/booking/${b.id}` as any)} accessibilityRole="button" accessibilityLabel={b.serviceName} style={{ flexDirection: 'row', gap: 12, alignItems: 'center', backgroundColor: t.surface, borderRadius: 22, padding: 10, borderWidth: 1, borderColor: t.line }}>
+      <Photo uri={b.coverUrl} name={b.salonName} w={160} style={{ width: 58, height: 58, borderRadius: 16 }} />
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text numberOfLines={1} style={{ fontFamily: font.b, fontSize: 14.5, color: t.ink }}>{`${b.serviceName}`}</Text>
+        <Text numberOfLines={1} style={{ fontFamily: font.s, fontSize: 12.5, color: t.muted, marginTop: 2 }}>{`${dateLabel(b.date)} · ${b.time} · ${b.salonName}`}</Text>
+      </View>
+      <Icon name="chev" size={18} color={t.ink3} />
+    </Pressable>
+  );
+}
+
+function PastCard({ b }: { b: Booking }) {
+  const { t } = useTheme(); const { t: tr } = useI18n();
+  const cancelled = isCancelled(b);
+  return (
+    <View style={{ backgroundColor: t.surface, borderRadius: 24, overflow: 'hidden', borderWidth: 1, borderColor: t.line, marginBottom: 10, opacity: cancelled ? 0.92 : 1 }}>
+      <Pressable onPress={() => router.push(`/booking/${b.id}` as any)} accessibilityRole="button" style={{ height: 96, justifyContent: 'flex-end', padding: 12 }}>
+        <Photo uri={b.coverUrl} name={b.salonName} w={390} style={{ position: 'absolute', inset: 0, opacity: cancelled ? 0.5 : 1 } as any} />
+        <View style={{ alignSelf: 'flex-start', backgroundColor: 'rgba(255,255,255,.92)', borderRadius: 999, paddingHorizontal: 9, height: 24, justifyContent: 'center' }}>
+          <Text style={{ fontFamily: font.b, fontSize: 11.5, color: '#1d1730' }}>{cancelled ? tr(b.cancelledBy === 'SALON' ? 'bkBySalon' : 'bkByCustomer') : tr('bkDone')}</Text>
+        </View>
+      </Pressable>
+      <View style={{ padding: 12, gap: 2 }}>
+        <Text style={{ fontFamily: font.b, fontSize: 15, color: t.ink }}>{b.serviceName}</Text>
+        <Text style={{ fontFamily: font.s, fontSize: 12.5, color: t.muted }}>{`${b.salonName} · ${dateLabel(b.date)}${b.price != null ? ` · ${fmtPrice(b.price)}` : ''}`}</Text>
+        <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
+          <Button kind="soft" size="sm" label={tr('bkRebook')} onPress={() => router.push(`/book/${b.salonId}` as any)} style={{ flex: 1 }} />
+          {!cancelled && <Button kind="outline" size="sm" label={tr('bkReview')} disabled style={{ flex: 1 }} />}
+        </View>
+        {!cancelled && <Text style={{ fontFamily: font.s, fontSize: 12, color: t.muted, marginTop: 6 }}>{tr('bkNotYet')}</Text>}
+      </View>
+    </View>
+  );
+}
+
+function Empty() {
+  const { t } = useTheme(); const { t: tr } = useI18n();
+  return (
+    <View style={{ alignItems: 'center', marginTop: 40, gap: 12 }}>
+      <Text style={{ fontFamily: font.x, fontSize: 22, color: t.ink }}>{tr('bkEmptyTitle')}</Text>
+      <Text style={{ fontFamily: font.s, fontSize: 14, color: t.muted, textAlign: 'center' }}>{tr('bkEmptyText')}</Text>
+      <Button label={tr('bkSeeLooks')} onPress={() => router.navigate('/looks')} style={{ width: '100%', marginTop: 8 }} />
     </View>
   );
 }
