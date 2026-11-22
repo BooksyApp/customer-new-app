@@ -30,7 +30,7 @@ const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart
 // ---- salons -------------------------------------------------------------------------------------------------------
 let salonCache: { t: number; v: Promise<PublicSalon[]> } | null = null;
 export const loadSalons = () => {
-  if (!salonCache || Date.now() - salonCache.t > 60000) salonCache = { t: Date.now(), v: Promise.all([api.showcase().catch(() => [] as PublicSalon[]), api.salons().catch(() => [] as PublicSalon[])]).then(([sc, rest]) => { const seen = new Set(sc.map((x) => String(x.id))); return [...sc, ...rest.filter((x) => !seen.has(String(x.id)))]; }).catch(() => [] as PublicSalon[]) };
+  if (!salonCache || Date.now() - salonCache.t > 60000) salonCache = { t: Date.now(), v: Promise.all([api.showcase().catch(() => [] as PublicSalon[]), api.salons().catch(() => [] as PublicSalon[])]).then(([sc, rest]) => { const seen = new Set(sc.map((x) => String(x.id))); return [...sc, ...rest.filter((x) => !seen.has(String(x.id)))].filter((x) => !/^QA\b/i.test(x.name)); }).catch(() => [] as PublicSalon[]) };
   return salonCache.v;
 };
 const photoOf = (u: string | null | undefined) => realCover(assetUrl(u ?? null));
@@ -106,11 +106,12 @@ const hay = (s: PublicSalon) => `${s.name} ${s.category ?? ""} ${(s.topServices 
 const catCount = (all: PublicSalon[], label: string) => { const k = CATS[label.toLowerCase()] ?? [label.toLowerCase()]; return all.filter((s) => k.some((w) => hay(s).includes(w))).length; };
 
 async function home(ctx: Ctx) {
-  const [all, top, books, recs, reviews] = await Promise.all([loadSalons(), api.weeklyTopLook(), ctx.token ? api.myBookings(ctx.token).catch(() => []) : Promise.resolve([]), ctx.token ? api.recommendations(ctx.token) : Promise.resolve([] as PublicSalon[]), api.featuredReviews()]);
+  const [all, top, books, recs, reviews] = await Promise.all([loadSalons(), api.weeklyTopLook(), ctx.token ? api.myBookings(ctx.token).catch(() => []) : Promise.resolve([]), ctx.token ? api.recommendations(ctx.token) : api.trending(), api.featuredReviews()]);
   if (ctx.token) savedIds = new Set((await api.savedSalons(ctx.token)).map(String));
   void stories(ctx);
   const byWeek = [...all].sort((a, b) => (b.weeklyBookings ?? 0) - (a.weeklyBookings ?? 0));
-  const featured = all.filter((s) => s.featured);
+  const feat0 = all.filter((s) => s.featured); const featured = feat0.length ? feat0 : all.slice(0, 3); // no paid placements: the showcase top 3
+  const recs2 = (recs.length ? recs : [...byWeek].filter((s) => (s.weeklyBookings ?? 0) > 0).slice(0, 6)).filter((s) => !/^QA\b/i.test(s.name));
   const open = all.filter((s) => s.openNow === true);
   const disc = all.filter((s) => s.discountPercent);
   const rated = [...all].filter((s) => s.ratingAverage != null).sort((a, b) => (b.ratingScore ?? b.ratingAverage ?? 0) - (a.ratingScore ?? a.ratingAverage ?? 0) || b.reviewCount - a.reviewCount);
@@ -181,16 +182,16 @@ async function home(ctx: Ctx) {
     if (f1) { if (first100.length) { const rings = Array.from(f1.querySelectorAll<HTMLElement>(".ring")); rings.forEach((rg, i) => { const s = first100[i], im = rg.querySelector("img"); const p = s && (toCard(s).photos[0] ?? s.logoUrl); if (!s || !im || !p) { rg.remove(); return; } im.src = p; go(rg, salonPath(s)); }); } }
     // Tövsiyə olunanlar: real recommendations fill the frame's own .look cards (photo, name, meta line, link)
     const rc = sec("Tövsiyə olunanlar");
-    if (rc && !recs.length && !USE_MOCKS) hideSec(rc);
-    if (rc && recs.length) {
+    if (rc && !recs2.length && !USE_MOCKS) hideSec(rc);
+    if (rc && recs2.length) {
       const cards = rc.nodes.flatMap((n) => Array.from(n.matches(".look") ? [n] : n.querySelectorAll<HTMLElement>(".look")));
       cards.forEach((el, i) => {
-        const s = recs[i]; if (!s) return; const c = toCard(s);
+        const s = recs2[i]; if (!s) return; const c = toCard(s);
         const im = el.querySelector<HTMLImageElement>(":scope > img"); if (im && c.photos[0]) { im.src = c.photos[0]; im.alt = s.name; }
         const tl = el.querySelector(".tl"); if (tl) tl.textContent = s.name;
         const mt = el.querySelector(".mt"); if (mt) mt.textContent = [c.rating ? `★ ${c.rating.toFixed(1).replace(".", ",")}` : "", c.where].filter(Boolean).join(" · ");
         const chips = Array.from(el.querySelectorAll<HTMLElement>(".mchip")); chips.forEach((m, k) => { const t = c.chips[k]; if (t) m.textContent = t; else m.remove(); });
-        const st = el.querySelector(".sticker"); if (st) { const tn = Array.from(st.childNodes).reverse().find((n) => n.nodeType === 3); if (tn) tn.textContent = "Sizin üçün"; }
+        const st = el.querySelector(".sticker"); if (st) { const tn = Array.from(st.childNodes).reverse().find((n) => n.nodeType === 3); if (tn) tn.textContent = ctx.token ? "Sizin üçün" : "Trenddə"; }
         go(el, salonPath(s));
       });
     }

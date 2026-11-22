@@ -44,3 +44,10 @@ body.prod{font-family:var(--font-jakarta),"Plus Jakarta Sans",system-ui,sans-ser
 .ftw{overflow-x:clip}
 /* W04 mobile: the spec's floating "Xəritə" pill (dropped by the frame extraction) floats over the viewport */
 .mw.lv > .btn-ink{position:fixed!important}
+
+/* Native horizontal scrolling for rails the frames clip: touch swipe, trackpad, shift-wheel, snap. */
+.stories,.chips,.mob .row[style*="margin-right:-16px"],.mb > div[style*="margin-top:16px;overflow:hidden"],.mw.lv .mb > div[style*="position:absolute"] .row.gap8{overflow-x:auto!important;overflow-y:hidden;scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;scroll-snap-type:x proximity}
+.stories::-webkit-scrollbar,.chips::-webkit-scrollbar,.mob .row[style*="margin-right:-16px"]::-webkit-scrollbar,.mb > div[style*="margin-top:16px;overflow:hidden"]::-webkit-scrollbar,.mw.lv .mb > div[style*="position:absolute"] .row.gap8::-webkit-scrollbar{display:none}
+.stories>.story,.chips>.chip,.mrail>*{flex:0 0 auto;scroll-snap-align:start}
+.mob .row[style*="margin-right:-16px"]>*{flex-shrink:0;scroll-snap-align:start}
+.mw.lv .mb > div[style*="position:absolute"] .row.gap8>*{flex-shrink:0}
