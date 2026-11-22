@@ -22,7 +22,7 @@ const TEXT: Record<string, string> = {
   "Daxil ol": "/signin", "Biznes üçün": "/for-business", "Hesab yarat": "/signin?mode=up", "Rezervlərimə bax": "/bookings", "Kəşfə qayıt": "/", "Hamısı": "/search", "Hamısına bax": "/search",
   "Şifrəni unutdum": "/forgot-password", "Bağla": "/", "Axtarışa qayıt": "/search", "Ana səhifə": "/", "Kəşfə başla": "/search",
   // footer + me + bookings
-  "Salon tap": "/search", "Görünüşlər": "/feed", "Rezervlərim": "/bookings", "Hədiyyə kartları": "/gift", "Hədiyyə kartlarım": "/gift", "Kart al": "/gift", "Kömək mərkəzi": "/help", "Dəstəyə yaz": "/help", "Dəstək": "/help", "Mesajlar": "/help",
+  "Salon tap": "/search", "Görünüşlər": "/feed", "Rezervlərim": "/bookings", "Hədiyyə kartları": "/gift", "Hədiyyə kartlarım": "/me/gift-cards", "Kart al": "/gift", "Kömək mərkəzi": "/help", "Dəstəyə yaz": "/help", "Dəstək": "/me/support", "Mesajlar": "/me/messages",
   "Saxlanılanlar": "/me/saved", "Sevimli salonlar": "/me/saved", "Hamısı · 5": "/me/saved", "Yenidən yazıl": "/search", "Foto ilə rəy": "/bookings", "Rezerv et": "/search", "Salon aç": "/for-business", "Qeydiyyat": "/for-business",
   "Gecikirəm": "/bookings/current", "Vaxtı dəyiş": "/bookings/current", "Ləğv et": "/bookings/current", "Təqvim": "/bookings", "Biznes girişi": "/for-business", "Salonunu əlavə et": "/for-business", "Salon əlavə et": "/for-business", "Şərtlər": "/legal/terms", "Məxfilik": "/legal/privacy", "Cookie-lər": "/legal/cookies", "← Kəşfə qayıt": "/", "Yenidən yoxla": "/",
 };

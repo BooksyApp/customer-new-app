@@ -665,20 +665,20 @@ export async function hydrateMe(ctx: Ctx) {
     const saved = ids.map(String).map((id) => all.find((s) => String(s.id) === id)).filter((s): s is PublicSalon => !!s);
     const salons = new Set(books.map((b) => String(b.companyId))).size;
     for (const r of ctx.roots) {
-      r.querySelectorAll<HTMLElement>(".h3").forEach((e) => { if (txt(e) === "Leyla Məmmədova") { e.textContent = ctx.name; act(e.parentElement, "me:profile"); } });
-      r.querySelectorAll<HTMLElement>(".mb .circ").forEach((c) => act(c, "me:settings"));
+      r.querySelectorAll<HTMLElement>(".h3").forEach((e) => { if (txt(e) === "Leyla Məmmədova") { e.textContent = ctx.name; go(e.parentElement, "/me/profile"); } });
+      r.querySelectorAll<HTMLElement>(".mb .circ").forEach((c) => go(c, "/me/settings"));
       r.querySelectorAll<HTMLElement>(".sm.t-m.b7").forEach((e) => { if (/^booqi-də .* bəri/.test(txt(e))) hide(e); });
       // stat trio: bookings, salons; reviews have no count in the API -> that cell is hidden
       const nums = Array.from(r.querySelectorAll<HTMLElement>("b")).filter((b) => /^(9|4|6)$/.test(txt(b)) && /görüş|salon|rəy/.test(txt(b.parentElement ?? b)));
       nums.forEach((b) => { const k = txt(b.parentElement ?? b); if (/görüş/.test(k)) b.textContent = String(books.length); else if (/salon/.test(k)) b.textContent = String(salons); else hide(b.parentElement); });
       // row counters
       r.querySelectorAll<HTMLElement>(".row.gap12").forEach((row) => { const l = txt(row.children[1] ?? row); const c = row.querySelector<HTMLElement>(":scope > .sm.t-m"); if (!c) return;
-        if (/^Saxlanılanlar/.test(l)) c.textContent = String(saved.length); else if (/^Hədiyyə/.test(l)) c.textContent = gifts.length ? String(gifts.length) : ""; else if (/^Mesajlar/.test(l)) c.textContent = ""; else if (/^Ödəniş/.test(l)) c.textContent = "salonda";
-        const dest: Record<string, string> = { "Saxlanılanlar": "/me/saved", "Hədiyyə kartlarım": "/gift", "Mesajlar": "/help", "Dəstək": "/help", "Ödəniş": "/help" };
+        if (/^Saxlanılanlar/.test(l)) c.textContent = String(saved.length); else if (/^Hədiyyə/.test(l)) c.textContent = gifts.length ? String(gifts.length) : ""; else if (/^Mesajlar/.test(l)) c.textContent = ""; else if (/^Ödəniş/.test(l)) c.textContent = "";
+        const dest: Record<string, string> = { "Saxlanılanlar": "/me/saved", "Hədiyyə kartlarım": "/me/gift-cards", "Sadiqlik": "/me/loyalty", "Dəvət et": "/me/invite", "Mesajlar": "/me/messages", "Şəxsi məlumatlar": "/me/profile", "Ayarlar": "/me/settings", "Ödənişlər": "/me/payments", "Dəstək": "/me/support" };
         const key = Object.keys(dest).find((k) => l.startsWith(k)); if (key) go(row, dest[key]);
-        else if (/^Sadiqlik/.test(l)) act(row, "me:loyalty"); else if (/^Şəxsi məlumat/.test(l)) act(row, "me:profile"); else if (/^Ayarlar/.test(l)) act(row, "me:settings"); });
-      r.querySelectorAll<HTMLElement>(".row.sp").forEach((row) => { if (/^(Dil|Görünüş|Bildirişlər)/.test(txt(row)) && row.parentElement?.classList.contains("card")) act(row, "me:settings"); });
-      r.querySelectorAll<HTMLElement>(".h-sec").forEach((h) => { if (/^Ayarlar/.test(txt(h))) act(h.querySelector("a"), "me:settings"); });
+        });
+      r.querySelectorAll<HTMLElement>(".row.sp").forEach((row) => { if (/^(Dil|Görünüş|Bildirişlər)/.test(txt(row)) && row.parentElement?.classList.contains("card")) go(row, "/me/settings"); });
+      r.querySelectorAll<HTMLElement>(".h-sec").forEach((h) => { if (/^Ayarlar/.test(txt(h))) go(h.querySelector("a"), "/me/settings"); });
       // backend-needed blocks (saved looks boards, gift list) and sample gift card: hidden
       r.querySelectorAll<HTMLElement>(".h-sec").forEach((h) => { const t = txt(h);
         if (/Saxladığım görünüşlər/.test(t)) { const a = h.querySelector("a"); const box = h.nextElementSibling as HTMLElement | null; h.querySelector(".be")?.remove();
