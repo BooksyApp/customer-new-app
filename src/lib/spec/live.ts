@@ -233,7 +233,13 @@ export const lookBookUrl = (l: Look, date?: string, time?: string) => {
 };
 
 /** Cards into a grid box, or after the header rows when the box is the whole mobile frame (spacer divs are rebuilt). */
+const putSig = new WeakMap<HTMLElement, string>();
 function putCards(box: HTMLElement, cards: string[], empty: string): HTMLElement[] {
+  // Same cards as last time (a hydrator re-run with unchanged data): leave the DOM alone, never remove-and-rebuild a visible block.
+  const sig = cards.join("") + (cards.length ? "" : empty);
+  const sel = box.querySelector(":scope > .srch, :scope > .chips, :scope > .row.gap8, :scope > .ttl") ? ":scope > .sc" : ".sc";
+  if (putSig.get(box) === sig && box.isConnected) return Array.from(box.querySelectorAll<HTMLElement>(sel));
+  putSig.set(box, sig);
   const mixed = !!box.querySelector(":scope > .srch, :scope > .chips, :scope > .row.gap8, :scope > .ttl");
   if (!mixed) { box.innerHTML = cards.length ? cards.join("") : empty; return Array.from(box.querySelectorAll<HTMLElement>(".sc")); }
   box.querySelectorAll(":scope > .sc, :scope > div:empty, :scope > [data-empty]").forEach((e) => e.remove());

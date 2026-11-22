@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useEffect } from "react";
+import { Suspense, useEffect, useRef } from "react";
 
 import { hubHref } from "@/lib/hub";
 import { api, salonPath, type PublicSalon } from "@/lib/api";
@@ -44,6 +44,7 @@ function Inner({ id }: { id: string }) {
   const path = usePathname();
   const q = (sp.get("q") ?? "").trim();
   const fkey = sp.get("f") ?? "";
+  const ran = useRef(""); // the data jobs run once per (page, query, filters, signed-in state): effect re-runs from identity changes must not re-render blocks
   const xkey = sp.toString();
   useEffect(() => {
     if (!ready) return;
@@ -114,9 +115,11 @@ function Inner({ id }: { id: string }) {
       const w = document.createTreeWalker(r, NodeFilter.SHOW_TEXT); const rep: [RegExp, string][] = [[/Leyla M\./g, "Müştəri"], [/\bNigar\b/g, "Usta"], [/\bAysel\b/g, "Usta"]];
       for (let n = w.nextNode(); n; n = w.nextNode()) { let t = n.textContent ?? ""; for (const [re, to] of rep) t = t.replace(re, to); if (t !== n.textContent) n.textContent = t; }
     }
-    let live = true;
+    const live = true; // jobs outlive effect re-runs (see jkey)
     const ctx: Ctx = { id, roots, token: token || null, name, q, f: fkey ? fkey.split(",") : [], param: path.split("/").filter(Boolean)[1] ?? null, router, here: here() };
     const jobs: Promise<unknown>[] = [];
+    const jkey = `${id}|${q}|${fkey}|${token || ""}|${path}`; const again = ran.current === jkey; ran.current = jkey;
+    if (again) { /* already hydrated for this key */ } else {
     if (id === "W14") jobs.push(hydrateMe(ctx));
     if (id === "W15") jobs.push(hydrateGift(ctx));
     if (LIVE.has(id)) jobs.push(hydrateLive(ctx)); else if (BOOK.has(id) && id !== "W15") jobs.push(hydrateBookings(ctx));
@@ -143,7 +146,8 @@ function Inner({ id }: { id: string }) {
         if (id === "W04") { const cnt = Array.from(r.querySelectorAll<HTMLElement>("*")).find((e) => /\d+ salon,/.test(own(e))); if (cnt) cnt.textContent = `${list.length} salon${q ? `, «${q}»` : ""}`; }
       }
     }).catch(() => {}));
-    void Promise.allSettled(jobs).then(() => window.dispatchEvent(new Event("booqi:ready")));
+    }
+    if (!again) void Promise.allSettled(jobs).then(() => window.dispatchEvent(new Event("booqi:ready")));
 
     const click = (e: Event) => {
       const t = e.target as Element | null;
@@ -189,7 +193,7 @@ function Inner({ id }: { id: string }) {
       else if (e.key === "Enter" && t.closest?.("[data-go],[data-act]")) click(e);
     };
     document.addEventListener("click", click, true); document.addEventListener("keydown", key);
-    return () => { live = false; document.removeEventListener("click", click, true); document.removeEventListener("keydown", key); };
+    return () => { document.removeEventListener("click", click, true); document.removeEventListener("keydown", key); };
   }, [id, router, token, name, ready, q, fkey, xkey, path, signOut]);
   return null;
 }
