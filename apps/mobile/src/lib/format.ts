@@ -28,3 +28,13 @@ export function dayLabel(iso: string) {
   if (d === bakuTomorrow()) return 'Sabah';
   return `${d.slice(8, 10)}.${d.slice(5, 7)}`;
 }
+/** Salon-local weekday index, Monday = 0. */
+export const bakuDow = () => (new Date(Date.now() + BAKU_OFFSET_MS).getUTCDay() + 6) % 7;
+/** Salon-local minutes since midnight. */
+export const bakuMinutes = () => {
+  const d = new Date(Date.now() + BAKU_OFFSET_MS);
+  return d.getUTCHours() * 60 + d.getUTCMinutes();
+};
+const AZ_MONTHS = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avqust', 'sentyabr', 'oktyabr', 'noyabr', 'dekabr'];
+/** `2026-11-12T...` -> `12 noyabr`. */
+export const azDate = (iso: string) => `${Number(iso.slice(8, 10))} ${AZ_MONTHS[Number(iso.slice(5, 7)) - 1] ?? ''}`;

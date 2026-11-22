@@ -1,11 +1,172 @@
-import React from 'react';
-import { Text, View } from 'react-native';
-import { useLocalSearchParams } from 'expo-router';
+import React, { useEffect, useState } from 'react';
+import { Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
+import { router, useLocalSearchParams } from 'expo-router';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@/theme/ThemeContext';
+import { useI18n } from '@/i18n';
 import { font } from '@/theme/tokens';
+import { Icon } from '@/components/Icon';
+import { Button, Photo, Ring, Skeleton } from '@/components/ui';
+import { ServicesTab } from '@/components/salon/ServicesTab';
+import { TeamTab } from '@/components/salon/TeamTab';
+import { ReviewsTab } from '@/components/salon/ReviewsTab';
+import { AboutTab } from '@/components/salon/AboutTab';
+import { GalleryTab } from '@/components/salon/GalleryTab';
+import { getSalon, getHours, getHighlights, getGallery, type SalonDetail, type HoursDay, type Highlight, type GalleryItem } from '@/lib/api-salon';
+import { bakuDow, bakuMinutes, money } from '@/lib/format';
 
-export default function SalonPage() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+type Tab = 'services' | 'team' | 'reviews' | 'about' | 'gallery';
+const TABS: { k: Tab; label: string }[] = [
+  { k: 'services', label: 'Xidmətlər' }, { k: 'team', label: 'Komanda' }, { k: 'reviews', label: 'Rəylər' }, { k: 'about', label: 'Haqqında' }, { k: 'gallery', label: 'İşlər' },
+];
+const DAYS = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY'];
+
+/** Round 40px header button with a 44px touch target. */
+function CircleBtn({ icon, label, onPress, filled, color }: { icon: string; label: string; onPress: () => void; filled?: boolean; color?: string }) {
   const { t } = useTheme();
-  return <View style={{ flex: 1, backgroundColor: t.canvas, padding: 24, paddingTop: 80 }}><Text style={{ fontFamily: font.x, fontSize: 24, color: t.ink }}>{id}</Text></View>;
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} hitSlop={2} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', shadowColor: '#1d1730', shadowOpacity: 0.2, shadowRadius: 8, shadowOffset: { width: 0, height: 2 }, elevation: 3 }}>
+        <Icon name={icon} size={20} color={color ?? '#1d1730'} filled={filled} />
+      </View>
+    </Pressable>
+  );
+}
+
+/** Artifact F05 hero and sheet, then the five tabs F13-F16 (+ İşlər grid), with the sticky book bar. */
+export default function SalonPage() {
+  const { id: rawId } = useLocalSearchParams<{ id: string }>();
+  const id = String(rawId ?? '');
+  const { t } = useTheme(); const { t: tr } = useI18n(); const ins = useSafeAreaInsets();
+  const [salon, setSalon] = useState<SalonDetail | null | undefined>(undefined);
+  const [hours, setHours] = useState<HoursDay[]>([]);
+  const [highlights, setHighlights] = useState<Highlight[]>([]);
+  const [gallery, setGallery] = useState<GalleryItem[]>([]);
+  const [tab, setTab] = useState<Tab>('services');
+  const [fav, setFav] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    let alive = true;
+    setSalon(undefined);
+    getSalon(id).then((s) => { if (alive) setSalon(s); }).catch(() => { if (alive) setSalon(null); });
+    getHours(id).then((h) => { if (alive) setHours(h); });
+    getHighlights(id).then((h) => { if (alive) setHighlights(h); });
+    getGallery(id).then((g) => { if (alive) setGallery(g); });
+    return () => { alive = false; };
+  }, [id, attempt]);
+
+  if (salon === undefined) {
+    return (
+      <View style={{ flex: 1, backgroundColor: t.canvas, paddingTop: ins.top + 8, paddingHorizontal: 16 }}>
+        <Skeleton w="100%" h={318} r={0} style={{ marginHorizontal: -16 }} />
+      </View>
+    );
+  }
+  if (salon === null) {
+    return (
+      <View style={{ flex: 1, backgroundColor: t.canvas, paddingTop: ins.top + 8, paddingHorizontal: 16 }}>
+        <CircleBtn icon="back" label="Geri" onPress={() => { if (router.canGoBack()) router.back(); }} color={t.ink} />
+        <View style={{ paddingVertical: 40, alignItems: 'center' }}>
+          <Text style={{ fontFamily: font.s, fontSize: 15, color: t.muted, textAlign: 'center' }}>{tr('error')}</Text>
+          <Pressable onPress={() => setAttempt((n) => n + 1)} accessibilityRole="button" accessibilityLabel="Yenidən cəhd et" style={{ marginTop: 12, height: 44, paddingHorizontal: 18, justifyContent: 'center' }}>
+            <Text style={{ fontFamily: font.b, fontSize: 15, color: t.vtext }}>Yenidən cəhd et</Text>
+          </Pressable>
+        </View>
+      </View>
+    );
+  }
+
+  const priced = salon.services.filter((s) => s.price > 0);
+  const fromPrice = priced.length ? Math.min(...priced.map((s) => s.price)) : null;
+  const todayH = hours.find((h) => h.day === DAYS[bakuDow()]);
+  const now = bakuMinutes();
+  const toMin = (hm: string) => Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3, 5));
+  const openUntil = todayH?.enabled && todayH.start && todayH.end && now >= toMin(todayH.start) && now < toMin(todayH.end) ? todayH.end : null;
+
+  return (
+    <View style={{ flex: 1, backgroundColor: t.canvas }}>
+      <View style={[StyleSheet.absoluteFill, { height: 318 }]} pointerEvents="none">
+        <Photo uri={salon.coverUrl} name={salon.name} category={salon.category} w={390} style={StyleSheet.absoluteFill} pos="50% 35%" />
+        <LinearGradient colors={['rgba(0,0,0,.35)', 'rgba(0,0,0,0)']} locations={[0, 0.35]} style={StyleSheet.absoluteFill} />
+      </View>
+
+      <ScrollView style={{ flex: 1, backgroundColor: 'transparent' }} contentContainerStyle={{ paddingTop: 282, paddingBottom: 150 }} showsVerticalScrollIndicator={false}>
+        <View style={{ backgroundColor: t.canvas, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 16, minHeight: 600 }}>
+          <View style={{ position: 'absolute', top: -40, left: 16 }}>
+            <Ring size={72} uri={salon.logoUrl} name={salon.name} />
+          </View>
+          {openUntil && (
+            <View style={{ position: 'absolute', top: 12, right: 16, flexDirection: 'row', alignItems: 'center', gap: 6, height: 28, paddingHorizontal: 10, borderRadius: 999, backgroundColor: t.oksoft }}>
+              <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: t.ok }} />
+              <Text style={{ fontFamily: font.b, fontSize: 12, color: t.ok }}>{`Açıqdır, ${openUntil}-dək`}</Text>
+            </View>
+          )}
+          <Text style={{ paddingTop: 44, fontFamily: font.x, fontSize: 28, letterSpacing: -0.8, lineHeight: 31, color: t.ink }}>{salon.name}</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 6, flexWrap: 'wrap' }}>
+            {salon.ratingAverage != null && (
+              <>
+                <Icon name="star" size={15} color={t.star} filled />
+                <Text style={{ fontFamily: font.b, fontSize: 13.5, color: t.ink }}>{salon.ratingAverage.toFixed(1).replace('.', ',')}</Text>
+              </>
+            )}
+            <Text style={{ fontFamily: font.s, fontSize: 13.5, color: t.muted }}>
+              {[salon.ratingAverage != null ? `${salon.reviewCount} rəy` : null, salon.city].filter(Boolean).join(' · ')}
+            </Text>
+          </View>
+          {salon.weekBookings > 0 && (
+            <View style={{ marginTop: 10, flexDirection: 'row', alignItems: 'center', gap: 7, alignSelf: 'flex-start', height: 28, paddingHorizontal: 12, borderRadius: 999, backgroundColor: t.gsoft }}>
+              <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: t.guava }} />
+              <Text style={{ fontFamily: font.x, fontSize: 12.5, color: t.gink }}>{`Bu həftə ${salon.weekBookings} nəfər yazılıb`}</Text>
+            </View>
+          )}
+
+          {highlights.length > 0 && (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -16, marginTop: 16 }} contentContainerStyle={{ gap: 12, paddingHorizontal: 16 }}>
+              {highlights.map((h) => (
+                <View key={h.id} style={{ width: 62, alignItems: 'center' }}>
+                  <Ring size={56} uri={h.coverUrl} name={h.title} />
+                  <Text numberOfLines={1} style={{ fontFamily: font.s, fontSize: 11.5, color: t.ink, marginTop: 6, maxWidth: 62 }}>{h.title}</Text>
+                </View>
+              ))}
+            </ScrollView>
+          )}
+
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -16, marginTop: 16 }} contentContainerStyle={{ gap: 22, paddingHorizontal: 16, borderBottomWidth: 1, borderBottomColor: t.line }}>
+            {TABS.map((x) => {
+              const on = tab === x.k;
+              return (
+                <Pressable key={x.k} onPress={() => setTab(x.k)} accessibilityRole="tab" accessibilityState={{ selected: on }} style={{ paddingBottom: 10, marginBottom: -1, borderBottomWidth: on ? 2 : 0, borderBottomColor: t.ink }}>
+                  <Text style={{ fontFamily: font.s, fontSize: 14.5, color: on ? t.ink : t.muted }}>{x.label}</Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+
+          {tab === 'services' && <ServicesTab services={salon.services} staff={salon.staff} currency={salon.currency} />}
+          {tab === 'team' && <TeamTab staff={salon.staff} />}
+          {tab === 'reviews' && <ReviewsTab reviews={salon.reviews} salonName={salon.name} ratingAverage={salon.ratingAverage} reviewCount={salon.reviewCount} />}
+          {tab === 'about' && <AboutTab salon={salon} hours={hours} />}
+          {tab === 'gallery' && <GalleryTab items={gallery} name={salon.name} />}
+        </View>
+      </ScrollView>
+
+      <View style={{ position: 'absolute', top: ins.top + 4, left: 16, right: 16, flexDirection: 'row', justifyContent: 'space-between' }}>
+        <CircleBtn icon="back" label="Geri" onPress={() => { if (router.canGoBack()) router.back(); }} />
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          <CircleBtn icon="share" label="Paylaş" onPress={() => Share.share({ message: salon.name }).catch(() => {})} />
+          <CircleBtn icon="heart" label="Sevimli" filled={fav} color={fav ? t.guava : '#1d1730'} onPress={() => setFav((v) => !v)} />
+        </View>
+      </View>
+
+      <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingTop: 12, paddingBottom: Math.max(ins.bottom, 12), paddingHorizontal: 16, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: t.tabBg, borderTopWidth: 1, borderTopColor: t.line }}>
+        <View>
+          <Text style={{ fontFamily: font.s, fontSize: 12.5, color: t.muted }}>{salon.name}</Text>
+          {fromPrice != null && <Text style={{ fontFamily: font.x, fontSize: 19, color: t.ink }}>{`${money(fromPrice, salon.currency)}-dan`}</Text>}
+        </View>
+        <Button label="Vaxt seç" size="lg" disabled={!salon.onlineBookingEnabled} onPress={() => router.push(`/book/${salon.id}` as any)} />
+      </View>
+    </View>
+  );
 }
