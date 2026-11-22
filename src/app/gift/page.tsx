@@ -1,6 +1,8 @@
-import { Suspense } from "react";
-
-import { GiftView } from "@/components/GiftView";
+import { SpecPage } from "@/components/SpecPage";
+import desktop from "@/spec-html/W15.desktop.html";
+import mobile from "@/spec-html/W15.mobile.html";
 
 export const metadata = { title: "Hədiyyə kartı" };
-export default function Gift() { return <Suspense><GiftView /></Suspense>; }
+export default function Page() {
+  return <SpecPage id="W15" desktop={desktop} mobile={mobile} />;
+}

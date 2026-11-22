@@ -1,6 +1,8 @@
-import { BookingDetail } from "@/components/BookingDetail";
+import { SpecPage } from "@/components/SpecPage";
+import desktop from "@/spec-html/W13.desktop.html";
+import mobile from "@/spec-html/W13.mobile.html";
 
-export const metadata = { title: "Rezerv", robots: { index: false } };
-export default async function Page({ params }: { params: Promise<{ id: string }> }) {
-  return <BookingDetail id={(await params).id} />;
+export const metadata = { title: "Rezerv" };
+export default function Page() {
+  return <SpecPage id="W13" desktop={desktop} mobile={mobile} />;
 }

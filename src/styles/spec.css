@@ -349,9 +349,12 @@ body.prod{font-family:var(--font-jakarta),"Plus Jakarta Sans",system-ui,sans-ser
 
 /* live mobile frame: the spec's .mw is a fixed 390x844 phone; live it is the viewport */
 .mw.lv{width:100%;max-width:560px;height:auto;margin:0 auto;border-radius:0;box-shadow:none;overflow:visible;isolation:auto}
-.mw.lv .mb{position:static;overflow:visible;padding-bottom:104px}
-.mw.lv .tabs,.mw.lv .mbar{position:fixed}
+.mw.lv .mb{position:relative;top:auto;left:auto;right:auto;bottom:auto;overflow:visible;padding-bottom:104px;min-height:100dvh}
+.mw.lv .tabs,.mw.lv .mbar,.mw.lv .sheet,.mw.lv .scrim{position:fixed}
+.mw.lv .mst{display:none}
 /* undo Tailwind preflight where it differs from the browser defaults the spec was drawn with */
 .site small,.mw small{font-size:smaller}
 .site svg,.mw svg{display:inline;vertical-align:baseline}
 .site button,.mw button{font:inherit;color:inherit;background:none;border:0;padding:0;text-align:inherit}
+/* the spec annotates mocked data with .be "backend lazımdır" tags; they are not product UI */
+.site .be,.mw .be{display:none}

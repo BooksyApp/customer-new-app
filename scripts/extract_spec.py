@@ -26,7 +26,9 @@ for (wid, a), (_, b) in zip(secs, secs[1:]):
     seg = s[a:b]
     for k, m in enumerate(re.finditer(r'<div class="site"', seg)):
         e = block_end(seg, m.start()); inner = seg[m.start():e]
+        hm = re.match(r'^<div class="site"[^>]*height:(\d+)px', inner)
         inner = re.sub(r'^<div class="site"[^>]*>', '', inner)[:-6]
+        if hm: inner = f'<!--minh:{hm.group(1)}-->' + inner
         (OUT / f"{wid.upper()}.desktop{'' if k == 0 else k + 1}.html").write_text(fix(inner)); n += 1
     for k, m in enumerate(re.finditer(r'<div class="mw prod[^"]*"[^>]*>', seg)):
         e = block_end(seg, m.start()); full = seg[m.start():e]

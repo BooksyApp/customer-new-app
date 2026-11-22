@@ -1,12 +1,8 @@
-import { LooksView } from "@/components/LooksView";
-import { api, type PublicSalon } from "@/lib/api";
-import { mockLooks } from "@/lib/mocks";
+import { SpecPage } from "@/components/SpecPage";
+import desktop from "@/spec-html/W02.desktop.html";
+import mobile from "@/spec-html/W02.mobile.html";
 
-export const dynamic = "force-dynamic";
 export const metadata = { title: "Görünüşlər" };
-
-export default async function Looks() {
-  // MOCK: needs backend GET /api/public/looks — until then looks are derived from real salons, only with NEXT_PUBLIC_USE_MOCKS.
-  const salons = await api.salons().catch(() => [] as PublicSalon[]);
-  return <LooksView looks={mockLooks(salons)} />;
+export default function Page() {
+  return <SpecPage id="W02" desktop={desktop} mobile={mobile} />;
 }
