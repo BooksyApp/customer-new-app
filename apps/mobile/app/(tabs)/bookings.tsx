@@ -196,10 +196,25 @@ function PastCard({ b }: { b: Booking }) {
 function Empty() {
   const { t } = useTheme(); const { t: tr } = useI18n();
   return (
-    <View style={{ alignItems: 'center', marginTop: 40, gap: 12 }}>
-      <Text style={{ fontFamily: font.x, fontSize: 22, color: t.ink }}>{tr('bkEmptyTitle')}</Text>
-      <Text style={{ fontFamily: font.s, fontSize: 14, color: t.muted, textAlign: 'center' }}>{tr('bkEmptyText')}</Text>
+    <View style={{ marginTop: 6 }}>
+      <View style={{ height: 250 }}>
+        <Tile left={24} top={24} w={118} h={150} rotate="-7deg" />
+        <Tile left={128} top={6} w={120} h={160} rotate="3deg" z={2} />
+        <Tile left={232} top={34} w={108} h={140} rotate="8deg" />
+        <View style={{ position: 'absolute', left: 0, right: 0, top: 186, alignItems: 'center' }}>
+          <Text style={{ fontFamily: font.b, fontSize: 22, letterSpacing: -0.4, color: t.ink }}>{tr('bkEmptyTitle')}</Text>
+          <Text style={{ fontFamily: font.s, fontSize: 14, color: t.muted, textAlign: 'center', marginTop: 2 }}>{tr('bkEmptyText')}</Text>
+        </View>
+      </View>
       <Button label={tr('bkSeeLooks')} onPress={() => router.navigate('/looks')} style={{ width: '100%', marginTop: 8 }} />
     </View>
+  );
+}
+
+/** Collage tile of the empty state. No photo source here, so it stays a placeholder. */
+function Tile({ left, top, w, h, rotate, z }: { left: number; top: number; w: number; h: number; rotate: string; z?: number }) {
+  const { t } = useTheme();
+  return (
+    <View style={{ position: 'absolute', left, top, width: w, height: h, borderRadius: 24, borderWidth: 4, borderColor: '#fff', overflow: 'hidden', backgroundColor: t.fill2, transform: [{ rotate }], zIndex: z }} />
   );
 }
