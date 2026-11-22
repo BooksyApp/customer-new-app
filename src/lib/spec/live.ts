@@ -517,3 +517,33 @@ export function liveAct(k: string, v: string, a: HTMLElement, ctx: Ctx): boolean
   if (k === "lookslot") { ld.time = v; ctx.roots.forEach((r) => renderLookSheet(r, ctx)); return true; }
   return false;
 }
+
+// ---- me (W14): the frame's sample person, numbers, saved salons and gift cards are replaced by the account's own data -----
+export async function hydrateMe(ctx: Ctx) {
+  if (!ctx.token) return;
+  try {
+    const [books, ids, all] = await Promise.all([api.myBookings(ctx.token).catch(() => []), api.savedSalons(ctx.token), loadSalons()]);
+    const saved = ids.map(String).map((id) => all.find((s) => String(s.id) === id)).filter((s): s is PublicSalon => !!s);
+    const salons = new Set(books.map((b) => String(b.companyId))).size;
+    for (const r of ctx.roots) {
+      r.querySelectorAll<HTMLElement>(".h3").forEach((e) => { if (txt(e) === "Leyla Məmmədova") e.textContent = ctx.name; });
+      r.querySelectorAll<HTMLElement>(".sm.t-m.b7").forEach((e) => { if (/^booqi-də .* bəri/.test(txt(e))) hide(e); });
+      // stat trio: bookings, salons; reviews have no count in the API -> that cell is hidden
+      const nums = Array.from(r.querySelectorAll<HTMLElement>("b")).filter((b) => /^(9|4|6)$/.test(txt(b)) && /görüş|salon|rəy/.test(txt(b.parentElement ?? b)));
+      nums.forEach((b) => { const k = txt(b.parentElement ?? b); if (/görüş/.test(k)) b.textContent = String(books.length); else if (/salon/.test(k)) b.textContent = String(salons); else hide(b.parentElement); });
+      // row counters
+      r.querySelectorAll<HTMLElement>(".row.gap12").forEach((row) => { const l = txt(row.children[1] ?? row); const c = row.querySelector<HTMLElement>(":scope > .sm.t-m"); if (!c) return;
+        if (/^Saxlanılanlar/.test(l)) c.textContent = String(saved.length); else if (/^(Hədiyyə|Mesajlar)/.test(l)) c.textContent = ""; });
+      // backend-needed blocks (saved looks boards, gift list) and sample gift card: hidden
+      r.querySelectorAll<HTMLElement>(".h-sec").forEach((h) => { const t = txt(h);
+        if (/Saxladığım görünüşlər/.test(t)) { hide(h); hide(h.nextElementSibling); }
+        if (/^Hədiyyə kartlarım/.test(t)) { hide(h); hide(h.nextElementSibling); }
+        if (/^Sevimli salonlar/.test(t)) { const a = h.querySelector("a"); if (a) a.textContent = saved.length ? `Hamısı · ${saved.length}` : ""; const box = h.nextElementSibling as HTMLElement | null;
+          if (box) { if (!saved.length) { hide(h); hide(box); } else { const cards = Array.from(box.querySelectorAll<HTMLElement>(":scope > .card")); cards.forEach((c, i) => { const s = saved[i]; if (!s) { c.remove(); return; } const k = toCard(s); const bb = c.querySelector("b"); if (bb) bb.textContent = s.name; const x = c.querySelector(".xs"); if (x) x.textContent = [k.rating ? `★ ${rate(k.rating)}` : "", k.open ? "Açıqdır" : "", k.price].filter(Boolean).join(" · "); const im = c.querySelector("img"); if (im) im.src = k.photos[0]; go(c, salonPath(s)); }); } } }
+      });
+      if (!r.querySelector('[data-act="logout"]') && !Array.from(r.querySelectorAll("span, b")).some((e) => own(e) === "Çıxış")) {
+        const host = r.querySelector<HTMLElement>(".mb > div:last-of-type"); const btn = document.createElement("div"); btn.className = "btn btn-ol"; btn.style.cssText = "margin:20px 16px 0;justify-content:center"; btn.textContent = "Çıxış"; act(btn, "logout"); host?.after(btn);
+      }
+    }
+  } catch { /* frame stays */ }
+}
