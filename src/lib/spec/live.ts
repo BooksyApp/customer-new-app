@@ -9,6 +9,7 @@ import { openStory } from "@/components/StoryViewer";
 import { brandFallback, initialsFallback } from "@/lib/brandFallback";
 import { USE_MOCKS } from "@/lib/mocks";
 import { act, azDate, cur, emptyCard, fanEmpty, fillBox, fillCards, fmt, go, hide, hideSec, km, own, section, txt } from "./dom";
+import { giftTile } from "./account";
 import { campCard, esc, ic, salonCard, searchCard, setMob, sponCard, topRow, type Card } from "./h";
 
 export type Ctx = {
@@ -522,22 +523,33 @@ export function liveAct(k: string, v: string, a: HTMLElement, ctx: Ctx): boolean
 export async function hydrateMe(ctx: Ctx) {
   if (!ctx.token) return;
   try {
-    const [books, ids, all] = await Promise.all([api.myBookings(ctx.token).catch(() => []), api.savedSalons(ctx.token), loadSalons()]);
+    const [books, ids, all, wal, sl] = await Promise.all([api.myBookings(ctx.token).catch(() => []), api.savedSalons(ctx.token), loadSalons(), api.myWallet(ctx.token).catch(() => null), api.savedLooks(ctx.token).catch(() => null)]);
+    const gifts = (wal?.giftCards ?? []).filter((g) => (g.balance ?? 0) > 0);
+    const slooks = (sl as { items?: Look[] } | null)?.items ?? [];
     const saved = ids.map(String).map((id) => all.find((s) => String(s.id) === id)).filter((s): s is PublicSalon => !!s);
     const salons = new Set(books.map((b) => String(b.companyId))).size;
     for (const r of ctx.roots) {
-      r.querySelectorAll<HTMLElement>(".h3").forEach((e) => { if (txt(e) === "Leyla Məmmədova") e.textContent = ctx.name; });
+      r.querySelectorAll<HTMLElement>(".h3").forEach((e) => { if (txt(e) === "Leyla Məmmədova") { e.textContent = ctx.name; act(e.parentElement, "me:profile"); } });
+      r.querySelectorAll<HTMLElement>(".mb .circ").forEach((c) => act(c, "me:settings"));
       r.querySelectorAll<HTMLElement>(".sm.t-m.b7").forEach((e) => { if (/^booqi-də .* bəri/.test(txt(e))) hide(e); });
       // stat trio: bookings, salons; reviews have no count in the API -> that cell is hidden
       const nums = Array.from(r.querySelectorAll<HTMLElement>("b")).filter((b) => /^(9|4|6)$/.test(txt(b)) && /görüş|salon|rəy/.test(txt(b.parentElement ?? b)));
       nums.forEach((b) => { const k = txt(b.parentElement ?? b); if (/görüş/.test(k)) b.textContent = String(books.length); else if (/salon/.test(k)) b.textContent = String(salons); else hide(b.parentElement); });
       // row counters
       r.querySelectorAll<HTMLElement>(".row.gap12").forEach((row) => { const l = txt(row.children[1] ?? row); const c = row.querySelector<HTMLElement>(":scope > .sm.t-m"); if (!c) return;
-        if (/^Saxlanılanlar/.test(l)) c.textContent = String(saved.length); else if (/^(Hədiyyə|Mesajlar)/.test(l)) c.textContent = ""; });
+        if (/^Saxlanılanlar/.test(l)) c.textContent = String(saved.length); else if (/^Hədiyyə/.test(l)) c.textContent = gifts.length ? String(gifts.length) : ""; else if (/^Mesajlar/.test(l)) c.textContent = ""; else if (/^Ödəniş/.test(l)) c.textContent = "salonda";
+        const dest: Record<string, string> = { "Saxlanılanlar": "/me/saved", "Hədiyyə kartlarım": "/gift", "Mesajlar": "/help", "Dəstək": "/help", "Ödəniş": "/help" };
+        const key = Object.keys(dest).find((k) => l.startsWith(k)); if (key) go(row, dest[key]);
+        else if (/^Sadiqlik/.test(l)) act(row, "me:loyalty"); else if (/^Şəxsi məlumat/.test(l)) act(row, "me:profile"); else if (/^Ayarlar/.test(l)) act(row, "me:settings"); });
+      r.querySelectorAll<HTMLElement>(".row.sp").forEach((row) => { if (/^(Dil|Görünüş|Bildirişlər)/.test(txt(row)) && row.parentElement?.classList.contains("card")) act(row, "me:settings"); });
+      r.querySelectorAll<HTMLElement>(".h-sec").forEach((h) => { if (/^Ayarlar/.test(txt(h))) act(h.querySelector("a"), "me:settings"); });
       // backend-needed blocks (saved looks boards, gift list) and sample gift card: hidden
       r.querySelectorAll<HTMLElement>(".h-sec").forEach((h) => { const t = txt(h);
-        if (/Saxladığım görünüşlər/.test(t)) { hide(h); hide(h.nextElementSibling); }
-        if (/^Hədiyyə kartlarım/.test(t)) { hide(h); hide(h.nextElementSibling); }
+        if (/Saxladığım görünüşlər/.test(t)) { const a = h.querySelector("a"); const box = h.nextElementSibling as HTMLElement | null; h.querySelector(".be")?.remove();
+          if (!slooks.length || !box) { hide(h); hide(box); } else { go(a, "/me/saved"); if (a) a.textContent = `Hamısı · ${slooks.length}`; const ims = Array.from(box.querySelectorAll<HTMLImageElement>("img")); ims.forEach((im, i) => { const l = slooks[i]; if (l) { im.src = l.photoUrl; go(im, "/me/saved"); } else im.remove(); }); } }
+        if (/^Hədiyyə kartlarım/.test(t)) { const a = h.querySelector("a"); go(a, "/gift"); if (a) a.textContent = "Kart al"; const box = h.nextElementSibling as HTMLElement | null;
+          if (box) { box.innerHTML = gifts.length ? gifts.map((g) => giftTile(150, g.businessName ?? "Salon", realCover(assetUrl((g as { salonCoverUrl?: string | null }).salonCoverUrl ?? null)), `${fmt(g.balance)} ${cur(g.currency)}`)).join("") : `<div class="card" style="grid-column:1/-1;padding:22px"><b>Hələ hədiyyə kartınız yoxdur</b><div class="sm t-m" style="margin:4px 0 12px">Sevdiyiniz salon üçün kart alın və ya sizə göndərilən kartı burada görün.</div><a class="btn btn-v s" href="/gift">Kart al</a></div>`; const note = box.nextElementSibling; if (note && /Balans və pul kisəsi/.test(txt(note)) && !gifts.length) hide(note); } }
+        if (/^Sadiqlik/.test(t)) { const a = h.querySelector("a"); if (a) a.textContent = ""; const box = h.nextElementSibling as HTMLElement | null; if (box) box.innerHTML = `<div class="card" style="padding:16px"><div class="sm t-m">Sadiqlik kartlarınız burada görünür.</div><div class="btn btn-ol s" style="margin-top:10px" role="button" tabindex="0" data-act="me:loyalty">Bax</div></div>`; }
         if (/^Sevimli salonlar/.test(t)) { const a = h.querySelector("a"); if (a) a.textContent = saved.length ? `Hamısı · ${saved.length}` : ""; const box = h.nextElementSibling as HTMLElement | null;
           if (box) { if (!saved.length) { hide(h); hide(box); } else { const cards = Array.from(box.querySelectorAll<HTMLElement>(":scope > .card")); cards.forEach((c, i) => { const s = saved[i]; if (!s) { c.remove(); return; } const k = toCard(s); const bb = c.querySelector("b"); if (bb) bb.textContent = s.name; const x = c.querySelector(".xs"); if (x) x.textContent = [k.rating ? `★ ${rate(k.rating)}` : "", k.open ? "Açıqdır" : "", k.price].filter(Boolean).join(" · "); const im = c.querySelector("img"); if (im) im.src = k.photos[0]; go(c, salonPath(s)); }); } } }
       });

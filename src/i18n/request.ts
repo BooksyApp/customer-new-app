@@ -1,13 +1,13 @@
 import { cookies, headers } from "next/headers";
 import { getRequestConfig } from "next-intl/server";
 
-import { defaultLocale, fromAcceptLanguage, isLocale, LOCALE_COOKIE, type Locale } from "./config";
+import { defaultLocale, isLocale, LOCALE_COOKIE, type Locale } from "./config";
 
 /** The visitor's language: cookie, then Accept-Language, then the default (Azerbaijani). URLs never change. */
 export async function resolveLocale(): Promise<Locale> {
   const fromCookie = (await cookies()).get(LOCALE_COOKIE)?.value;
   if (isLocale(fromCookie)) return fromCookie;
-  return fromAcceptLanguage((await headers()).get("accept-language")) ?? defaultLocale;
+  void headers; return defaultLocale;
 }
 
 type Dict = { [k: string]: unknown };

@@ -8,7 +8,7 @@ const YEAR = 31536000;
 export function middleware(req: NextRequest) {
   const res = NextResponse.next();
   if (!isLocale(req.cookies.get(LOCALE_COOKIE)?.value)) {
-    const l = fromAcceptLanguage(req.headers.get("accept-language")) ?? "az";
+    const l = "az" /* spec frames are Azerbaijani only; the visitor picks EN/RU in Ayarlar */;
     res.cookies.set(LOCALE_COOKIE, l, { path: "/", maxAge: YEAR, sameSite: "lax" });
   }
   return res;

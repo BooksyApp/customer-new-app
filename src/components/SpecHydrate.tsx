@@ -8,10 +8,12 @@ import { api, salonPath, type PublicSalon } from "@/lib/api";
 import { realCover } from "@/lib/format";
 import { useSession } from "@/lib/session";
 import { bookingAct, hydrateBookings } from "@/lib/spec/bookings";
+import { accountAct } from "@/lib/spec/account";
+import { giftAct, hydrateGift } from "@/lib/spec/gift";
 import { hydrateLive, hydrateMe, liveAct, loadSalons, type Ctx } from "@/lib/spec/live";
 
 const LIVE = new Set(["W01", "W24", "W02", "W03", "W04", "SAVED"]);
-const BOOK = new Set(["W12", "W13", "W19"]);
+const BOOK = new Set(["W12", "W13", "W19", "W15"]);
 const CHIPF: [RegExp, string][] = [[/Bu gün/, "today"], [/4,5/, "rating"], [/Yaxında/, "near"], [/^Qiymət/, "price"], [/İndi açıq/, "open"]];
 
 const NAV = ["/", "/search", "/feed", "/bookings", "/me"];
@@ -75,7 +77,7 @@ function Inner({ id }: { id: string }) {
       // fallbacks: nothing visible may be inert
       r.querySelectorAll<HTMLElement>(".circ").forEach((c) => { if (!c.getAttribute("data-go") && !c.getAttribute("data-act") && c.querySelector("use[href='#i-back']")) act(c, "back"); });
       r.querySelectorAll<HTMLElement>(".btn, .vt, a").forEach((b) => { if (b.getAttribute("data-go") || b.getAttribute("data-act")) return; const t = txt(b);
-        if (/^Pulsuz başlayın|^Salon aç/.test(t)) act(b, "hubreg"); else if (/panelinə daxil|^Biznes girişi/.test(t)) act(b, "hub"); else if (/^Niyə görürəm|^Ətraflı/.test(t)) go(b, "/help"); });
+        if (/^Pulsuz başlayın|^Salon aç|^Salon hesabı yarat/.test(t)) act(b, "hubreg"); else if (/panelinə daxil|^Biznes girişi/.test(t)) act(b, "hub"); else if (/^Niyə görürəm|^Ətraflı/.test(t)) go(b, "/help"); });
       r.querySelectorAll<HTMLElement>(".btn").forEach((b) => {
         const t = txt(b);
         if (t === "Çıxış") act(b, "logout");
@@ -93,10 +95,15 @@ function Inner({ id }: { id: string }) {
         const circs = row.querySelectorAll(".circ"); act(circs[0], "rail:-1"); act(circs[1], "rail:1");
       });
     }
+    if (id === "W22") for (const r of roots) { // product illustration: no real people's names
+      const w = document.createTreeWalker(r, NodeFilter.SHOW_TEXT); const rep: [RegExp, string][] = [[/Leyla M\./g, "Müştəri"], [/\bNigar\b/g, "Usta"], [/\bAysel\b/g, "Usta"]];
+      for (let n = w.nextNode(); n; n = w.nextNode()) { let t = n.textContent ?? ""; for (const [re, to] of rep) t = t.replace(re, to); if (t !== n.textContent) n.textContent = t; }
+    }
     let live = true;
     const ctx: Ctx = { id, roots, token: token || null, name, q, f: fkey ? fkey.split(",") : [], param: path.split("/").filter(Boolean)[1] ?? null, router, here: here() };
     if (id === "W14") void hydrateMe(ctx);
-    if (LIVE.has(id)) void hydrateLive(ctx); else if (BOOK.has(id)) void hydrateBookings(ctx);
+    if (id === "W15") void hydrateGift(ctx);
+    if (LIVE.has(id)) void hydrateLive(ctx); else if (BOOK.has(id) && id !== "W15") void hydrateBookings(ctx);
     if (!LIVE.has(id) && !BOOK.has(id)) loadSalons().then((all: PublicSalon[]) => {
       if (!live || !all.length) return;
       const hit = q ? all.filter((s) => `${s.name} ${s.category ?? ""} ${s.city ?? ""}`.toLowerCase().includes(q.toLowerCase())) : all;
@@ -127,7 +134,7 @@ function Inner({ id }: { id: string }) {
       if (a && roots.some((r) => r.contains(a))) {
         e.preventDefault(); e.stopPropagation();
         const raw = a.dataset.act!; const ix = raw.indexOf(":"); const [k, v] = ix < 0 ? [raw, ""] : [raw.slice(0, ix), raw.slice(ix + 1)];
-        if (liveAct(k, v, a, ctx) || bookingAct(k, v, a, ctx)) return;
+        if (liveAct(k, v, a, ctx) || bookingAct(k, v, a, ctx) || accountAct(k, v, a, ctx) || giftAct(k, v, a, ctx)) return;
         const root = a.closest<HTMLElement>("[data-spec]")!;
         if (k === "search") { const inp = root.querySelector<HTMLInputElement>(".srch input[data-q]"); const qq = inp?.value.trim() ?? ""; router.push(qq ? `/search?q=${encodeURIComponent(qq)}` : "/search"); }
         else if (k === "heart") {
