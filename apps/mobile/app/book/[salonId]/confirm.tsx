@@ -18,6 +18,8 @@ import { font } from '@/theme/tokens';
 // F08 copy (AZ, as in the frame). Not in i18n yet.
 const FORM_HEAD = 'Rezervi tamamlamaq üçün hesabınıza daxil olun';
 const FORM_INTRO = 'Seçiminiz yadda qalır: daxil olduqdan və ya hesab yaratdıqdan sonra elə bu addıma qayıdırsınız.';
+const FORM_SAVED = 'Yadda saxlandı';
+const FORM_LEGAL = 'Davam etməklə İstifadə şərtləri və Məxfilik siyasəti ilə razılaşırsınız.';
 export default function Confirm() {
   const { salonId = '' } = useLocalSearchParams<{ salonId: string }>();
   const { t } = useTheme(); const { t: tr } = useI18n(); const ins = useSafeAreaInsets();
@@ -127,14 +129,20 @@ export default function Confirm() {
         <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, top: 0, backgroundColor: 'rgba(20,14,36,.55)', justifyContent: 'flex-end' }}>
           <View style={{ backgroundColor: t.canvas, borderTopLeftRadius: 32, borderTopRightRadius: 32, paddingHorizontal: 20, paddingTop: 10, paddingBottom: ins.bottom + 28, gap: 12 }}>
             <View style={{ width: 40, height: 5, borderRadius: 3, backgroundColor: t.line, alignSelf: 'center', marginBottom: 6 }} />
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, borderRadius: 20, backgroundColor: t.vsoft }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, borderRadius: 20, backgroundColor: '#f6f2ff' }}>
+              <Ring uri={null} name={bk.staffName ?? bk.salon?.name ?? ''} size={52} />
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text style={{ fontFamily: font.b, fontSize: 14, color: t.ink }}>{`${bk.services.map((x) => x.name).join(' + ')} · ${fmtPrice(price)}`}</Text>
                 <Text style={{ fontFamily: font.s, fontSize: 12, lineHeight: 17, color: t.muted }}>{`${bk.staffName ?? tr('bkAnyStaff')} · ${bk.date ? dateLabel(bk.date) : ''}, ${start}`}</Text>
               </View>
+              <View style={{ position: 'absolute', top: -11, right: 12, height: 24, paddingHorizontal: 10, borderRadius: 999, backgroundColor: '#1f9d5c', flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                <Icon name="check" size={12} color="#fff" />
+                <Text style={{ fontFamily: font.b, fontSize: 11.5, color: '#fff' }}>{FORM_SAVED}</Text>
+              </View>
             </View>
             <Text style={{ fontFamily: font.x, fontSize: 24, letterSpacing: -0.6, color: t.ink }}>{FORM_HEAD}</Text>
             <AuthForm mode="signin" variant="sheet" intro={FORM_INTRO} onAuthed={() => {}} onGuest={() => router.back()} />
+            <Text style={{ fontFamily: font.s, fontSize: 11.5, color: t.muted, textAlign: 'center', marginTop: 2 }}>{FORM_LEGAL}</Text>
           </View>
         </View>
       )}
