@@ -81,7 +81,7 @@ export default function Home() {
 
       {look === undefined ? <Skeleton w="100%" h={262} r={24} style={{ marginTop: 18 }} /> : look ? (
         <Pressable onPress={() => router.navigate('/looks')} style={[{ marginTop: 18, height: 262, borderRadius: 24, overflow: 'hidden' }, photoShadow]}>
-          <Photo uri={look.photoUrl} name={look.salonName} w={390} pos="50% 25%" style={StyleSheet.absoluteFillObject} />
+          <Photo uri={look.photoUrl} name={look.salonName} w={390} pos="50% 25%" style={StyleSheet.absoluteFill} />
           <LinearGradient colors={['rgba(29,23,48,0)', 'rgba(29,23,48,.78)']} locations={[0.35, 1]} style={StyleSheet.absoluteFill} />
           <View style={{ position: 'absolute', top: 14, left: 14, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, backgroundColor: '#fff', transform: [{ rotate: '-4deg' }] }}>
             <Icon name="fire" size={15} color="#6f52ed" filled /><Text style={{ fontFamily: font.b, fontSize: 12, color: '#1d1730' }}>{tr('lookOfWeek')}</Text>
