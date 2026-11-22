@@ -15,6 +15,9 @@ import { getSession, onSession } from '@/lib/session';
 import { font } from '@/theme/tokens';
 
 /** F08 (sign-in inside the booking), F09 (ticket) and F21 (time taken meanwhile). */
+// F08 copy (AZ, as in the frame). Not in i18n yet.
+const FORM_HEAD = 'Rezervi tamamlamaq üçün hesabınıza daxil olun';
+const FORM_INTRO = 'Seçiminiz yadda qalır: daxil olduqdan və ya hesab yaratdıqdan sonra elə bu addıma qayıdırsınız.';
 export default function Confirm() {
   const { salonId = '' } = useLocalSearchParams<{ salonId: string }>();
   const { t } = useTheme(); const { t: tr } = useI18n(); const ins = useSafeAreaInsets();
@@ -24,6 +27,7 @@ export default function Confirm() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [held, setHeld] = useState<BasketSlot[] | null>(null);
+  const [assigned, setAssigned] = useState<BasketSlot | null>(null);
 
   useEffect(() => onSession(setSess), []);
   useEffect(() => {
@@ -35,14 +39,18 @@ export default function Confirm() {
   const price = bk.services.reduce((a, s) => a + (s.price ?? 0), 0);
   const start = bk.time ?? '';
   const end = addMin(start, mins);
-  const items = bk.services.map((s) => ({ serviceId: s.id, staffId: bk.staffId }));
+  const items = bk.services.map((s) => ({ serviceId: s.id, staffId: assigned?.items.find((i) => i.serviceId === s.id)?.staffId ?? bk.staffId }));
 
-  if (!sess) {
-    return <AuthForm mode="signin" intro={tr('bkAuthIntro')} onAuthed={() => {}} onGuest={() => router.back()} />;
-  }
+  // The master for "any" is the one the chosen time was offered with; the server assigns the same one.
+  useEffect(() => {
+    if (!bk.date || !bk.time || !bk.services.length) return;
+    let live = true;
+    basketSlots(salonId, bk.date, bk.services.map((s) => ({ serviceId: s.id, staffId: bk.staffId }))).then((r) => { if (live) setAssigned(r.find((x) => x.startTime === bk.time) ?? null); });
+    return () => { live = false; };
+  }, [salonId, bk.date, bk.time, bk.staffId, bk.services]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const submit = async () => {
-    if (busy || !bk.date || !bk.time) return;
+    if (!sess || busy || !bk.date || !bk.time) return;
     setBusy(true); setErr(null);
     try {
       await createBooking(sess.token, { salonId, date: bk.date, time: bk.time, items, notes: note.trim() || undefined });
@@ -106,7 +114,7 @@ export default function Confirm() {
         </View>
         <TextInput value={note} onChangeText={setNote} placeholder={tr('bkNote')} placeholderTextColor={t.muted} accessibilityLabel={tr('bkNote')} multiline
           style={{ marginTop: 14, minHeight: 50, borderRadius: 16, backgroundColor: t.surface, borderWidth: 1, borderColor: t.line, paddingHorizontal: 16, paddingVertical: 14, fontFamily: font.s, fontSize: 14, color: t.ink }} />
-        <Text style={{ fontFamily: font.s, fontSize: 13, color: t.muted, marginTop: 12 }}>{`${sess.name} · ${sess.email}`}</Text>
+        <Text style={{ fontFamily: font.s, fontSize: 13, color: t.muted, marginTop: 12 }}>{sess ? `${sess.name} · ${sess.email}` : null}</Text>
         <Text style={{ fontFamily: font.s, fontSize: 12.5, color: t.muted, marginTop: 4 }}>{fmtDur(mins)}</Text>
       </ScrollView>
 
@@ -114,6 +122,22 @@ export default function Confirm() {
         {err ? <Text accessibilityRole="alert" style={{ fontFamily: font.s, fontSize: 13, color: t.gink, marginBottom: 8 }}>{err}</Text> : null}
         <Button label={tr('bkBook')} onPress={submit} disabled={busy} style={{ width: '100%' }} />
       </View>
+
+      {!sess && (
+        <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, top: 0, backgroundColor: 'rgba(20,14,36,.55)', justifyContent: 'flex-end' }}>
+          <View style={{ backgroundColor: t.canvas, borderTopLeftRadius: 32, borderTopRightRadius: 32, paddingHorizontal: 20, paddingTop: 10, paddingBottom: ins.bottom + 28, gap: 12 }}>
+            <View style={{ width: 40, height: 5, borderRadius: 3, backgroundColor: t.line, alignSelf: 'center', marginBottom: 6 }} />
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, borderRadius: 20, backgroundColor: t.vsoft }}>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={{ fontFamily: font.b, fontSize: 14, color: t.ink }}>{`${bk.services.map((x) => x.name).join(' + ')} · ${fmtPrice(price)}`}</Text>
+                <Text style={{ fontFamily: font.s, fontSize: 12, lineHeight: 17, color: t.muted }}>{`${bk.staffName ?? tr('bkAnyStaff')} · ${bk.date ? dateLabel(bk.date) : ''}, ${start}`}</Text>
+              </View>
+            </View>
+            <Text style={{ fontFamily: font.x, fontSize: 24, letterSpacing: -0.6, color: t.ink }}>{FORM_HEAD}</Text>
+            <AuthForm mode="signin" variant="sheet" intro={FORM_INTRO} onAuthed={() => {}} onGuest={() => router.back()} />
+          </View>
+        </View>
+      )}
 
       {held && (
         <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, top: 0, backgroundColor: 'rgba(20,14,36,.55)', justifyContent: 'flex-end' }}>

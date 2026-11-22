@@ -24,7 +24,7 @@ function Field({ icon, value, onChange, placeholder, secure, kb }: { icon: strin
 }
 
 /** `onAuthed` / `onGuest` keep the user inside a flow (booking) instead of routing away. */
-export function AuthForm({ mode: initialMode, intro, onAuthed, onGuest }: { mode: 'signin' | 'signup' | 'forgot'; intro?: string; onAuthed?: () => void; onGuest?: () => void }) {
+export function AuthForm({ mode: initialMode, intro, onAuthed, onGuest, variant = 'page' }: { mode: 'signin' | 'signup' | 'forgot'; intro?: string; onAuthed?: () => void; onGuest?: () => void; variant?: 'page' | 'sheet' }) {
   const [mode, setMode] = useState(initialMode);
   const { t } = useTheme(); const { t: tr } = useI18n(); const ins = useSafeAreaInsets();
   const [email, setEmail] = useState(''); const [pw, setPw] = useState(''); const [name, setName] = useState('');
@@ -42,6 +42,20 @@ export function AuthForm({ mode: initialMode, intro, onAuthed, onGuest }: { mode
     } catch (e) { setErr(e instanceof ApiError && e.status === 401 ? e.message : tr('error')); } finally { setBusy(false); }
   };
   const title = mode === 'signin' ? tr('signIn') : mode === 'signup' ? tr('signUp') : tr('forgot');
+  // F08: the sign-in step inside a booking, shown as the body of a bottom sheet. Signing in saves the session, which the booking step reacts to.
+  if (variant === 'sheet') {
+    return (
+      <View style={{ gap: 12 }}>
+        {intro ? <Text style={{ fontFamily: font.s, fontSize: 14.5, lineHeight: 20, color: t.muted }}>{intro}</Text> : null}
+        <Field icon="mail" value={email} onChange={setEmail} placeholder={tr('email')} kb="email-address" />
+        {mode === 'signup' && <Field icon="user" value={name} onChange={setName} placeholder={tr('fullName')} />}
+        {mode !== 'forgot' && <Field icon="lock" value={pw} onChange={setPw} placeholder={tr('password')} secure />}
+        {err && <Text accessibilityRole="alert" style={{ fontFamily: font.s, fontSize: 13, color: t.gink }}>{err}</Text>}
+        <Button label={mode === 'signin' ? 'Davam et' : title} onPress={submit} disabled={busy || !email || (mode !== 'forgot' && pw.length < 6)} />
+        <Button kind="outline" label={mode === 'signin' ? tr('signUp') : tr('signIn')} onPress={() => setMode(mode === 'signin' ? 'signup' : 'signin')} />
+      </View>
+    );
+  }
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, backgroundColor: t.canvas }}>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, paddingTop: ins.top + 32, paddingBottom: ins.bottom + 24, gap: 14 }}>
