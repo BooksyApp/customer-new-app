@@ -195,7 +195,7 @@ async function home(ctx: Ctx) {
       });
     }
     if (!USE_MOCKS) { // live mode: whatever the API did not fill stays out (frame sample looks, "backend lazımdır" cards)
-      r.querySelectorAll<HTMLElement>(".look:not([data-go])").forEach((e) => hide(e));
+      r.querySelectorAll<HTMLElement>(".look:not([data-lid])").forEach((e) => { if (e.getAttribute("data-go") === "/looks") hide(e); });
       r.querySelectorAll<HTMLElement>(".be").forEach((e) => hide(e.closest(".card") ?? e));
     }
     // reviews: real featured reviews (curated by the backend); no API data -> block hidden
