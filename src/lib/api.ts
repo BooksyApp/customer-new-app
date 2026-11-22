@@ -1666,7 +1666,7 @@ export const api = {
   toggleSaved: (token: string, businessId: Id, saved: boolean) =>
     request<void>(
       `/api/customer/favorites/${businessId}`,
-      saved ? "DELETE" : "POST",
+      saved ? "DELETE" : "PUT",
       undefined,
       token
     ),
