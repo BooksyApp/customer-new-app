@@ -156,6 +156,26 @@ export default function SalonPage() {
         </View>
       </ScrollView>
 
+      {scrolled && (
+        <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 236, overflow: 'hidden' }}>
+          <Photo uri={salon.coverUrl} name={salon.name} category={salon.category} w={390} style={StyleSheet.absoluteFill} pos="50% 40%" />
+          <LinearGradient colors={['rgba(20,14,30,.45)', 'rgba(20,14,30,.05)', 'rgba(20,14,30,.7)']} locations={[0, 0.4, 1]} style={StyleSheet.absoluteFill} />
+          <View style={{ position: 'absolute', left: 16, right: 16, bottom: 30, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <Ring size={44} uri={salon.logoUrl} name={salon.name} />
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text numberOfLines={1} style={{ fontFamily: font.x, fontSize: 20, letterSpacing: -0.4, lineHeight: 22, color: '#fff' }}>{salon.name}</Text>
+              {salon.ratingAverage != null && (
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 }}>
+                  <Icon name="star" size={13} color="#fff" filled />
+                  <Text numberOfLines={1} style={{ fontFamily: font.s, fontSize: 12.5, color: 'rgba(255,255,255,.92)' }}>
+                    {[`${salon.ratingAverage.toFixed(1).replace('.', ',')} · ${salon.reviewCount} rəy`, salon.city].filter(Boolean).join(' · ')}
+                  </Text>
+                </View>
+              )}
+            </View>
+          </View>
+        </View>
+      )}
       <View style={{ position: 'absolute', top: ins.top + 4, left: 16, right: 16, flexDirection: 'row', justifyContent: 'space-between' }}>
         <CircleBtn icon="back" label="Geri" onPress={() => { if (router.canGoBack()) router.back(); }} />
         <View style={{ flexDirection: 'row', gap: 10 }}>
@@ -164,18 +184,6 @@ export default function SalonPage() {
         </View>
       </View>
 
-      {scrolled && (
-        <View style={{ position: 'absolute', top: 0, left: 0, right: 0, height: ins.top + 56, paddingTop: ins.top, paddingHorizontal: 8, flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: t.canvas, borderBottomWidth: 1, borderBottomColor: t.line }}>
-          <CircleBtn icon="back" label="Geri" onPress={() => { if (router.canGoBack()) router.back(); }} color={t.ink} />
-          <Ring size={36} uri={salon.logoUrl} name={salon.name} />
-          <View style={{ flex: 1, minWidth: 0, paddingLeft: 4 }}>
-            <Text numberOfLines={1} style={{ fontFamily: font.x, fontSize: 16, letterSpacing: -0.2, color: t.ink }}>{salon.name}</Text>
-            {salon.ratingAverage != null && <Text numberOfLines={1} style={{ fontFamily: font.s, fontSize: 12, color: t.muted }}>{`${salon.ratingAverage.toFixed(1).replace('.', ',')} · ${salon.reviewCount} rəy`}</Text>}
-          </View>
-          <CircleBtn icon="share" label="Paylaş" onPress={() => Share.share({ message: salon.name }).catch(() => {})} />
-          <CircleBtn icon="heart" label="Sevimli" filled={fav} color={fav ? t.guava : t.ink} onPress={() => setFav((v) => !v)} />
-        </View>
-      )}
 
       <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingTop: 12, paddingBottom: Math.max(ins.bottom, 12), paddingHorizontal: 16, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: t.tabBg, borderTopWidth: 1, borderTopColor: t.line }}>
         <View>
