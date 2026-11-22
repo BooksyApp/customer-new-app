@@ -63,7 +63,7 @@ body.prod{font-family:var(--font-jakarta),"Plus Jakarta Sans",system-ui,sans-ser
 
 /* skeleton first paint: sample text/photos are stripped server-side (lib/spec/skeleton.ts); data-pending paints the gaps in spec colours */
 @keyframes skel{to{background-position:-200% 0}}
-@keyframes specin{from{opacity:.35}to{opacity:1}}
+@keyframes specin{from{opacity:.94}to{opacity:1}}
 [data-pending] :is(b,span,small,div,a,p,u,h1,h2,h3,h4,h5,label,em,li):not(svg *):not(:has(*)):not(:empty),
 [data-pending] :is(b,span,small,div,a,p,u,h1,h2,h3,h4,h5,label,em,li):not(svg *):has(> i[data-o]):not(:has(> :not(i))){
   color:transparent!important;background-color:var(--fill);

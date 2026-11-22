@@ -399,8 +399,11 @@ ${grp("Məsafə", "km", [["", "Hamısı"], ["1", "1 km"], ["3", "3 km"], ["5", "
   document.body.append(el); (el.querySelector("[data-fok]") as HTMLElement | null)?.focus();
 }
 let lastAll: PublicSalon[] = [];
+let searchRun = 0; // rapid chip/filter taps start overlapping runs: only the newest renders (each render rebuilds ~100 cards and the map pins)
 async function search(ctx: Ctx) {
+  const my = ++searchRun;
   const all = await loadSalons();
+  if (my !== searchRun) return;
   if (ctx.token) savedIds = new Set((await api.savedSalons(ctx.token)).map(String));
   lastAll = all;
   const f = new Set(ctx.f);
@@ -427,7 +430,9 @@ async function search(ctx: Ctx) {
   if (sort === "rating") list = list.slice().sort((a, b) => (b.ratingAverage ?? 0) - (a.ratingAverage ?? 0) || b.reviewCount - a.reviewCount);
   else if (sort === "price") list = list.slice().sort((a, b) => (a.minPrice ?? 1e9) - (b.minPrice ?? 1e9));
   else if (sort === "popular") list = list.slice().sort((a, b) => ((b as { weeklyBookings?: number }).weeklyBookings ?? 0) - ((a as { weeklyBookings?: number }).weeklyBookings ?? 0) || b.reviewCount - a.reviewCount);
+  if (my !== searchRun) return;
   const fm = await api.nextFreeSlots(list.slice(0, 12).map((x) => String(x.id)));
+  if (my !== searchRun) return;
   for (const r of ctx.roots) {
     r.querySelectorAll<HTMLElement>(".chips .chip").forEach((c) => {
       const k = FKEY.find(([re]) => re.test(txt(c)))?.[1]; if (!k) return;
