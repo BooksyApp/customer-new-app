@@ -35,7 +35,7 @@ export function skeletonize(html: string): string {
     }
     let res = m;
     if (t === "img") {
-      res = m.replace(/\ssrc="(\/img\/[^"]+\.(?:jpe?g|png|webp))"/, (_a, s: string) => ` src="${PIXEL}" data-os="${enc(s)}"`);
+      res = m.replace(/\salt="[^"]+"/, ' alt=""').replace(/\ssrc="(\/img\/[^"]+\.(?:jpe?g|png|webp))"/, (_a, s: string) => ` src="${PIXEL}" data-os="${enc(s)}"`);
     }
     if (!self && !VOID.has(t)) {
       const cls = /\sclass="([^"]*)"/.exec(attrs ?? "")?.[1] ?? "";
