@@ -34,7 +34,7 @@ async function profile(ctx: Ctx) {
   try {
     const me = await accountApi.profile(tok);
     const box = p.querySelector(".card")!; box.querySelector(".sm.t-m")?.remove();
-    box.insertAdjacentHTML("beforeend", `${fld("firstName", "Ad", me.firstName ?? "")}${fld("lastName", "Soyad", me.lastName ?? "")}${fld("phone", "Telefon", me.phone ?? "", "tel")}${fld("email", "E-poçt", me.email, "email", true)}<div class="btn btn-v w" role="button" tabindex="0" data-save>Yadda saxla</div>`);
+    box.insertAdjacentHTML("beforeend", `${fld("firstName", "Ad", me.firstName ?? (me.fullName ?? "").split(" ")[0])}${fld("lastName", "Soyad", me.lastName ?? (me.firstName ? "" : (me.fullName ?? "").split(" ").slice(1).join(" ")))}${fld("phone", "Telefon", me.phone ?? "", "tel")}${fld("email", "E-poçt", me.email, "email", true)}<div class="btn btn-v w" role="button" tabindex="0" data-save>Yadda saxla</div>`);
     const save = async () => {
       const g = (k: string) => (box.querySelector<HTMLInputElement>(`[data-f="${k}"]`)?.value ?? "").trim();
       if (!g("firstName")) { msg(box as HTMLElement, "Adı yazın.", true); return; }

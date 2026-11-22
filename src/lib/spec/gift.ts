@@ -72,7 +72,7 @@ function render(ctx: Ctx) {
 export async function hydrateGift(ctx: Ctx) {
   const want = new URLSearchParams(location.search).get("salon");
   const all = await loadSalons().catch(() => [] as PublicSalon[]);
-  const pool = all.filter((s) => !/^QA /.test(s.name)).slice(0, 16);
+  const pool = all.filter((s) => !/^QA |TEST/i.test(s.name)).slice(0, 16);
   const res = await Promise.all(pool.map((s) => api.salonOnlineSales(s.id).then((o) => ({ s, o })).catch(() => null)));
   st.salons = res.filter((x): x is { s: PublicSalon; o: OnlineSales } => !!x && x.o.giftCards.enabled);
   if (!st.salons.length) st.salons = res.filter((x): x is { s: PublicSalon; o: OnlineSales } => !!x).map((x) => ({ s: x.s, o: { ...x.o, giftCards: { enabled: false, presets: [20, 50, 100], min: 5, max: 500 } } })); // online payments off: the form still reaches checkout, which answers with the pay-at-salon state
