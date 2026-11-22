@@ -50,14 +50,16 @@ export function ReviewsTab({ reviews, salonName, ratingAverage, reviewCount }: {
               <Photo uri={r.staffAvatarUrl} name={r.authorName ?? ''} w={72} style={{ width: 36, height: 36, borderRadius: 18 }} />
               <View style={{ flex: 1 }}>
                 <Text style={{ fontFamily: font.b, fontSize: 14, color: t.ink }}>{r.authorName ?? ''}</Text>
-                <Text style={{ fontFamily: font.s, fontSize: 12, color: t.muted, marginTop: 1 }}>
-                  {[r.createdAt ? azDate(r.createdAt) : null, r.staffName].filter(Boolean).join(' · ')}
-                </Text>
-              </View>
-              <View style={{ flexDirection: 'row', gap: 1 }}>
-                {[0, 1, 2, 3, 4].map((i) => (
-                  <Icon key={i} name="star" size={12} color={i < r.rating ? t.star : t.line} filled={i < r.rating} />
-                ))}
+                <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', marginTop: 1 }}>
+                  <View style={{ flexDirection: 'row', gap: 1 }}>
+                    {[0, 1, 2, 3, 4].map((i) => (
+                      <Icon key={i} name="star" size={12} color={i < r.rating ? t.star : t.line} filled={i < r.rating} />
+                    ))}
+                  </View>
+                  <Text style={{ fontFamily: font.s, fontSize: 12, color: t.muted }}>
+                    {(() => { const sub = [r.createdAt ? azDate(r.createdAt) : null, r.staffName].filter(Boolean).join(' · '); return sub ? ` · ${sub}` : ''; })()}
+                  </Text>
+                </View>
               </View>
             </View>
             {!!r.comment && <Text style={{ fontFamily: font.m, fontSize: 14, color: t.ink, marginTop: 8, lineHeight: 20 }}>{r.comment}</Text>}
