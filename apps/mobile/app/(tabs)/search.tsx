@@ -97,7 +97,7 @@ export default function Search() {
     <View>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingTop: ins.top + 8, paddingBottom: 12 }}>
         <Pressable accessibilityRole="button" accessibilityLabel="Geri" hitSlop={6} onPress={() => { if (router.canGoBack()) router.back(); }}
-          style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: t.surface, alignItems: 'center', justifyContent: 'center', shadowColor: '#1d1730', shadowOpacity: t.dark ? 0 : 0.2, shadowRadius: 8, shadowOffset: { width: 0, height: 4 }, elevation: t.dark ? 0 : 3 }}>
+          style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: t.surface, alignItems: 'center', justifyContent: 'center', boxShadow: `0px 4px 16px rgba(29,23,48,${t.dark ? 0 : 0.2})` }}>
           <Icon name="back" size={20} color={t.ink} />
         </Pressable>
         <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, height: 46, paddingHorizontal: 14, borderRadius: 999, backgroundColor: t.surface, borderWidth: 1.5, borderColor: t.violet }}>

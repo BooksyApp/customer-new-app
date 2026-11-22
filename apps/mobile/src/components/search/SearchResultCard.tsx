@@ -18,7 +18,7 @@ export const SearchResultCard = memo(function SearchResultCard({ s, slots, dista
   const times = (slots ?? []).slice(0, 3);
   const more = (slots ?? []).length - times.length;
   return (
-    <View style={{ backgroundColor: t.surface, borderRadius: 26, marginBottom: 14, shadowColor: '#1d1730', shadowOpacity: t.dark ? 0 : 0.14, shadowRadius: 15, shadowOffset: { width: 0, height: 14 }, elevation: t.dark ? 0 : 4 }}>
+    <View style={{ backgroundColor: t.surface, borderRadius: 26, marginBottom: 14, boxShadow: t.dark ? undefined : '0 14px 30px -20px rgba(29,23,48,.45)' } as any}>
       {/* The heart is a sibling of the tap target, not a child: nested buttons are invalid on web. */}
       <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={s.name} style={{ padding: 8 }}>
         <View style={{ height: 178, borderRadius: 20, overflow: 'hidden', flexDirection: 'row', gap: 4 }}>
@@ -69,7 +69,7 @@ export const SearchResultCard = memo(function SearchResultCard({ s, slots, dista
       </Pressable>
       <Pressable onPress={onToggleLike} accessibilityRole="button" accessibilityLabel="Sevimli" accessibilityState={{ selected: liked }}
         style={{ position: 'absolute', top: 5, right: 5, width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' }}>
-        <View style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: t.surface, alignItems: 'center', justifyContent: 'center', shadowColor: '#1d1730', shadowOpacity: 0.16, shadowRadius: 5, shadowOffset: { width: 0, height: 2 }, elevation: 2 }}>
+        <View style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: t.surface, alignItems: 'center', justifyContent: 'center', boxShadow: `0px 2px 10px rgba(29,23,48,${0.16})` }}>
           <Icon name="heart" size={18} color={liked ? t.guava : t.ink} filled={liked} />
         </View>
       </Pressable>

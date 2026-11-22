@@ -27,7 +27,7 @@ function CircleBtn({ icon, label, onPress, filled, color }: { icon: string; labe
   const { t } = useTheme();
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} hitSlop={2} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
-      <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', shadowColor: '#1d1730', shadowOpacity: 0.2, shadowRadius: 8, shadowOffset: { width: 0, height: 2 }, elevation: 3 }}>
+      <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', boxShadow: `0px 2px 16px rgba(29,23,48,${0.2})` }}>
         <Icon name={icon} size={20} color={color ?? '#1d1730'} filled={filled} />
       </View>
     </Pressable>

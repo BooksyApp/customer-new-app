@@ -11,9 +11,11 @@ export const dark: typeof light = {
   tabBg: 'rgba(20,17,29,.9)', dark: true,
 };
 export type Theme = typeof light;
-export const ctaShadow = { shadowColor: '#5b3fd6', shadowOffset: { width: 0, height: 10 }, shadowOpacity: 0.6, shadowRadius: 12, elevation: 8 };
-export const cardShadow = { shadowColor: '#1d1730', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.1, shadowRadius: 12, elevation: 3 };
-export const photoShadow = { shadowColor: '#1d1730', shadowOffset: { width: 0, height: 16 }, shadowOpacity: 0.5, shadowRadius: 16, elevation: 10 };
+export const ctaShadow = { boxShadow: '0 10px 24px -8px rgba(91,63,214,.6)' } as const; // --cta, real blurred CSS shadow (RN 0.86 boxShadow)
+export const cardShadow = { boxShadow: '0 1px 2px rgba(29,23,48,.04), 0 8px 24px -8px rgba(29,23,48,.10)' } as const; // --sh
+export const photoShadow = { boxShadow: '0 16px 32px -18px rgba(29,23,48,.5)' } as const; // --sh-photo
+export const circShadow = { boxShadow: '0 1px 2px rgba(29,23,48,.08), 0 6px 16px -6px rgba(29,23,48,.25)' } as const;
+export const mesh = 'radial-gradient(60% 70% at 12% 10%, rgba(216,204,255,.9) 0%, rgba(216,204,255,0) 62%), radial-gradient(50% 60% at 92% 0%, rgba(255,194,207,.8) 0%, rgba(255,194,207,0) 60%), radial-gradient(55% 60% at 70% 100%, rgba(255,217,161,.45) 0%, rgba(255,217,161,0) 62%)';
 export const aura = ['#e6deff', '#ffe0e7'] as const;
 export const ringColors = ['#6f52ed', '#a98fff', '#ffa8bb', '#ffd2a1', '#6f52ed'] as const;
 export const font = { r: 'PlusJakartaSans_400Regular', m: 'PlusJakartaSans_500Medium', s: 'PlusJakartaSans_600SemiBold', b: 'PlusJakartaSans_700Bold', x: 'PlusJakartaSans_800ExtraBold' };

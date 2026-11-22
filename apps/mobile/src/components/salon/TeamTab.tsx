@@ -14,7 +14,7 @@ export function TeamTab({ staff }: { staff: SalonStaff[] }) {
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10, marginTop: 14 }}>
       {staff.map((m) => (
-        <View key={m.id} style={{ width: '48.5%', height: 214, borderRadius: 20, overflow: 'hidden', backgroundColor: t.fill, shadowColor: '#1d1730', shadowOpacity: 0.12, shadowRadius: 12, shadowOffset: { width: 0, height: 8 }, elevation: 3 }}>
+        <View key={m.id} style={{ width: '48.5%', height: 214, borderRadius: 20, overflow: 'hidden', backgroundColor: t.fill, boxShadow: `0px 8px 24px rgba(29,23,48,${0.12})` }}>
           <Photo uri={m.avatarUrl} name={m.fullName} w={300} pos="50% 20%" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
           <LinearGradient colors={['rgba(29,23,48,0)', 'rgba(29,23,48,.85)']} locations={[0.45, 1]} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
           {m.rating != null && (

@@ -4,7 +4,8 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Image } from 'expo-image';
 import * as Haptics from 'expo-haptics';
 import { useTheme } from '@/theme/ThemeContext';
-import { aura, ctaShadow, font, ringColors } from '@/theme/tokens';
+import Svg, { Path } from 'react-native-svg';
+import { aura, ctaShadow, font, mesh, ringColors } from '@/theme/tokens';
 import { PhotoFallback } from './PhotoFallback';
 import { thumb } from '@/lib/api';
 
@@ -25,18 +26,38 @@ export function Button({ label, onPress, kind = 'hot', size = 'lg', style, disab
   );
 }
 
-/** Artifact .ring: padding 3, conic ring (approximated by linear gradient), 3px white border inner. */
-export function Ring({ size = 62, uri, name, seen, children }: { size?: number; uri?: string | null; name?: string; seen?: boolean; children?: React.ReactNode }) {
+const hex = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+const mix = (a: string, b: string, k: number) => { const A = hex(a), B = hex(b); return `rgb(${A.map((v, i) => Math.round(v + (B[i] - v) * k)).join(',')})`; };
+const conicAt = (f: number) => { const n = ringColors.length - 1; const x = f * n; const i = Math.min(n - 1, Math.floor(x)); return mix(ringColors[i], ringColors[i + 1], x - i); };
+/** Real conic gradient (CSS conic-gradient(from 210deg, ...)) drawn as 72 SVG wedges; RN has no conic. */
+export function ConicDisc({ size }: { size: number }) {
+  const r = size / 2; const N = 72; const from = (210 * Math.PI) / 180;
+  const wedges = [];
+  for (let i = 0; i < N; i++) {
+    const a0 = from + (i / N) * 2 * Math.PI - 0.012, a1 = from + ((i + 1) / N) * 2 * Math.PI + 0.012;
+    const p = (a: number) => `${r + r * Math.sin(a)},${r - r * Math.cos(a)}`;
+    wedges.push(<Path key={i} d={`M${r},${r} L${p(a0)} A${r},${r} 0 0 1 ${p(a1)} Z`} fill={conicAt((i + 0.5) / N)} />);
+  }
+  return <Svg width={size} height={size} style={StyleSheet.absoluteFill}>{wedges}</Svg>;
+}
+
+/** Artifact .ring: padding 3, conic --ring, inner 3px white border; seen = flat #e3dace; flat = solid violet (story.me). */
+export function Ring({ size = 62, uri, name, seen, flat, children }: { size?: number; uri?: string | null; name?: string; seen?: boolean; flat?: boolean; children?: React.ReactNode }) {
   const { t } = useTheme();
   const o = size + 6;
   return (
-    <LinearGradient colors={seen ? ['#e3dace', '#e3dace'] : [...ringColors]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: o, height: o, borderRadius: o / 2, padding: 3 }}>
-      <View style={{ width: size, height: size, borderRadius: size / 2, borderWidth: 3, borderColor: '#fff', overflow: 'hidden', backgroundColor: t.fill, alignItems: 'center', justifyContent: 'center' }}>
+    <View style={{ width: o, height: o, borderRadius: o / 2, padding: 3, overflow: 'hidden', backgroundColor: seen ? '#e3dace' : flat ? t.violet : undefined }}>
+      {!seen && !flat && <ConicDisc size={o} />}
+      <View style={{ width: size, height: size, borderRadius: size / 2, borderWidth: 3, borderColor: t.dark ? t.canvas : '#fff', overflow: 'hidden', backgroundColor: t.fill, alignItems: 'center', justifyContent: 'center' }}>
         {children ?? (uri ? <Image source={{ uri: thumb(uri, size)! }} style={StyleSheet.absoluteFill} contentFit="cover" /> : <PhotoFallback name={name ?? ''} compact />)}
       </View>
-    </LinearGradient>
+    </View>
   );
 }
+/** Page mesh (--mesh) as layered radial gradients, fades into the canvas. */
+export const MeshBg = ({ height = 320 }: { height?: number }) => (
+  <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height, experimental_backgroundImage: mesh } as any} />
+);
 export const AuraBg = ({ style }: { style?: StyleProp<ViewStyle> }) => <LinearGradient colors={[...aura]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={style} />;
 
 /** CSS-style object-position ("40% 50%") to expo-image's object form; invalid values fall back to centre. */
