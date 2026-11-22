@@ -86,6 +86,13 @@ export default function TimeStep() {
     basketSlots(salonId, date, bk.services.map((s) => ({ serviceId: s.id, staffId: bk.staffId }))).then((r) => live && setSlots(r));
     return () => { live = false; };
   }, [salonId, date, bk.staffId, bk.services]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [hasSlots, setHasSlots] = useState<Record<string, boolean>>({});
+  useEffect(() => {
+    let live = true;
+    Promise.all(strip.map((d) => basketSlots(salonId, d, bk.services.map((s) => ({ serviceId: s.id, staffId: bk.staffId }))).then((r) => [d, r.length > 0] as const)))
+      .then((rows) => { if (live) setHasSlots(Object.fromEntries(rows)); });
+    return () => { live = false; };
+  }, [salonId, strip, bk.staffId, bk.services]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const groups = useMemo(() => {
     const g: Record<string, BasketSlot[]> = { morning: [], day: [], evening: [] };
@@ -157,7 +164,8 @@ export default function TimeStep() {
               <Pressable key={iso} onPress={() => pickDate(iso)} accessibilityRole="button" accessibilityLabel={dayLong(iso)} accessibilityState={{ selected: on }}
                 style={{ flex: 1, height: 70, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? t.ink : t.surface, borderWidth: on ? 0 : 1, borderColor: t.line }}>
                 <Text style={{ fontFamily: font.s, fontSize: 11.5, color: on ? t.line : t.muted }}>{dayShort(iso)}</Text>
-                <Text style={{ fontFamily: font.x, fontSize: 18, color: on ? '#fff' : t.ink, lineHeight: 22 }}>{d.getDate()}</Text>
+                <Text style={{ fontFamily: font.x, fontSize: 18, color: on ? '#fff' : hasSlots[iso] === false ? '#9a93ad' : t.ink, lineHeight: 22 }}>{d.getDate()}</Text>
+                {hasSlots[iso] !== undefined && <View style={{ width: 5, height: 5, borderRadius: 3, marginTop: 4, backgroundColor: on ? '#ffc2cf' : hasSlots[iso] ? t.ok : '#c9c3d6' }} />}
               </Pressable>
             );
           })}
