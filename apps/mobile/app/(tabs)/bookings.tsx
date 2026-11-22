@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Linking, Pressable, ScrollView, Text, View } from 'react-native';
 import { router } from 'expo-router';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@/theme/ThemeContext';
 import { useI18n } from '@/i18n';
@@ -114,7 +115,7 @@ export default function Bookings() {
             const month = i === 0 || monthName(parseIso(pastShown[i - 1].date)) !== monthName(parseIso(b.date));
             return (
               <View key={b.id}>
-                {month && <Text style={{ fontFamily: font.b, fontSize: 13, color: t.muted, marginTop: 16, marginBottom: 8, textTransform: 'capitalize' }}>{monthName(parseIso(b.date))}</Text>}
+                {month && <Text style={{ fontFamily: font.b, fontSize: 13, color: t.muted, marginTop: 16, textTransform: 'capitalize' }}>{monthName(parseIso(b.date))}</Text>}
                 <PastCard b={b} />
               </View>
             );
@@ -167,20 +168,26 @@ function PastCard({ b }: { b: Booking }) {
   const { t } = useTheme(); const { t: tr } = useI18n();
   const cancelled = isCancelled(b);
   return (
-    <View style={{ backgroundColor: t.surface, borderRadius: 24, overflow: 'hidden', borderWidth: 1, borderColor: t.line, marginBottom: 10, opacity: cancelled ? 0.92 : 1 }}>
-      <Pressable onPress={() => router.push(`/booking/${b.id}` as any)} accessibilityRole="button" style={{ height: 96, justifyContent: 'flex-end', padding: 12 }}>
-        <Photo uri={b.coverUrl} name={b.salonName} w={390} style={{ position: 'absolute', inset: 0, opacity: cancelled ? 0.5 : 1 } as any} />
-        <View style={{ alignSelf: 'flex-start', backgroundColor: 'rgba(255,255,255,.92)', borderRadius: 999, paddingHorizontal: 9, height: 24, justifyContent: 'center' }}>
+    <View style={{ backgroundColor: t.surface, borderRadius: 20, overflow: 'hidden', borderWidth: 1, borderColor: t.line, marginTop: 12 }}>
+      <Pressable onPress={() => router.push(`/booking/${b.id}` as any)} accessibilityRole="button" style={{ height: 138 }}>
+        <Photo uri={b.coverUrl} name={b.salonName} w={390} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, opacity: cancelled ? 0.85 : 1 }} />
+        <LinearGradient colors={['rgba(29,23,48,0)', 'rgba(29,23,48,.75)']} locations={[0.4, 1]} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }} />
+        <View style={{ position: 'absolute', top: 10, left: 10, alignSelf: 'flex-start', backgroundColor: 'rgba(255,255,255,.92)', borderRadius: 999, paddingHorizontal: 9, height: 24, justifyContent: 'center' }}>
           <Text style={{ fontFamily: font.b, fontSize: 11.5, color: '#1d1730' }}>{cancelled ? tr(b.cancelledBy === 'SALON' ? 'bkBySalon' : 'bkByCustomer') : tr('bkDone')}</Text>
         </View>
-      </Pressable>
-      <View style={{ padding: 12, gap: 2 }}>
-        <Text style={{ fontFamily: font.b, fontSize: 15, color: t.ink }}>{b.serviceName}</Text>
-        <Text style={{ fontFamily: font.s, fontSize: 12.5, color: t.muted }}>{`${b.salonName} · ${dateLabel(b.date)}${b.price != null ? ` · ${fmtPrice(b.price)}` : ''}`}</Text>
-        <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
-          <Button kind="soft" size="sm" label={tr('bkRebook')} onPress={() => router.push(`/book/${b.salonId}` as any)} style={{ flex: 1 }} />
-          {!cancelled && <Button kind="outline" size="sm" label={tr('bkReview')} onPress={() => router.push(`/booking/${b.id}?sheet=review` as any)} style={{ flex: 1 }} />}
+        <View style={{ position: 'absolute', left: 14, right: 14, bottom: 12 }}>
+          <Text style={{ fontFamily: font.b, fontSize: 17, letterSpacing: -0.2, color: '#fff' }}>{b.serviceName}</Text>
+          <Text style={{ fontFamily: font.s, fontSize: 12.5, color: '#fff' }}>{`${b.salonName} · ${dateLabel(b.date)}`}</Text>
         </View>
+      </Pressable>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingVertical: 10 }}>
+        <Photo uri={null} name={b.staffName ?? b.salonName} w={60} style={{ width: 30, height: 30, borderRadius: 15 }} />
+        <View style={{ flex: 1 }}>
+          <Text style={{ fontFamily: font.b, fontSize: 13.5, color: t.ink }}>{[b.staffName, b.price != null ? fmtPrice(b.price) : null].filter(Boolean).join(' · ')}</Text>
+          <Text style={{ fontFamily: font.s, fontSize: 12.5, color: t.muted }}>{cancelled ? b.time : tr('bkPayAtSalonShort')}</Text>
+        </View>
+        {!cancelled && <Button kind="soft" size="sm" label={tr('bkReview')} onPress={() => router.push(`/booking/${b.id}?sheet=review` as any)} />}
+        <Button kind="ink" size="sm" label={tr('bkRebook')} onPress={() => router.push(`/book/${b.salonId}` as any)} />
       </View>
     </View>
   );
