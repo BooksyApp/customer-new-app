@@ -1,0 +1,11 @@
+{
+  "name": "customer-new-app",
+  "private": true,
+  "workspaces": ["apps/*", "packages/*"],
+  "scripts": {
+    "web:dev": "npm run dev -w apps/web",
+    "web:build": "npm run build -w apps/web",
+    "mobile:start": "npm run start -w apps/mobile",
+    "typecheck": "npm run typecheck --workspaces --if-present"
+  }
+}
