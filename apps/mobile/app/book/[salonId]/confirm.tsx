@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { ScrollView, Text, TextInput, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Image } from 'expo-image';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@/theme/ThemeContext';
 import { useI18n } from '@/i18n';
@@ -73,13 +74,16 @@ export default function Confirm() {
         <BookNav title={tr('bkConfirmTitle')} sub={tr('bkLastStep')} />
         <Steps done={3} />
         <View style={{ backgroundColor: t.surface, borderRadius: 28, overflow: 'hidden', borderWidth: 1, borderColor: t.line }}>
-          <View style={{ backgroundColor: t.violet, padding: 16, flexDirection: 'row', gap: 12, alignItems: 'center' }}>
+          <LinearGradient colors={['#e6deff', '#fff7f3', '#ffe0e7']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ padding: 16, paddingHorizontal: 18, flexDirection: 'row', gap: 12, alignItems: 'center' }}>
             <Photo uri={bk.salon?.logoUrl ?? bk.salon?.coverUrl} name={bk.salon?.name ?? ''} w={92} style={{ width: 46, height: 46, borderRadius: 23, borderWidth: 2, borderColor: '#fff' }} />
             <View style={{ flex: 1 }}>
-              <Text style={{ fontFamily: font.b, fontSize: 16, color: '#fff' }}>{bk.salon?.name ?? ''}</Text>
-              <Text style={{ fontFamily: font.s, fontSize: 12.5, color: '#fff', opacity: 0.95, marginTop: 2 }}>{[bk.salon?.rating != null ? String(bk.salon.rating).replace('.', ',') : null, bk.salon?.address].filter(Boolean).join(' · ')}</Text>
+              <Text style={{ fontFamily: font.b, fontSize: 16, color: t.ink }}>{bk.salon?.name ?? ''}</Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 }}>
+                {bk.salon?.rating != null && <Icon name="star" size={13} color={t.muted} filled />}
+                <Text style={{ fontFamily: font.s, fontSize: 12.5, color: t.muted }}>{[bk.salon?.rating != null ? String(bk.salon.rating).replace('.', ',') : null, bk.salon?.address].filter(Boolean).join(' · ')}</Text>
+              </View>
             </View>
-          </View>
+          </LinearGradient>
           <View style={{ flexDirection: 'row', gap: 12, paddingHorizontal: 18, paddingTop: 16, paddingBottom: 6 }}>
             <View style={{ flex: 1 }}>
               <Text style={{ fontFamily: font.s, fontSize: 11.5, color: t.muted, textTransform: 'uppercase', letterSpacing: 0.6 }}>{tr('bkDate')}</Text>
@@ -94,10 +98,14 @@ export default function Confirm() {
             <Ring uri={null} name={bk.staffName ?? ''} size={34} />
             <View style={{ flex: 1 }}>
               <Text style={{ fontFamily: font.b, fontSize: 13.5, color: t.ink }}>{bk.staffName ?? tr('bkAnyStaff')}</Text>
-              <Text style={{ fontFamily: font.s, fontSize: 12, color: t.muted }}>{bk.services.map((s) => s.name).join(' · ')}</Text>
+              <Text style={{ fontFamily: font.s, fontSize: 12, color: t.muted }}>{[tr('bkMaster'), bk.services[0]?.name].filter(Boolean).join(' · ')}</Text>
             </View>
           </View>
-          <View style={{ height: 1, borderTopWidth: 2, borderTopColor: t.line, borderStyle: 'dashed', marginVertical: 4 }} />
+          <View style={{ height: 22, marginVertical: 4 }}>
+            <View style={{ position: 'absolute', left: 18, right: 18, top: '50%', borderTopWidth: 2, borderTopColor: '#e5e0ee', borderStyle: 'dashed' }} />
+            <View style={{ position: 'absolute', top: 0, left: -11, width: 22, height: 22, borderRadius: 11, backgroundColor: t.canvas }} />
+            <View style={{ position: 'absolute', top: 0, right: -11, width: 22, height: 22, borderRadius: 11, backgroundColor: t.canvas }} />
+          </View>
           <View style={{ paddingHorizontal: 18, paddingVertical: 4 }}>
             {bk.services.map((s) => (
               <View key={s.id} style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 5 }}>
