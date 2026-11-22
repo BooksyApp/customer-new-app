@@ -70,7 +70,9 @@ body.prod{font-family:var(--font-jakarta),"Plus Jakarta Sans",system-ui,sans-ser
   background-image:linear-gradient(90deg,transparent 0,rgba(255,255,255,.4) 50%,transparent 100%);background-size:200% 100%;animation:skel 1.3s linear infinite;border-radius:6px}
 [data-pending] i[data-o]{color:transparent!important;font-style:normal}
 [data-pending] :is(.hd,.mhd,.tabs,.ft,.nav) :is(b,span,small,div,a,p,u,li):not(.me *):not(.me){color:inherit!important;background:none;animation:none}
-[data-pending] .btn,[data-pending] .chip,[data-pending] .slot{color:transparent!important}
+[data-pending] *:not(.hd):not(.hd *):not(.mhd):not(.mhd *):not(.tabs):not(.tabs *):not(.ft):not(.ft *):not(.nav):not(.nav *),[data-pending] .hd .me *{color:transparent!important}
+[data-pending] input::placeholder,[data-pending] textarea::placeholder{color:transparent!important}
+[data-pending] .ic,[data-pending] svg{color:transparent!important}
 [data-pending] img{visibility:hidden}
 [data-pending] :has(> img){background-color:var(--fill)}
 [data-spec]:not([data-pending]){animation:specin .3s ease}
