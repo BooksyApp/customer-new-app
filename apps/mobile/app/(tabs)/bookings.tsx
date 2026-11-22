@@ -178,9 +178,8 @@ function PastCard({ b }: { b: Booking }) {
         <Text style={{ fontFamily: font.s, fontSize: 12.5, color: t.muted }}>{`${b.salonName} · ${dateLabel(b.date)}${b.price != null ? ` · ${fmtPrice(b.price)}` : ''}`}</Text>
         <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
           <Button kind="soft" size="sm" label={tr('bkRebook')} onPress={() => router.push(`/book/${b.salonId}` as any)} style={{ flex: 1 }} />
-          {!cancelled && <Button kind="outline" size="sm" label={tr('bkReview')} disabled style={{ flex: 1 }} />}
+          {!cancelled && <Button kind="outline" size="sm" label={tr('bkReview')} onPress={() => router.push(`/booking/${b.id}?sheet=review` as any)} style={{ flex: 1 }} />}
         </View>
-        {!cancelled && <Text style={{ fontFamily: font.s, fontSize: 12, color: t.muted, marginTop: 6 }}>{tr('bkNotYet')}</Text>}
       </View>
     </View>
   );
