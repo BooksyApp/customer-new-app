@@ -3,6 +3,7 @@
  * Only text, images and spec-class markup built by lib/spec/h.ts are written; nothing here invents a class.
  * Blocks whose API is still deferred are hidden unless NEXT_PUBLIC_USE_MOCKS=true.
  */
+import { clientMarket } from "@/lib/market";
 import { api, assetUrl, salonPath, type Look, type PublicSalon } from "@/lib/api";
 import { realCover } from "@/lib/format";
 import { openStory } from "@/components/StoryViewer";
@@ -30,8 +31,15 @@ const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart
 
 // ---- salons -------------------------------------------------------------------------------------------------------
 let salonCache: { t: number; v: Promise<PublicSalon[]> } | null = null;
+/** The two list requests; the server inlines them as window.__pre (PrefetchSalons) so the first call costs no round trip. */
+const salonPair = (): Promise<[PublicSalon[], PublicSalon[]]> => {
+  const w = window as unknown as { __pre?: { k: string; sc: PublicSalon[]; rest: PublicSalon[] } };
+  const pre = w.__pre; w.__pre = undefined;
+  if (pre && pre.k === (clientMarket() ?? "")) return Promise.resolve([pre.sc, pre.rest]);
+  return Promise.all([api.showcase().catch(() => [] as PublicSalon[]), api.salons().catch(() => [] as PublicSalon[])]);
+};
 export const loadSalons = () => {
-  if (!salonCache || Date.now() - salonCache.t > 60000) salonCache = { t: Date.now(), v: Promise.all([api.showcase().catch(() => [] as PublicSalon[]), api.salons().catch(() => [] as PublicSalon[])]).then(([sc, rest]) => { const seen = new Set(sc.map((x) => String(x.id))); return [...sc, ...rest.filter((x) => !seen.has(String(x.id)))].filter((x) => !/^QA\b/i.test(x.name)); }).catch(() => [] as PublicSalon[]) };
+  if (!salonCache || Date.now() - salonCache.t > 60000) salonCache = { t: Date.now(), v: salonPair().then(([sc, rest]) => { const seen = new Set(sc.map((x) => String(x.id))); return [...sc, ...rest.filter((x) => !seen.has(String(x.id)))].filter((x) => !/^QA\b/i.test(x.name)); }).catch(() => [] as PublicSalon[]) };
   return salonCache.v;
 };
 // Start the two list requests as soon as this chunk is evaluated (before React hydrates and the session resolves).
