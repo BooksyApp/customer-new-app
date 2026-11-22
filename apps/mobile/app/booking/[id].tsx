@@ -7,13 +7,14 @@ import { useTheme } from '@/theme/ThemeContext';
 import { useI18n } from '@/i18n';
 import { Icon } from '@/components/Icon';
 import { Button, Photo, Ring, Skeleton } from '@/components/ui';
-import { BackCircle, dateLabel, fill, fmtPrice, isoDate, parseIso } from '@/components/booking-ui';
+import { BackCircle, dateLabel, dayShort, fill, fmtDur, fmtPrice, isoDate, parseIso } from '@/components/booking-ui';
 import { ApiError, basketSlots, cancelBooking, lateBooking, listBookings, rescheduleBooking, submitReview, type BasketSlot, type Booking } from '@/lib/api-booking';
 import { getSession, onSession } from '@/lib/session';
 import { font } from '@/theme/tokens';
 
 const LATE_OPTIONS = [5, 10, 15];
-const dayList = () => Array.from({ length: 7 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() + i); return isoDate(d); });
+const dayList = () => Array.from({ length: 5 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() + i); return isoDate(d); });
+const toMin = (hm: string) => { const [h, m] = hm.split(':').map(Number); return h * 60 + m; };
 
 /** F26: booking detail. F29 ("Gecikirəm") is the late sheet, opened from here or from the meeting-day card. */
 export default function BookingDetail() {
@@ -271,21 +272,23 @@ function RescheduleSheet({ open, booking, token, onClose, onDone }: { open: bool
   const { t } = useTheme(); const { t: tr } = useI18n();
   const days = dayList();
   const [day, setDay] = useState(days[0]);
-  const [slots, setSlots] = useState<BasketSlot[]>([]);
+  const [byDay, setByDay] = useState<Record<string, BasketSlot[]>>({});
   const [pick, setPick] = useState<BasketSlot | null>(null);
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const slots = byDay[day] ?? [];
+  const dur = booking.endTime ? fmtDur(toMin(booking.endTime) - toMin(booking.time)) : '';
   useEffect(() => { if (open) { setDay(days[0]); setPick(null); setErr(null); } }, [open]);
   useEffect(() => {
-    if (!open || !booking.serviceId) { setSlots([]); return; }
+    if (!open || !booking.serviceId) { setByDay({}); return; }
     let live = true;
-    setPick(null); setLoading(true);
-    basketSlots(booking.salonId, day, [{ serviceId: booking.serviceId, staffId: booking.staffId ?? null }])
-      .then((r) => { if (live) setSlots(r); })
+    setLoading(true);
+    Promise.all(days.map((d) => basketSlots(booking.salonId, d, [{ serviceId: booking.serviceId as string, staffId: booking.staffId ?? null }]).then((r) => [d, r] as const)))
+      .then((rows) => { if (live) setByDay(Object.fromEntries(rows)); })
       .finally(() => { if (live) setLoading(false); });
     return () => { live = false; };
-  }, [open, day, booking.salonId, booking.serviceId, booking.staffId]);
+  }, [open, booking.salonId, booking.serviceId, booking.staffId]);
   const confirm = async () => {
     if (!pick) return;
     setBusy(true); setErr(null);
@@ -294,17 +297,33 @@ function RescheduleSheet({ open, booking, token, onClose, onDone }: { open: bool
     finally { setBusy(false); }
   };
   return (
-    <ActionSheet open={open} onClose={onClose} title={tr('bkRescheduleTitle')} text={`${booking.serviceName} · ${booking.staffName ?? tr('bkAnyStaff')}`}>
-      <View style={{ flexDirection: 'row', gap: 6 }}>
+    <ActionSheet open={open} onClose={onClose} title={tr('bkRescheduleTitle')} text={[booking.staffName ?? tr('bkAnyStaff'), dur, tr('bkSameServices')].filter(Boolean).join(' · ')}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 8, borderRadius: 16, backgroundColor: t.surface, marginTop: 12 }}>
+        <View style={{ width: 52, height: 52, borderRadius: 12, overflow: 'hidden' }}>
+          <Photo uri={booking.coverUrl} name={booking.salonName} w={300} style={{ flex: 1 }} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={{ fontFamily: font.b, fontSize: 13.5, color: t.muted, textDecorationLine: 'line-through' }}>{`${dateLabel(booking.date)}, ${booking.time}`}</Text>
+          {pick ? <Text style={{ fontFamily: font.s, fontSize: 12, color: t.muted }}>{tr('bkNewLabel')} <Text style={{ fontFamily: font.b, fontSize: 13.5, color: t.vtext }}>{`${dateLabel(day)}, ${pick.startTime}`}</Text></Text> : null}
+        </View>
+      </View>
+      <View style={{ flexDirection: 'row', gap: 7 }}>
         {days.map((d) => {
           const on = d === day;
+          const full = !loading && (byDay[d]?.length ?? 0) === 0;
           return (
-            <Pressable key={d} onPress={() => setDay(d)} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={dateLabel(d)}
-              style={{ flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 14, backgroundColor: on ? t.ink : t.surface, borderWidth: on ? 0 : 1, borderColor: t.line }}>
-              <Text style={{ fontFamily: font.b, fontSize: 14, color: on ? '#fff' : t.ink }}>{String(parseIso(d).getDate())}</Text>
+            <Pressable key={d} onPress={() => { setDay(d); setPick(null); }} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={dateLabel(d)}
+              style={{ flex: 1, height: 70, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? t.ink : t.surface, borderWidth: on ? 0 : 1, borderColor: t.line }}>
+              <Text style={{ fontFamily: font.s, fontSize: 11.5, color: on ? '#d9d1f0' : t.muted }}>{dayShort(d)}</Text>
+              <Text style={{ fontFamily: font.x, fontSize: 18, lineHeight: 22, color: on ? '#fff' : full ? '#9a93ad' : t.ink }}>{String(parseIso(d).getDate())}</Text>
+              <View style={{ width: 5, height: 5, borderRadius: 3, marginTop: 4, backgroundColor: on ? '#ffc2cf' : full ? '#c9c3d6' : t.ok }} />
             </Pressable>
           );
         })}
+      </View>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 }}>
+        <Text style={{ fontFamily: font.s, fontSize: 13, color: t.muted }}>{tr('bkFreeTimesTitle')}</Text>
+        {!loading && <Text style={{ fontFamily: font.s, fontSize: 13, color: t.muted }}>{fill(tr('bkSlotCount'), { n: String(slots.length) })}</Text>}
       </View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, minHeight: 44 }}>
         {loading ? <Text style={{ fontFamily: font.s, fontSize: 13, color: t.muted }}>{tr('bkLoading')}</Text>
@@ -313,14 +332,14 @@ function RescheduleSheet({ open, booking, token, onClose, onDone }: { open: bool
             const on = pick?.startTime === sl.startTime;
             return (
               <Pressable key={sl.startTime} onPress={() => setPick(sl)} accessibilityRole="button" accessibilityState={{ selected: on }}
-                style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 999, backgroundColor: t.surface, borderWidth: on ? 2 : 1, borderColor: on ? t.violet : t.line }}>
-                <Text style={{ fontFamily: font.b, fontSize: 14, color: on ? t.vtext : t.ink }}>{sl.startTime}</Text>
+                style={{ width: '23.3%', height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 999, backgroundColor: on ? t.violet : t.surface, borderWidth: on ? 0 : 1, borderColor: t.line }}>
+                <Text style={{ fontFamily: font.b, fontSize: 15, color: on ? '#fff' : t.ink }}>{sl.startTime}</Text>
               </Pressable>
             );
           })}
       </View>
       {err ? <Text accessibilityRole="alert" style={{ fontFamily: font.s, fontSize: 13, color: t.gink }}>{err}</Text> : null}
-      <Button kind="hot" label={pick ? fill(tr('bkConfirmNewTime'), {}) : tr('bkPickTime')} disabled={!pick || busy} onPress={confirm} style={{ width: '100%' }} />
+      <Button kind="hot" label={pick ? fill(tr('bkMoveTo'), { when: dateLabel(day), t: pick.startTime }) : tr('bkPickTime')} disabled={!pick || busy} onPress={confirm} style={{ width: '100%' }} />
     </ActionSheet>
   );
 }
