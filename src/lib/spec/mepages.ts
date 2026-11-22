@@ -235,7 +235,7 @@ async function messages(ctx: MeCtx, r: HTMLElement) {
   }
   if (thread) {
     const first = selected || (!mobile ? convs?.[0]?.conversationId : "") || "";
-    if (first) await open(first); else { thread.innerHTML = `<div class="sm t-m" style="margin:auto;text-align:center">Söhbət seçin.</div>`; if (comp) comp.style.display = "none"; if (ctxRow) hide(ctxRow); r.querySelector<HTMLElement>('[data-w="report"]')?.remove(); }
+    if (first) await open(first); else { thread.innerHTML = `<div class="sm t-m" style="margin:auto;text-align:center">Söhbət seçin.</div>`; hide(comp?.parentElement); hide(comp); if (ctxRow) hide(ctxRow); hide(r.querySelector('[data-w="tname"]')?.closest(".row.sp")); r.querySelector<HTMLElement>('[data-w="report"]')?.remove(); }
   }
 }
 
