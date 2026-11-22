@@ -6,7 +6,7 @@
 import { api, assetUrl, salonPath, type Look, type PublicSalon } from "@/lib/api";
 import { realCover } from "@/lib/format";
 import { USE_MOCKS } from "@/lib/mocks";
-import { act, cur, emptyCard, fanEmpty, fillBox, fillCards, fmt, go, hide, hideSec, km, own, section, txt } from "./dom";
+import { act, azDate, cur, emptyCard, fanEmpty, fillBox, fillCards, fmt, go, hide, hideSec, km, own, section, txt } from "./dom";
 import { campCard, esc, ic, salonCard, searchCard, setMob, sponCard, topRow, type Card } from "./h";
 
 export type Ctx = {
@@ -123,7 +123,7 @@ async function home(ctx: Ctx) {
       if (n) {
         const d = new Date(n.startAt); const days = Math.round((new Date(iso(d)).getTime() - new Date(iso(new Date())).getTime()) / 86400000);
         const k = live.querySelector(".k"); if (k) k.textContent = days <= 0 ? "BU GÜN" : days === 1 ? "SABAH" : `NÖVBƏTİ GÖRÜŞÜNÜZ · ${days} GÜN`;
-        const when = `${d.toLocaleDateString("az", { weekday: "short", day: "numeric", month: "long" })} · ${d.toTimeString().slice(0, 5)}`;
+        const when = `${azDate(d, true)} · ${d.toTimeString().slice(0, 5)}`;
         const t = live.querySelector<HTMLElement>(".row.sp > div > div:nth-child(2), .row.sp > b"); if (t) t.textContent = when;
         const sm = live.querySelector(".sm, .xs"); if (sm) sm.textContent = [(n.visitServices?.join(" + ") ?? n.serviceName), n.companyName, n.staffName].filter(Boolean).join(" · ");
         const im = live.querySelector<HTMLImageElement>(".ring img"); const cv = realCover(n.coverImageUrl); if (im) { if (cv) im.src = cv; else hide(im.closest(".ring")); }
@@ -221,7 +221,8 @@ const hhmm = (iso0: string) => iso0.slice(11, 16);
 function searchLine(s: PublicSalon, d: number | null | undefined, fm: Record<string, string[]>): string {
   const c = toCard(s, d); const raw = fm[String(s.id)] ?? [];
   const today = iso(new Date());
-  c.slots = raw.map((t) => (t.slice(0, 10) === today ? hhmm(t) : `${t.slice(8, 10)}.${t.slice(5, 7)} ${hhmm(t)}`));
+  c.slots = raw.map(hhmm);
+  if (raw[0]) { const d0 = raw[0].slice(0, 10), t1 = new Date(); t1.setDate(t1.getDate() + 1); c.slotsLabel = d0 === today ? "Bu gün boş:" : d0 === iso(t1) ? "Sabah boş:" : `${azDate(new Date(`${d0}T12:00:00`))} boş:`; }
   const top = s.topServices?.[0];
   const line = [s.city, d != null ? km(d) : null, top ? `${top}${s.minPrice != null ? ` ${fmt(s.minPrice)} ${cur(s.currency)}` : ""}` : null].filter(Boolean).join(" · ");
   return searchCard(c, line);

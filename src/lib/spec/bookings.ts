@@ -6,14 +6,14 @@ import { api, ApiError, salonPath, type CustomerBooking as B } from "@/lib/api";
 import { downloadBookingIcs } from "@/lib/api-booking";
 import { canCancel, groupOf } from "@/lib/booking-status";
 import { realCover } from "@/lib/format";
-import { act, cur, fmt, go, hide, txt } from "./dom";
+import { act, azDate, cur, fmt, go, hide, txt } from "./dom";
 import { esc, ic } from "./h";
 import { loadSalons, toCard, type Ctx } from "./live";
 
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const hm = (s: string) => s.slice(11, 16);
-const dayLong = (s: string) => new Date(s).toLocaleDateString("az", { weekday: "short", day: "numeric", month: "long" });
-const dayShort = (s: string) => new Date(s).toLocaleDateString("az", { day: "numeric", month: "long" });
+const dayLong = (s: string) => azDate(new Date(s), true);
+const dayShort = (s: string) => azDate(new Date(s));
 const price = (b: B) => { const v = b.priceAfterDiscount ?? b.price; return v != null ? `${fmt(v)} ${cur(b.currency)}` : ""; };
 const names = (b: B) => (b.visitServices?.length ? b.visitServices.join(" + ") : b.serviceName ?? "");
 const mapsUrl = (b: B) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(b.addressFull ?? b.companyName)}`;

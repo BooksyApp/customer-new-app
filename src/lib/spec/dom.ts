@@ -49,3 +49,8 @@ export const fanEmpty = (title: string, body: string, btn = "", w = 330, span = 
   const im = (src: string, st: string) => `<img src="${src}" alt="" style="position:absolute;object-fit:cover;border:4px solid #fff;box-shadow:0 14px 28px -14px rgba(29,23,48,.55);border-radius:16px;${st}" loading="lazy">`;
   return `<div style="${span ? "grid-column:1/-1;column-span:all;" : ""}text-align:center;padding:36px 0 10px;break-inside:avoid"><div style="position:relative;width:${w}px;height:${h}px;margin:0 auto">${im("/img/p7755209.jpg", `left:0;top:${h * 0.12}px;width:${pw}px;height:${ph}px;transform:rotate(-8deg)`)}${im("/img/f03.jpg", `right:0;top:${h * 0.12}px;width:${pw}px;height:${ph}px;transform:rotate(7deg)`)}${im("/img/p3997381.jpg", `left:${w * 0.3}px;top:0;width:${cw}px;height:${ch}px;z-index:1`)}</div><div class="h2" style="margin-top:20px">${title}</div><div class="t-m" style="margin:6px auto ${btn ? 18 : 0}px;max-width:420px">${body}</div>${btn ? `<div class="row gap12" style="justify-content:center">${btn}</div>` : ""}</div>`;
 };
+
+const AZM = ["yanvar", "fevral", "mart", "aprel", "may", "iyun", "iyul", "avqust", "sentyabr", "oktyabr", "noyabr", "dekabr"];
+const AZW = ["B.", "B.e.", "Ç.a.", "Ç.", "C.a.", "C.", "Ş."];
+/** Azerbaijani date without depending on the browser's ICU data: "25 noyabr" or "Ç., 25 noyabr". */
+export const azDate = (d: Date, weekday = false) => `${weekday ? `${AZW[d.getDay()]}, ` : ""}${d.getDate()} ${AZM[d.getMonth()]}`;

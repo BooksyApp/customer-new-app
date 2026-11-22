@@ -16,7 +16,7 @@ export const link = (href: string) => `<a href="${esc(href)}" aria-label="open">
 export let MOB = false;
 export const setMob = (b: boolean) => { MOB = b; };
 
-export type Card = { href: string; name: string; rating: number | null; count: number; meta: string; where: string; price: string; chips: string[]; photos: string[]; proof?: string | null; slots?: string[]; slotsMore?: number; heart?: boolean; sponsored?: string; disc?: number | null; open?: string | null; closed?: string | null };
+export type Card = { href: string; name: string; rating: number | null; count: number; meta: string; where: string; price: string; chips: string[]; photos: string[]; proof?: string | null; slots?: string[]; slotsMore?: number; slotsLabel?: string; heart?: boolean; sponsored?: string; disc?: number | null; open?: string | null; closed?: string | null };
 
 const salonInfo = (c: Card) =>
   `<div class="row gap8 sm b7" style="margin-top:6px;flex-wrap:wrap">${c.open ? `<span class="ok" style="height:24px;font-size:12px"><span class="dotg"></span>${esc(c.open)}</span>` : c.closed ? `<span class="t-m">${esc(c.closed)}</span>` : ""}${c.price ? `<span>${esc(c.price)}</span>` : ""}</div>` +
@@ -41,7 +41,7 @@ export function searchCard(c: Card, line: string): string {
   const mo = mosaic
     ? `<div class="mo">${ph.slice(0, 3).map((p) => img(p)).join("")}${c.proof ? `<span class="proof"><i></i>${esc(c.proof)}</span>` : ""}<span class="hrt">${ic("heart")}</span></div>`
     : `<div class="mo" style="display:block">${ph[0] ? img(ph[0], c.name, "", "width:100%;height:100%;object-fit:cover") : `<div style="width:100%;height:100%;background:var(--mesh)"></div>`}${c.proof ? `<span class="proof"><i></i>${esc(c.proof)}</span>` : ""}<span class="hrt">${ic("heart")}</span></div>`;
-  const sl = c.slots?.length ? `<div class="xs b7" style="margin-top:10px">Ən yaxın boş vaxtlar:</div><div class="slots" style="margin-top:6px">${c.slots.map((t) => `<span class="slot">${esc(t)}</span>`).join("")}${c.slotsMore ? `<span class="slot more">+${c.slotsMore}</span>` : ""}</div>` : "";
+  const sl = c.slots?.length ? `<div class="xs b7" style="margin-top:10px">${esc(c.slotsLabel ?? "Ən yaxın boş vaxtlar:")}</div><div class="slots" style="margin-top:6px">${c.slots.map((t) => `<span class="slot">${esc(t)}</span>`).join("")}${c.slotsMore ? `<span class="slot more">+${c.slotsMore}</span>` : ""}</div>` : "";
   return `<div class="sc">${mo}<div class="bd"><div class="row sp gap8"><span class="nm ell">${esc(c.name)}</span>${c.rating ? `<span class="rt"><span class="star">★</span> ${c.rating.toFixed(1).replace(".", ",")} <small>(${c.count})</small></span>` : ""}</div><div class="sm t-m" style="margin-top:2px">${esc(line)}</div>${sl}</div>${link(c.href)}</div>`;
 }
 
