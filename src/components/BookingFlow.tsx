@@ -88,7 +88,7 @@ export function BookingFlow({ profile: p }: { profile: PublicSalonProfile }) {
   const [fid, fd, fm] = FR[failed && step === "review" ? "fail" : gate && step === "review" ? "gate" : step];
 
   useEffect(() => {
-    if (step !== "time" || !svc) return;
+    if ((step !== "time" && !gate) || !svc) return;
     let live = true;
     setSlots(null);
     if (multi) {
@@ -99,7 +99,7 @@ export function BookingFlow({ profile: p }: { profile: PublicSalonProfile }) {
     }
     return () => { live = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [step, svcIds.join(","), day, staffId, p.id, token, adIds.join(",")]);
+  }, [step, gate, svcIds.join(","), day, staffId, p.id, token, adIds.join(",")]);
 
   const confirm = useCallback(async () => {
     if (!token) { setGate(true); return; }
@@ -168,7 +168,7 @@ export function BookingFlow({ profile: p }: { profile: PublicSalonProfile }) {
         const t = (b.textContent ?? "").trim();
         if (fid === "W09") return;
         if (t === "Davam et" || t === "Əlavəsiz davam et") { if (step === "service") act(b, "toTime", sel.length > 0); else if (step === "addons") act(b, t === "Əlavəsiz davam et" ? "skipAd" : "toTime2"); else act(b, "toReview", !!pickTime); }
-        if (t === "Rezervi təsdiqlə") { act(b, "confirm", !busy); b.textContent = busy ? "…" : "Rezervi təsdiqlə"; }
+        if (t === "Rezervi təsdiqlə" || t === "…") { act(b, "confirm", !busy); b.textContent = busy ? "…" : "Rezervi təsdiqlə"; }
       });
 
       if (step === "service") {
@@ -195,7 +195,7 @@ export function BookingFlow({ profile: p }: { profile: PublicSalonProfile }) {
         r.querySelectorAll(".xs.t-m.b7").forEach((e) => { if (/ilə$/.test((e.textContent ?? "").trim())) e.textContent = `${svc?.name ?? ""} ilə`; });
         r.querySelectorAll<HTMLElement>(".vt").forEach((e) => { if ((e.textContent ?? "").trim() === "Əlavəsiz davam et") act(e, "skipAd"); });
       }
-      if (step === "time") {
+      if (step === "time" || (fid === "W09" && desk)) {
         const sub = r.querySelector(".h1, .ttl")?.nextElementSibling; if (sub) sub.textContent = `${names} · ${dur(sumMin)}. Yalnız həqiqətən boş olan saatlar görünür.`;
         const kim = byText(r, "b, .h3", "Kim?");
         const S = desk ? 70 : 50;
@@ -224,7 +224,7 @@ export function BookingFlow({ profile: p }: { profile: PublicSalonProfile }) {
         }
         const fld = r.querySelector<HTMLElement>("label.fld b.ph");
         if (fld && !fld.querySelector("input")) { fld.innerHTML = `<input data-note value="" placeholder="${esc(fld.textContent ?? "")}" maxlength="300" style="width:100%;background:transparent;font:inherit;color:inherit;border:0;outline:0">`; fld.classList.remove("ph"); }
-        const you = r.querySelector(".card .row.gap12 > div:last-child"); if (you && (name || email)) you.innerHTML = `<b>${esc(name || email || "")}</b>${name ? `<div class="sm t-m">${esc(email ?? "")}</div>` : ""}`;
+        const you = r.querySelector(".card .row.gap12 > div:last-child"); if (you && !token) you.innerHTML = `<b>Daxil olmamısınız</b><div class="sm t-m">Rezervi təsdiqləmək üçün daxil olun</div>`; else if (you && (name || email)) you.innerHTML = `<b>${esc(name || email || "")}</b>${name ? `<div class="sm t-m">${esc(email ?? "")}</div>` : ""}`;
         if (err) { const c = r.querySelector(".btn-v.w"); if (c && !r.querySelector("[data-err]")) c.insertAdjacentHTML("afterend", `<div data-err class="xs" style="color:#e83e63;margin-top:8px;font-weight:700">${esc(err)}</div>`); }
       }
       if (fid === "W20") {
@@ -234,6 +234,8 @@ export function BookingFlow({ profile: p }: { profile: PublicSalonProfile }) {
         r.querySelectorAll<HTMLElement>(".btn").forEach((b) => { const t = (b.textContent ?? "").trim(); if (t === "Yenidən cəhd et") act(b, "retry"); if (t === "Salona zəng et") { if (p.phone) act(b, `call:${p.phone}`); else b.style.display = "none"; } });
       }
       if (fid === "W09") {
+        const card = r.querySelector<HTMLElement>(".card.row.gap12");
+        if (card) { const im = card.querySelector("img"); if (im && logo) im.src = logo; const bb = card.querySelector("b"); if (bb) bb.textContent = `${names} · ${total}`; const sm = card.querySelector(".sm"); if (sm) sm.textContent = [multi ? itemStaff : staff?.name, when && time ? `${when}, ${time}` : ""].filter(Boolean).join(" · "); }
         const b = r.querySelector<HTMLElement>(".mdl label.fld b, .sheet label.fld b");
         if (b && !b.querySelector("input")) b.innerHTML = `<input data-mail type="email" autocomplete="email" value="${esc(mail)}" placeholder="name@mail.com" style="width:100%;background:transparent;font:inherit;color:inherit;border:0;outline:0">`;
         r.querySelectorAll(".mdl .btn, .sheet .btn").forEach((x) => { const t = (x.textContent ?? "").trim(); if (t === "Davam et") act(x, "signin"); if (t === "Hesab yarat") act(x, "signup"); });

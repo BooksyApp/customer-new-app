@@ -34,8 +34,9 @@ export function AuthForm() {
     setBusy(true); setErr("");
     try {
       const r = mode === "in" ? await api.login({ email: v.email.trim(), password: v.pw }) : await api.register({ email: v.email.trim(), password: v.pw });
-      if (mode === "up" && (v.first.trim() || v.last.trim() || v.phone.trim())) await accountApi.updateProfile(r.token, { firstName: v.first.trim() || undefined, lastName: v.last.trim() || undefined, phone: v.phone.trim() || undefined }).catch(() => undefined);
-      signIn(r);
+      let fullName = r.fullName;
+      if (mode === "up" && (v.first.trim() || v.last.trim() || v.phone.trim())) { const prof = await accountApi.updateProfile(r.token, { firstName: v.first.trim() || undefined, lastName: v.last.trim() || undefined, phone: v.phone.trim() || undefined }).catch(() => undefined); fullName = prof?.fullName || [v.first.trim(), v.last.trim()].filter(Boolean).join(" ") || fullName; }
+      signIn({ ...r, fullName });
       router.replace(next);
     } catch (x) {
       setErr(wrongAccount(x) ? "Bu e-poçt biznes hesabıdır. Müştəri hesabı ilə daxil olun." : x instanceof ApiError && [400, 401, 403].includes(x.status) ? "E-poçt və ya şifrə yanlışdır." : x instanceof ApiError && x.message ? x.message : "Alınmadı, yenidən cəhd edin.");

@@ -24,7 +24,13 @@ const TEXT: Record<string, string> = {
   // footer + me + bookings
   "Salon tap": "/search", "Görünüşlər": "/feed", "Rezervlərim": "/bookings", "Hədiyyə kartları": "/gift", "Hədiyyə kartlarım": "/gift", "Kart al": "/gift", "Kömək mərkəzi": "/help", "Dəstəyə yaz": "/help", "Dəstək": "/help", "Mesajlar": "/help",
   "Saxlanılanlar": "/me/saved", "Sevimli salonlar": "/me/saved", "Hamısı · 5": "/me/saved", "Yenidən yazıl": "/search", "Foto ilə rəy": "/bookings", "Rezerv et": "/search", "Salon aç": "/for-business", "Qeydiyyat": "/for-business",
-  "Gecikirəm": "/bookings/current", "Vaxtı dəyiş": "/bookings/current", "Ləğv et": "/bookings/current", "Təqvim": "/bookings", "Biznes girişi": "/for-business", "Salonunu əlavə et": "/for-business", "Salon əlavə et": "/for-business", "Şərtlər": "/legal/terms", "Məxfilik": "/legal/privacy", "Cookie-lər": "/legal/privacy", "← Kəşfə qayıt": "/", "Yenidən yoxla": "/",
+  "Gecikirəm": "/bookings/current", "Vaxtı dəyiş": "/bookings/current", "Ləğv et": "/bookings/current", "Təqvim": "/bookings", "Biznes girişi": "/for-business", "Salonunu əlavə et": "/for-business", "Salon əlavə et": "/for-business", "Şərtlər": "/legal/terms", "Məxfilik": "/legal/privacy", "Cookie-lər": "/legal/cookies", "← Kəşfə qayıt": "/", "Yenidən yoxla": "/",
+};
+/** W23 accordion contents at 390 (the desktop footer's columns). */
+const ACC: Record<string, [string, string][]> = {
+  "Müştərilər üçün": [["Salon tap", "/search"], ["Görünüşlər", "/feed"], ["Rezervlərim", "/bookings"], ["Hədiyyə kartları", "/gift"], ["Kömək mərkəzi", "/help"], ["Dəstəyə yaz", "/help"]],
+  "Biznes üçün": [["Salon əlavə et", "/for-business"], ["Salon panelinə giriş", "hub"]],
+  "Hüquqi": [["Şərtlər", "/legal/terms"], ["Məxfilik", "/legal/privacy"], ["Cookie-lər", "/legal/cookies"]],
 };
 const num = (v: number) => v.toFixed(1).replace(".", ",");
 const own = (e: Element) => Array.from(e.childNodes).filter((n) => n.nodeType === 3).map((n) => n.textContent).join("").trim();
@@ -92,6 +98,11 @@ function Inner({ id }: { id: string }) {
       r.querySelectorAll<HTMLElement>(".hrt").forEach((a) => act(a, "heart"));
       // footer: language pills, theme pill
       r.querySelectorAll<HTMLElement>(".ft .pill > span").forEach((s) => { const t = txt(s); if (["AZ", "EN", "RU"].includes(t)) act(s, `lang:${t.toLowerCase()}`); else act(s, "theme"); });
+      // W23 at 390: the three plus-rows are accordions (links of the desktop columns); popular searches are links
+      if (id === "W23" && r.closest(".mob")) {
+        r.querySelectorAll<HTMLElement>(".row.sp").forEach((h) => { const k = txt(h); if (ACC[k]) { h.removeAttribute("data-go"); act(h, `acc:${k}`); h.setAttribute("aria-expanded", String(!!h.parentElement?.querySelector("[data-acc]"))); } });
+        r.querySelectorAll<HTMLElement>(".row.gap8 > span").forEach((c) => { if (c.children.length || c.getAttribute("data-go") || /^(AZ|EN|RU)$/.test(txt(c))) return; const t = txt(c); if (t.includes(":")) go(c, `/search?q=${encodeURIComponent(t.split(":")[1].trim())}`); });
+      }
       // sponsor rail arrows: rotate the three cards
       r.querySelectorAll<HTMLElement>(".row.gap12").forEach((row) => {
         if (!/\d \/ \d/.test(txt(row))) return;
@@ -160,6 +171,12 @@ function Inner({ id }: { id: string }) {
         else if (k === "back") { if (history.length > 1) router.back(); else router.push("/"); }
         else if (k === "route") window.open(`${MAPS}${encodeURIComponent(txt(root.querySelector("b") ?? root).slice(0, 40))}`, "_blank", "noopener");
         else if (k === "late") { a.textContent = "Salona xəbər getdi ✓"; a.style.opacity = ".7"; }
+        else if (k === "acc") {
+          const box = a.parentElement!; const open = box.querySelector("[data-acc]");
+          if (open) open.remove();
+          else { const l = document.createElement("div"); l.setAttribute("data-acc", ""); l.style.cssText = "padding:6px 0 0"; l.innerHTML = (ACC[v] ?? []).map(([t, h]) => `<div ${h === "hub" ? 'data-act="hub"' : `data-go="${h}"`} role="link" tabindex="0" style="padding:9px 0;color:#d8d2e6;font-weight:600;cursor:pointer">${t}</div>`).join(""); box.append(l); }
+          a.setAttribute("aria-expanded", String(!open)); return;
+        }
         else if (k === "lang") { document.cookie = `NEXT_LOCALE=${v}; path=/; max-age=31536000`; location.reload(); }
         else if (k === "theme") { const d = !document.body.classList.contains("dk"); document.body.classList.toggle("dk", d); try { localStorage.setItem("booqi.theme", d ? "dark" : "light"); } catch {} }
         else if (k === "rail") { const rail = a.closest(".row.sp")?.nextElementSibling; if (rail && rail.children.length > 1) { const items = Array.from(rail.children); if (v === "1") rail.append(items[0]); else rail.prepend(items[items.length - 1]); } }
