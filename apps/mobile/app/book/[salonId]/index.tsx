@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
+import { Image } from 'expo-image';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@/theme/ThemeContext';
 import { useI18n } from '@/i18n';
@@ -9,11 +11,15 @@ import { Button, Skeleton } from '@/components/ui';
 import { BookNav, Steps, fmtDur, fmtPrice } from '@/components/booking-ui';
 import { salonProfile, type BookService, type SalonBook } from '@/lib/api-booking';
 import { useBooking } from '@/lib/booking-state';
-import { font } from '@/theme/tokens';
+import { aura, font } from '@/theme/tokens';
+
+/** F06 banner copy (AZ, as in the frame). Not in i18n yet: the look banner exists only in this screen. */
+const FROM_LOOK = 'Görünüşdən gəldiniz';
+const FROM_LOOK_TEXT = (title: string) => `«${title}» üçün xidmət seçildi`;
 
 /** F06: services and basket. */
 export default function Services() {
-  const { salonId = '' } = useLocalSearchParams<{ salonId: string }>();
+  const { salonId = '', look, lookTitle, lookPhoto } = useLocalSearchParams<{ salonId: string; look?: string; lookTitle?: string; lookPhoto?: string }>();
   const { t } = useTheme(); const { t: tr } = useI18n(); const ins = useSafeAreaInsets();
   const bk = useBooking();
   const [salon, setSalon] = useState<SalonBook | null | undefined>(undefined);
@@ -35,6 +41,19 @@ export default function Services() {
       <ScrollView contentContainerStyle={{ paddingTop: ins.top + 10, paddingHorizontal: 16, paddingBottom: 140 }} showsVerticalScrollIndicator={false}>
         <BookNav title={tr('bkServices')} sub={salon?.name} />
         <Steps done={1} />
+        {look ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, borderRadius: 20, overflow: 'hidden', marginBottom: 14 }}>
+            <LinearGradient colors={[...aura]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }} />
+            {lookPhoto ? <Image source={{ uri: lookPhoto }} style={{ width: 48, height: 58, borderRadius: 14 }} contentFit="cover" accessibilityIgnoresInvertColors /> : null}
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={{ fontFamily: font.b, fontSize: 14.5, color: t.ink }}>{FROM_LOOK}</Text>
+              {lookTitle ? <Text style={{ fontFamily: font.s, fontSize: 13, lineHeight: 18, color: '#3a3150' }}>{FROM_LOOK_TEXT(lookTitle)}</Text> : null}
+            </View>
+            <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' }}>
+              <Icon name="check" size={16} color={t.violet} />
+            </View>
+          </View>
+        ) : null}
         {salon === undefined ? <Skeleton w="100%" h={200} r={20} /> : salon === null ? (
           <Text style={{ fontFamily: font.s, fontSize: 14, color: t.muted, marginTop: 24 }}>{tr('error')}</Text>
         ) : rows.length === 0 && bk.services.length === 0 ? (
