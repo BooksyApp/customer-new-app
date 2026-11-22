@@ -9,3 +9,15 @@
   .sub { @apply text-[14px] text-muted md:text-[15px]; }
   .no-bar { scrollbar-width: none; } .no-bar::-webkit-scrollbar { display: none; }
 }
+
+/* live map (MapLibre) inside the spec .map frame: the drawn illustration steps aside once the real map is ready */
+.map.live::before,.map.live::after{display:none}
+.map[data-map-loading]::before{animation:mapPulse 1.4s ease-in-out infinite}
+@keyframes mapPulse{50%{opacity:.55}}
+.map .maplibregl-canvas{outline:0}
+.map .maplibregl-ctrl-attrib{font:500 10px "Plus Jakarta Sans",sans-serif}
+.map .pin:focus-visible{outline:2px solid #6f52ed;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){.map[data-map-loading]::before{animation:none}}
+.heart-on svg{animation:heartPop .35s cubic-bezier(.3,1.6,.5,1)}
+@keyframes heartPop{0%{transform:scale(.6)}60%{transform:scale(1.35)}100%{transform:scale(1)}}
+@media (prefers-reduced-motion:reduce){.heart-on svg{animation:none}}

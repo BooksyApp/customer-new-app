@@ -37,6 +37,8 @@ export function StoryHost() {
   const [i, setI] = useState(0);
   const [p, setP] = useState(0);
   const [drag, setDrag] = useState(0);
+  const [liked, setLiked] = useState<Set<string>>(() => new Set((typeof sessionStorage !== "undefined" ? (() => { try { return JSON.parse(sessionStorage.getItem("booqi:story-liked") ?? "[]") as string[]; } catch { return []; } })() : [])));
+  const [pop, setPop] = useState(0);
   const [dur, setDur] = useState(DUR);
   const seenIds = useRef(new Set<string>());
   const hold = useRef(false);
@@ -114,7 +116,9 @@ export function StoryHost() {
             {it?.caption && <div style={{ fontSize: 17, fontWeight: 700, margin: "10px 0 14px", lineHeight: 1.3, textShadow: "0 1px 8px rgba(0,0,0,.35)" }}>{it.caption}</div>}
             <div className="row gap8" style={{ marginTop: it?.caption ? 0 : 14 }}>
               <button type="button" onClick={book} className="btn btn-v" style={{ flex: 1, height: 50 }}>Rezerv et</button>
-              {it?.look && token && <button type="button" aria-label="Bəyən" className="circ" style={{ ...glass, width: 50, height: 50 }} onClick={() => void api.likeLook(token, it.look!.id, false).catch(() => undefined)}><Ic n="heart" /></button>}
+              {it?.look && (() => { const lk = it.look!; const on = liked.has(lk.id); return <button type="button" aria-label={on ? "Bəyənməni geri götür" : "Bəyən"} aria-pressed={on} className={`circ${on ? " heart-on" : ""}`} key={`${lk.id}-${pop}`} style={{ ...glass, width: 50, height: 50, color: on ? "#ff4d79" : undefined }}
+                onClick={() => { if (!token) { router.push(`/signin?next=${encodeURIComponent(location.pathname + location.search)}`); return; } const was = on; setLiked((x) => { const n = new Set(x); if (was) n.delete(lk.id); else n.add(lk.id); try { sessionStorage.setItem("booqi:story-liked", JSON.stringify([...n])); } catch { /* private mode */ } return n; }); setPop((v) => v + 1);
+                  void api.likeLook(token, lk.id, was).catch(() => { setLiked((x) => { const n = new Set(x); if (was) n.add(lk.id); else n.delete(lk.id); return n; }); }); }}><svg className={`ic${on ? " icf" : ""}`} style={{ width: 20, height: 20 }} aria-hidden="true"><use href="#i-heart" /></svg></button>; })()}
             </div>
           </div>
         </div>

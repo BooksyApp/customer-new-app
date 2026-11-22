@@ -251,38 +251,92 @@ function searchLine(s: PublicSalon, d: number | null | undefined, fm: Record<str
   const line = [s.city, d != null ? km(d) : null, top ? `${top}${s.minPrice != null ? ` ${fmt(s.minPrice)} ${cur(s.currency)}` : ""}` : null].filter(Boolean).join(" · ");
   return searchCard(c, line);
 }
-/** The spec map is an illustration: real salons with coordinates become its rating pins (cloned from the drawn ones), the drawn mini card shows the selected one. */
-function mapPins(r: HTMLElement, list: PublicSalon[]) {
-  const map = r.querySelector<HTMLElement>(".map"); if (!map) return;
-  const pins = Array.from(map.querySelectorAll<HTMLElement>(".pin")); const tpl = (pins.find((p) => !p.classList.contains("on")) ?? pins[0])?.cloneNode(true) as HTMLElement | undefined;
-  const mini = Array.from(map.querySelectorAll<HTMLElement>(".card")).find((c) => c.style.position === "absolute" && c.querySelector("img") && c.querySelector("b"));
-  pins.forEach((e) => e.remove());
-  const geo = list.filter((s) => s.latitude != null && s.longitude != null).slice(0, 12);
-  if (!tpl || !geo.length) { if (mini) hide(mini); return; }
-  const la = geo.map((s) => s.latitude as number), lo = geo.map((s) => s.longitude as number);
-  const [a0, a1, o0, o1] = [Math.min(...la), Math.max(...la), Math.min(...lo), Math.max(...lo)];
-  const at = (v: number, lo_: number, hi: number, from: number, to: number) => (hi - lo_ < 1e-6 ? (from + to) / 2 : from + ((v - lo_) / (hi - lo_)) * (to - from));
-  const show = (s: PublicSalon, pin: HTMLElement) => {
-    map.querySelectorAll(".pin.on").forEach((e) => e.classList.remove("on")); pin.classList.add("on");
-    if (!mini) return;
-    mini.style.display = ""; mini.style.left = `clamp(8px, calc(${pin.style.left} - 110px), calc(100% - 308px))`; mini.style.top = `max(8px, calc(${pin.style.top} - 236px))`;
-    const im = mini.querySelector("img"); const cv = realCover(s.coverImageUrl); if (im && cv) im.setAttribute("src", cv);
-    const nm = mini.querySelector("b"); if (nm) nm.textContent = s.name;
-    const rt = nm?.nextElementSibling; if (rt) rt.textContent = s.ratingAverage ? `★ ${rate(s.ratingAverage)}` : "";
-    const ok = mini.querySelector<HTMLElement>(".ok"); if (ok) ok.style.display = s.openNow ? "" : "none";
-    const pr = ok?.nextElementSibling; if (pr) pr.textContent = s.minPrice != null ? `${fmt(s.minPrice)} ${cur(s.currency)}-dan` : "";
-    const ct = mini.querySelectorAll<HTMLElement>(":scope > div > div")[2]; if (ct) ct.textContent = [s.city, s.businessAddress].filter(Boolean).join(" · ");
-    Array.from(mini.querySelectorAll<HTMLElement>(".mchip")).forEach((c, i) => { const t = s.topServices?.[i]; c.textContent = t ?? ""; c.style.display = t ? "" : "none"; });
-    mini.onclick = () => { location.href = salonPath(s); }; mini.style.cursor = "pointer";
+// ---- real map (MapLibre, lazy) ------------------------------------------------------------------------------------
+type Area = { key: string; w: number; s: number; e: number; n: number };
+let area: Area | null = null;
+let lastList: PublicSalon[] = [];
+let lastKey = "";
+const hasGeo = (s: PublicSalon) => s.latitude != null && s.longitude != null;
+const miniHtml = (s: PublicSalon) => {
+  const cv = realCover(s.coverImageUrl) ?? brandFallback(s.name, true);
+  return `<img src="${esc(cv)}" alt="" style="width:100%;height:120px;object-fit:cover"><div style="padding:12px 14px"><div class="row sp"><b>${esc(s.name)}</b><span class="b7 sm">${s.ratingAverage ? `★ ${rate(s.ratingAverage)}` : ""}</span></div><div class="row gap8 sm b7" style="margin-top:6px;flex-wrap:wrap">${s.openNow ? `<span class="ok" style="height:24px;font-size:12px"><span class="dotg"></span>Açıqdır</span>` : ""}${s.minPrice != null ? `<span>${esc(fmt(s.minPrice))} ${esc(cur(s.currency))}-dan</span>` : ""}</div><div class="sm t-m b7" style="margin-top:4px">${esc([s.city, s.businessAddress].filter(Boolean).join(" · "))}</div><div class="row" style="gap:6px;margin-top:10px;flex-wrap:wrap">${(s.topServices ?? []).slice(0, 2).map((t) => `<span class="mchip">${esc(t)}</span>`).join("")}</div></div>`;
+};
+/** Mounts a live map into a spec `.map` frame: pins = the spec's rating pin, mini card = the spec's card, chip = "Bu ərazidə axtar". */
+async function liveMap(host: HTMLElement, mini: HTMLElement | null, chip: HTMLElement | null, circs: HTMLElement | null, ctx: Ctx, rerun: () => void, getList: () => PublicSalon[], full = false) {
+  const { mountMap } = await import("./livemap");
+  const sal = () => getList().filter(hasGeo);
+  const toPts = () => sal().map((s) => ({ id: String(s.id), lat: s.latitude as number, lng: s.longitude as number, label: s.ratingAverage ? rate(s.ratingAverage) : "—" }));
+  let cur_: string | null = null;
+  const place = () => {
+    if (!mini || !cur_) return; const p = ctl.px(cur_); if (!p) return; const W = host.clientWidth;
+    const up = p.y - 250 >= 8;
+    mini.style.left = `${Math.max(8, Math.min(W - 308, p.x - 150))}px`; mini.style.top = `${up ? p.y - 250 : p.y + 26}px`;
   };
-  const made = geo.map((s) => {
-    const pin = tpl.cloneNode(true) as HTMLElement; pin.classList.remove("on");
-    pin.style.left = `${at(s.longitude as number, o0, o1, 12, 84)}%`; pin.style.top = `${at(s.latitude as number, a0, a1, 84, 16)}%`; pin.style.cursor = "pointer";
-    if (pin.lastChild && pin.lastChild.nodeType === 3) pin.lastChild.textContent = s.ratingAverage ? rate(s.ratingAverage) : "—";
-    pin.addEventListener("click", (e) => { e.stopPropagation(); show(s, pin); });
-    map.appendChild(pin); return pin;
+  const sel = (id: string | null) => {
+    cur_ = id; const s = id ? sal().find((x) => String(x.id) === id) : null;
+    ctx.roots.forEach((r) => { r.querySelectorAll<HTMLElement>(".sc[data-sid]").forEach((c) => { const on = !!id && c.getAttribute("data-sid") === id; c.style.boxShadow = on ? "0 0 0 2px #6f52ed" : ""; c.style.borderRadius = on ? "20px" : c.style.borderRadius; if (on) c.scrollIntoView({ block: "nearest", behavior: "smooth" }); }); });
+    if (!mini) return;
+    if (!s) { hide(mini); return; }
+    mini.innerHTML = miniHtml(s); mini.style.display = ""; mini.style.cursor = "pointer"; mini.onclick = () => { location.href = salonPath(s); }; place();
+  };
+  host.setAttribute("data-map-loading", "1");
+  let ctl!: Awaited<ReturnType<typeof mountMap>>;
+  const showChip = (t: string) => { if (!chip) return; chip.style.display = ""; const n = chip.lastChild; if (n && n.nodeType === 3) n.textContent = t; };
+  ctl = await mountMap(host, {
+    points: toPts(), dark: !!host.closest(".dk"), zoomButtons: !!circs, scrollHint: !full,
+    onSelect: sel, onMove: place,
+    onMoved: () => showChip("Bu ərazidə axtar"),
   });
-  show(geo[0], made[0]);
+  host.removeAttribute("data-map-loading"); host.classList.add("live");
+  if (chip) { hide(chip); chip.setAttribute("role", "button"); chip.setAttribute("tabindex", "0"); chip.style.cursor = "pointer";
+    const run = () => { const b = ctl.getBounds(); if (!b) return; if (area && area.key === lastKey && chip.textContent?.includes("sil")) { area = null; hide(chip); rerun(); return; } area = { key: lastKey, w: b.getWest(), s: b.getSouth(), e: b.getEast(), n: b.getNorth() }; showChip("Ərazi filtrini sil"); rerun(); };
+    chip.onclick = run; chip.onkeydown = (e) => { if (e.key === "Enter") run(); }; }
+  const own_ = host as HTMLElement & { _ctl?: typeof ctl; _sel?: (id: string | null) => void; _pts?: () => ReturnType<typeof toPts> };
+  own_._ctl = ctl; own_._sel = sel; own_._pts = toPts;
+  return ctl;
+}
+type HostX = HTMLElement & { _ctl?: import("./livemap").MapCtl; _sel?: (id: string | null) => void; _pts?: () => import("./livemap").GeoSalon[]; _key?: string };
+function mapPins(r: HTMLElement, list: PublicSalon[], ctx: Ctx) {
+  const map = r.querySelector<HTMLElement>(".map") as HostX | null; if (!map) return;
+  const mini = Array.from(map.querySelectorAll<HTMLElement>(".card")).find((c) => c.style.position === "absolute" && c.querySelector("img") && c.querySelector("b")) ?? null;
+  const chip = Array.from(map.querySelectorAll<HTMLElement>(".chip")).find((c) => /ərazidə/.test(c.textContent ?? "")) ?? null;
+  const circs = (Array.from(map.children) as HTMLElement[]).find((c) => c.querySelector(":scope > .circ")) ?? null;
+  lastList = list;
+  const geo = list.filter(hasGeo);
+  if (!geo.length && !map._ctl) { if (mini) hide(mini); return; }
+  const rerun = () => { void search(ctx); };
+  const pts = geo.map((s) => ({ id: String(s.id), lat: s.latitude as number, lng: s.longitude as number, label: s.ratingAverage ? rate(s.ratingAverage) : "—" }));
+  if (map._ctl) { const fitIt = map._key !== lastKey || !area; map._key = lastKey; map._ctl.setPoints(pts, fitIt); if (fitIt) { map._sel?.(null); if (chip && !area) hide(chip); } return; }
+  map._key = lastKey; if (mini) hide(mini);
+  const sh = () => (map as HostX & { _l?: PublicSalon[] })._l ?? [];
+  (map as HostX & { _l?: PublicSalon[] })._l = list;
+  const io = () => void liveMap(map, mini, chip, circs, ctx, rerun, () => lastList).then((c) => { c.setPoints(pts, true); }).catch(() => {});
+  void sh;
+  // lazy: after the data and first paint
+  (window.requestIdleCallback ?? ((f: () => void) => setTimeout(f, 200)))(io);
+}
+/** Full-screen map for 390: the same map, a "Siyahı" button returns to the list. */
+function openMapSheet(ctx: Ctx) {
+  const root = ctx.roots.find((r) => r.offsetParent !== null && !r.querySelector(".map")) ?? ctx.roots[ctx.roots.length - 1]; if (!root) return;
+  if (root.querySelector("[data-mapsheet]")) return;
+  const sh = document.createElement("div"); sh.setAttribute("data-mapsheet", ""); sh.setAttribute("role", "dialog"); sh.setAttribute("aria-modal", "true"); sh.setAttribute("aria-label", "Xəritə");
+  sh.className = "map"; sh.style.cssText = "position:fixed;inset:0;z-index:300;margin:0;border-radius:0;height:100dvh";
+  sh.innerHTML = `<div class="card" style="position:absolute;z-index:4;width:300px;overflow:hidden;display:none"></div><span class="chip" style="position:absolute;z-index:4;left:50%;top:max(64px,calc(env(safe-area-inset-top) + 56px));transform:translateX(-50%);box-shadow:var(--sh);white-space:nowrap"><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg>Bu ərazidə axtar</span><div style="position:absolute;z-index:4;right:14px;bottom:110px;display:flex;flex-direction:column;gap:8px"><span class="circ"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg></span><span class="circ"><svg class="ic" aria-hidden="true"><use href="#i-minus"/></svg></span><span class="circ"><svg class="ic" aria-hidden="true"><use href="#i-locate"/></svg></span></div><span class="btn btn-ink s" role="button" tabindex="0" data-sheetlist style="position:absolute;z-index:5;left:50%;transform:translateX(-50%);bottom:max(28px,calc(env(safe-area-inset-bottom) + 20px));box-shadow:0 10px 24px -8px rgba(29,23,48,.6)"><svg class="ic" aria-hidden="true"><use href="#i-grid"/></svg>Siyahı</span>`;
+  root.appendChild(sh);
+  const close = () => { (sh as HostX)._ctl?.destroy(); sh.remove(); document.removeEventListener("keydown", esc_); };
+  const esc_ = (e: KeyboardEvent) => { if (e.key === "Escape") close(); };
+  document.addEventListener("keydown", esc_);
+  const lb = sh.querySelector<HTMLElement>("[data-sheetlist]")!; lb.onclick = close; lb.onkeydown = (e) => { if (e.key === "Enter") close(); };
+  const mini = sh.querySelector<HTMLElement>(".card"); const chip = sh.querySelector<HTMLElement>(".chip"); const circs = sh.querySelector<HTMLElement>(":scope > div");
+  void liveMap(sh, mini, chip, circs, ctx, () => { void search(ctx).then(() => (sh as HostX)._ctl?.setPoints(lastList.filter(hasGeo).map((s) => ({ id: String(s.id), lat: s.latitude as number, lng: s.longitude as number, label: s.ratingAverage ? rate(s.ratingAverage) : "—" })), false)); }, () => lastList, true)
+    .then((c) => { c.setPoints(lastList.filter(hasGeo).map((s) => ({ id: String(s.id), lat: s.latitude as number, lng: s.longitude as number, label: s.ratingAverage ? rate(s.ratingAverage) : "—" })), true); lb.focus(); }).catch(() => {});
+}
+/** Hovering a list card highlights its pin. */
+function hoverLink(r: HTMLElement) {
+  const x = r as HTMLElement & { _hv?: boolean }; if (x._hv) return; x._hv = true;
+  const m = () => document.querySelector<HTMLElement>("[data-mapsheet]") ?? r.querySelector<HTMLElement>(".map");
+  r.addEventListener("mouseover", (e) => { const c = (e.target as HTMLElement).closest<HTMLElement>(".sc[data-sid]"); (r.querySelector<HTMLElement>(".map") as HostX | null)?._ctl?.hover(c?.getAttribute("data-sid") ?? null); void m; });
+  r.addEventListener("mouseleave", () => (r.querySelector<HTMLElement>(".map") as HostX | null)?._ctl?.hover(null));
 }
 export const PRICE_MAX = 50;
 async function search(ctx: Ctx) {
@@ -296,6 +350,9 @@ async function search(ctx: Ctx) {
   if (f.has("rating")) list = list.filter((s) => (s.ratingAverage ?? 0) >= 4.5);
   if (f.has("open")) list = list.filter((s) => s.openNow === true);
   if (f.has("price")) list = list.filter((s) => s.minPrice != null && s.minPrice <= PRICE_MAX);
+  lastKey = `${ctx.q}|${ctx.f.join(",")}`;
+  if (area && area.key !== lastKey) area = null;
+  if (area) { const A = area; list = list.filter((s) => !hasGeo(s) ? false : (s.latitude as number) >= A.s && (s.latitude as number) <= A.n && (s.longitude as number) >= A.w && (s.longitude as number) <= A.e); }
   const dmap = new Map<string, number | null>();
   if (f.has("near")) {
     const p = await getPos();
@@ -312,7 +369,7 @@ async function search(ctx: Ctx) {
       act(c, k === "more" ? "clearf" : `chip:${k}`);
     });
     r.querySelectorAll<HTMLElement>(".card").forEach((c) => { if (c.style.position === "absolute" && /^Qiymət/.test(txt(c))) hide(c); });
-    mapPins(r, list);
+    mapPins(r, list, ctx); hoverLink(r);
     r.querySelectorAll<HTMLElement>(".btn-ink").forEach((x) => { if (/^Xəritə/.test(txt(x))) act(x, "openmap"); });
     const first = r.querySelector<HTMLElement>(".sc"); const box = first?.parentElement;
     const cnt = Array.from(r.querySelectorAll<HTMLElement>("b, div, span")).find((e) => /\d+ salon,/.test(own(e)) || /^\d+ salon/.test(own(e)));
@@ -395,6 +452,16 @@ async function saved(ctx: Ctx) {
       const mb = r.querySelector<HTMLElement>(".mb"); if (!mb) continue;
       Array.from(mb.querySelectorAll<HTMLElement>(":scope > .row.gap8, :scope > .chips, :scope > .row.sp")).forEach((e) => hide(e));
       if (!mb.querySelector(":scope > .ttl")) mb.insertAdjacentHTML("afterbegin", `<div class="ttl">Saxlanılanlar</div>`);
+      // "Salonlar | Görünüşlər": the desktop W26 tab switch (.segc)
+      mb.querySelector(":scope > [data-stabs]")?.remove();
+      mb.querySelector(":scope > .ttl")?.insertAdjacentHTML("afterend", `<div class="segc" data-stabs style="margin:12px 0 14px"><span class="${feed.tab === "salons" ? "on" : ""}" data-act="stab:salons" role="tab" tabindex="0" aria-selected="${feed.tab === "salons"}" style="cursor:pointer">Salonlar · ${mine.length}</span><span class="${feed.tab === "looks" ? "on" : ""}" data-act="stab:looks" role="tab" tabindex="0" aria-selected="${feed.tab === "looks"}" style="cursor:pointer">Görünüşlər · ${sl.items.length}</span></div>`);
+      mb.querySelectorAll(":scope > [data-lk]").forEach((e) => e.remove());
+      if (feed.tab === "looks") {
+        mb.querySelectorAll(":scope > .sc, :scope > div:empty, :scope > [data-empty]").forEach((e) => e.remove());
+        mb.insertAdjacentHTML("beforeend", sl.items.length ? `<div data-lk style="columns:2;column-gap:12px">${sl.items.map((l, i) => lookHtml(l, `height:${i % 2 ? 190 : 250}px;margin-bottom:12px;break-inside:avoid;`)).join("")}</div>` : `<div data-lk>${emptyCard("Hələ saxlanılan görünüş yoxdur", "Görünüşlərdə yer işarəsinə toxunun, burada toplansın.", `<span class="btn btn-v" data-go="/looks" style="cursor:pointer">Görünüşlərə bax</span>`, false)}</div>`);
+        Array.from(mb.querySelectorAll<HTMLElement>("[data-lk] .look")).forEach((el, i) => { go(el, `/looks/${sl.items[i].id}`); act(el.querySelector(".hrt"), "savelook"); });
+        continue;
+      }
       wireSalons(putCards(mb, mine.map((s) => noLink(salonCard(toCard(s)))), emptyCard("Hələ saxlanılan salon yoxdur", "Ürək işarəsinə toxunun, bəyəndiyiniz salon burada qalsın.", `<span class="btn btn-v" data-go="/search" style="cursor:pointer">Salon tap</span>`, false)), mine);
       continue;
     }
@@ -469,6 +536,7 @@ async function lookPage(ctx: Ctx) {
 }
 function renderLookSheet(r: HTMLElement, ctx: Ctx) {
   const l = ld.look; const sh = r.querySelector<HTMLElement>(".sheet"); if (!l || !sh) return;
+  r.querySelectorAll<HTMLElement>(".xs").forEach((x) => { if (/^Hesab yoxdursa/.test(own(x))) hide(x, !!ctx.token); });
   const card = sh.querySelector<HTMLElement>(".card"); if (card) { const im = card.querySelector("img"); if (im) im.src = l.photoUrl; const b = card.querySelector("b"); if (b) b.textContent = l.title ?? l.serviceName ?? l.salonName; const sm = card.querySelector(".sm"); if (sm) sm.textContent = [l.serviceName, l.staffName, l.priceFrom != null ? `${fmt(l.priceFrom)} ${cur(l.currency)}` : null].filter(Boolean).join(" · "); }
   const ch = sh.querySelector<HTMLElement>(".chips"); if (ch) ch.innerHTML = ld.days.map((d) => `<span class="chip ${d.d === ld.sel ? "on" : ""}" data-act="lookday:${d.d}" style="cursor:pointer">${esc(d.label)}</span>`).join("");
   const lab = sh.querySelectorAll<HTMLElement>(".b8"); if (lab[1]) lab[1].textContent = "Boş vaxtlar";
@@ -495,7 +563,7 @@ export function liveAct(k: string, v: string, a: HTMLElement, ctx: Ctx): boolean
   const goF = (nf: string[]) => { if (nf.length) sp.set("f", nf.join(",")); else sp.delete("f"); const s = sp.toString(); ctx.router.replace(`/search${s ? `?${s}` : ""}`); };
   if (k === "chip") { goF(ctx.f.includes(v) ? ctx.f.filter((x) => x !== v) : [...ctx.f, v]); return true; }
   if (k === "clearf") { goF([]); return true; }
-  if (k === "openmap") { window.open(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${ctx.q || "salon"} Bakı`)}`, "_blank", "noopener"); return true; }
+  if (k === "openmap") { openMapSheet(ctx); return true; }
   const items = catOf(feed.items);
   if (k === "mode") { feed.mode = v as Feed["mode"]; feed.idx = 0; void loadFeed(ctx).then(() => renderLooks(ctx)); return true; }
   if (k === "cat") { feed.cat = v; feed.idx = 0; renderLooks(ctx); return true; }

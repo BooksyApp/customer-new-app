@@ -94,5 +94,26 @@ export function SalonHydrate({ profile: p, portfolio, hours }: { profile: Public
     document.addEventListener("click", click);
     return () => { live = false; document.removeEventListener("click", click); };
   }, [p, portfolio, hours]);
+  useEffect(() => {
+    // W05 map block: the same live map component, one photo pin at the salon and a "Marşrut" link
+    if (p.latitude == null || p.longitude == null) return;
+    const host = document.querySelector<HTMLElement>('[data-spec="W05"] .map');
+    if (!host) return;
+    let ctl: { destroy: () => void } | null = null; let off = false;
+    const lat = p.latitude, lng = p.longitude;
+    const go = () => import("@/lib/spec/livemap").then(async ({ mountMap }) => {
+      if (off) return;
+      const c = await mountMap(host, { points: [{ id: String(p.id), lat, lng, label: "", cover: realCover(p.coverImageUrl) ?? brandFallback(p.name, true) }], photoPin: true, dark: !!host.closest(".dk"), scrollHint: true });
+      if (off) { c.destroy(); return; }
+      ctl = c; host.classList.add("live");
+      c.select(String(p.id), false);
+      const a = document.createElement("a"); a.className = "btn btn-gl s"; a.target = "_blank"; a.rel = "noopener noreferrer"; a.setAttribute("data-route", "");
+      a.href = `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`;
+      a.style.cssText = "position:absolute;z-index:4;right:12px;bottom:12px;background:var(--surface,#fff);color:#1d1730;box-shadow:var(--sh)";
+      a.innerHTML = `${ic("route")}Marşrut`; host.appendChild(a);
+    }).catch(() => {});
+    const t = (window.requestIdleCallback ?? ((f: () => void) => window.setTimeout(f, 200)))(go);
+    return () => { off = true; ctl?.destroy(); void t; host.querySelector("[data-route]")?.remove(); };
+  }, [p]);
   return null;
 }
