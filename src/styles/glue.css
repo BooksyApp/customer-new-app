@@ -23,7 +23,7 @@ body.prod{font-family:var(--font-jakarta),"Plus Jakarta Sans",system-ui,sans-ser
 /* live mobile frame: the spec's .mw is a fixed 390x844 phone; live it is the viewport */
 .mw.lv{width:100%;max-width:560px;height:auto;margin:0 auto;border-radius:0;box-shadow:none;overflow:visible;isolation:auto}
 .mw.lv .mb{position:relative;top:auto;left:auto;right:auto;bottom:auto;overflow:visible;padding-bottom:104px;min-height:100dvh}
-.mw.lv .tabs,.mw.lv .mbar,.mw.lv .sheet,.mw.lv .scrim{position:fixed}
+.mw.lv .tabs,.mw.lv .mbar,.mw.lv .sheet,.mw.lv .scrim{position:fixed!important}
 .mw.lv .mst{display:none}
 /* undo Tailwind preflight where it differs from the browser defaults the spec was drawn with */
 .site small,.mw small{font-size:smaller}
@@ -43,4 +43,4 @@ body.prod{font-family:var(--font-jakarta),"Plus Jakarta Sans",system-ui,sans-ser
 .mob div[style*="width:520px"]{width:auto!important;margin:40px 16px 0!important}
 .ftw{overflow-x:clip}
 /* W04 mobile: the spec's floating "Xəritə" pill (dropped by the frame extraction) floats over the viewport */
-.mw.lv .mb > .btn-ink[style*="bottom:90px"]{position:fixed}
+.mw.lv .mb > .btn-ink[style*="bottom:90px"]{position:fixed!important}
