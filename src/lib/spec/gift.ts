@@ -2,7 +2,7 @@
  * W15 gift card: the frame's salon row, design tiles, amount chips, recipient fields and total are live.
  * Same API as the salon's online sales: GET /public/salons/{id}/online-sales, POST /customer/salons/{id}/gift-cards/checkout (Stripe).
  */
-import { api, ApiError, assetUrl, type OnlineSales, type PublicSalon } from "@/lib/api";
+import { api, assetUrl, type OnlineSales, type PublicSalon } from "@/lib/api";
 import { realCover } from "@/lib/format";
 import { brandFallback } from "@/lib/brandFallback";
 import { cur, fmt, hide, own, txt } from "./dom";
@@ -75,6 +75,7 @@ export async function hydrateGift(ctx: Ctx) {
   const pool = all.filter((s) => !/^QA /.test(s.name)).slice(0, 16);
   const res = await Promise.all(pool.map((s) => api.salonOnlineSales(s.id).then((o) => ({ s, o })).catch(() => null)));
   st.salons = res.filter((x): x is { s: PublicSalon; o: OnlineSales } => !!x && x.o.giftCards.enabled);
+  if (!st.salons.length) st.salons = res.filter((x): x is { s: PublicSalon; o: OnlineSales } => !!x).map((x) => ({ s: x.s, o: { ...x.o, giftCards: { enabled: false, presets: [20, 50, 100], min: 5, max: 500 } } })); // online payments off: the form still reaches checkout, which answers with the pay-at-salon state
   const wi = want ? st.salons.findIndex((x) => String(x.s.id) === want || x.s.slug === want) : -1;
   st.sel = Math.max(wi, 0);
   const pickAmt = () => { const o = st.salons[st.sel]?.o; if (o) st.amount = o.giftCards.presets?.[1] ?? o.giftCards.presets?.[0] ?? o.giftCards.min ?? 50; };
@@ -100,6 +101,6 @@ export function giftAct(k: string, v: string, _a: HTMLElement, ctx: Ctx): boolea
   const o = location.origin;
   api.giftCardCheckout(ctx.token, cur0.s.id, { amount: st.amount, recipientName: st.name.trim(), recipientEmail: st.email.trim(), message: st.msg.trim() || undefined, locale: "az", successUrl: `${o}/gift?done=1`, cancelUrl: `${o}/gift?salon=${cur0.s.id}` })
     .then((r) => { window.location.href = r.checkoutUrl; })
-    .catch((x) => { st.busy = false; st.err = x instanceof ApiError && x.message ? x.message : "Ödəniş səhifəsi açılmadı. Yenidən cəhd edin."; render(ctx); });
+    .catch(() => { st.busy = false; st.err = "Onlayn ödəniş hazırda aktiv deyil. Hədiyyə kartını salonda ala bilərsiniz: salona yazın və ya gəlin."; render(ctx); });
   return true;
 }

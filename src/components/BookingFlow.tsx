@@ -5,6 +5,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useLocale } from "next-intl";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
+import { accountApi } from "@/lib/api-account";
 import { api, ApiError, assetUrl, type BasketSlotItem, type PublicSalonProfile, type PublicService, type SalonAddon } from "@/lib/api";
 import { bookingSource } from "@/lib/bookingSource";
 import { formatWith } from "@/lib/dates";
@@ -117,6 +118,13 @@ export function BookingFlow({ profile: p }: { profile: PublicSalonProfile }) {
   }, [token, svc, svcs, multi, basket, adIds, date, time, staffId, p.id, note, locale]);
 
   /** Everything the frame shows that is data: swapped after each render, markup and classes untouched. */
+  useEffect(() => { // header of the booking frames: the real person, never the frame's sample
+    document.querySelectorAll<HTMLElement>("[data-spec] .hd .rt .me").forEach((me) => {
+      const b = me.querySelector("b"); const first = (name || email || "").split(/[ @]/)[0];
+      if (!token) { me.outerHTML = '<span class="btn btn-ol s" role="link" tabindex="0" data-act="go:/signin">Daxil ol</span>'; return; }
+      if (b && first) b.textContent = first; const im = me.querySelector(".ring img"); if (im && first) im.replaceWith(Object.assign(document.createElement("span"), { textContent: first.charAt(0).toUpperCase(), style: "width:34px;height:34px" }));
+    });
+  });
   useEffect(() => {
     const cur = !p.currency || p.currency === "AZN" ? "₼" : p.currency;
     const price = (v?: number | null, from = false) => (v == null ? "" : `${money(v, locale)} ${cur}${from ? "-dan" : ""}`);
@@ -235,6 +243,8 @@ export function BookingFlow({ profile: p }: { profile: PublicSalonProfile }) {
         const lead = r.querySelector(".d1, .ttl")?.nextElementSibling; if (lead && svc) lead.innerHTML = `${esc(names)} · ${esc(p.name)}<br>${esc(formatWith(`${date}T${time}`, locale, { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }))}`;
         const card = r.querySelector(".card"); const ln = card?.querySelector(".row.gap12"); if (ln && svc) ln.innerHTML = `<img class="av" src="${esc(logo ?? "")}" alt="" style="width:40px;height:40px"><div><b>${esc(p.name)}</b><div class="xs t-m b7">${esc(names)} · ${esc(total)}, salonda</div></div>`;
         r.querySelectorAll(".btn").forEach((b) => { const t = (b.textContent ?? "").trim(); if (t === "Rezervlərimə bax") act(b, "go:/bookings"); if (t === "Kəşfə qayıt") act(b, "go:/"); });
+        r.querySelectorAll<HTMLElement>(".xs.b7").forEach((x) => { const t = (x.textContent ?? "").trim(); const c = x.previousElementSibling?.parentElement; if (!c) return; if (t === "Təqvimə əlavə et") act(c, "ics"); if (t === "Yol tarifi") act(c, "route"); if (t === "Dosta göndər") act(c, "share"); });
+        r.querySelectorAll<HTMLElement>(".tg").forEach((x) => act(x, "tg"));
       }
     }
   });
@@ -262,6 +272,10 @@ export function BookingFlow({ profile: p }: { profile: PublicSalonProfile }) {
       else if (a === "call") window.location.href = `tel:${v}`;
       else if (a === "signin" || a === "signup") { const m = (document.querySelector("[data-mail]") as HTMLInputElement | null)?.value ?? mail; router.push(`/signin?next=${encodeURIComponent(here)}${a === "signup" ? "&mode=up" : ""}${m ? `&email=${encodeURIComponent(m)}` : ""}`); }
       else if (a === "go") router.push(v);
+      else if (a === "ics") { if (token && done && !multi) void accountApi.downloadIcs(token, done).catch(() => undefined); else router.push("/bookings"); }
+      else if (a === "route") window.open(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${p.name} ${(p as { address?: string | null }).address ?? ""}`.trim())}`, "_blank", "noopener");
+      else if (a === "share") { const u = `${location.origin}/salon/${p.slug ?? p.id}`; if (navigator.share) void navigator.share({ url: u, title: p.name }).catch(() => undefined); else void navigator.clipboard?.writeText(u); }
+      else if (a === "tg") { const el = e.target as Element; const t = el.closest(".tg"); t?.classList.toggle("off"); }
     };
     const input = (e: Event) => { const t = e.target as HTMLInputElement; if (t.matches?.("[data-note]")) setNote(t.value); if (t.matches?.("[data-mail]")) setMail(t.value); };
     document.addEventListener("click", click); document.addEventListener("input", input);

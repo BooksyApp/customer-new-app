@@ -1088,6 +1088,9 @@ export const api = {
   /** Next free times per salon (card pills): { [salonId]: ["2026-11-22T14:30", ...] }. {} on failure. */
   nextFreeSlots: (ids: string[], limit = 3) =>
     ids.length ? request<Record<string, string[]>>(`/api/public/salons/next-free-slots?ids=${ids.slice(0, 12).map(encodeURIComponent).join(",")}&limit=${limit}`).catch(() => ({} as Record<string, string[]>)) : Promise.resolve({} as Record<string, string[]>),
+  /** Salon cards of a campaign: ilk100 | discount | sponsored. [] on failure. */
+  campaigns: (kind: "ilk100" | "discount" | "sponsored", limit = 12) =>
+    request<unknown[]>(`/api/public/salons/campaigns?kind=${kind}&limit=${limit}`).then((rows) => (Array.isArray(rows) ? rows : []).map((r) => normalizeSalon(r as Record<string, unknown>)).filter((x): x is PublicSalon => !!x)).catch(() => [] as PublicSalon[]),
   /** Public trending salons (guest "Tövsiyə"). [] on failure. */
   trending: (limit = 8) =>
     request<unknown[]>(`/api/public/salons/trending?limit=${limit}`).then((rows) => (Array.isArray(rows) ? rows : []).map((r) => normalizeSalon(r as Record<string, unknown>)).filter((x): x is PublicSalon => !!x)).catch(() => [] as PublicSalon[]),

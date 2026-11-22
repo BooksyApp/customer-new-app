@@ -107,17 +107,17 @@ const hay = (s: PublicSalon) => `${s.name} ${s.category ?? ""} ${(s.topServices 
 const catCount = (all: PublicSalon[], label: string) => { const k = CATS[label.toLowerCase()] ?? [label.toLowerCase()]; return all.filter((s) => k.some((w) => hay(s).includes(w))).length; };
 
 async function home(ctx: Ctx) {
-  const [all, top, books, recs, reviews] = await Promise.all([loadSalons(), api.weeklyTopLook(), ctx.token ? api.myBookings(ctx.token).catch(() => []) : Promise.resolve([]), ctx.token ? api.recommendations(ctx.token) : api.trending(), api.featuredReviews()]);
+  const [all, top, books, recs, reviews, cIlk, cDisc, cSpon] = await Promise.all([loadSalons(), api.weeklyTopLook(), ctx.token ? api.myBookings(ctx.token).catch(() => []) : Promise.resolve([]), ctx.token ? api.recommendations(ctx.token) : api.trending(), api.featuredReviews(), api.campaigns("ilk100"), api.campaigns("discount"), api.campaigns("sponsored")]);
   if (ctx.token) savedIds = new Set((await api.savedSalons(ctx.token)).map(String));
   void stories(ctx);
   const byWeek = [...all].sort((a, b) => (b.weeklyBookings ?? 0) - (a.weeklyBookings ?? 0));
-  const feat0 = all.filter((s) => s.featured); const featured = feat0.length ? feat0 : all.slice(0, 3); // no paid placements: the showcase top 3
+  const feat0 = cSpon.length ? cSpon : all.filter((s) => s.featured); const featured = feat0.length ? feat0 : all.slice(0, 3); // no paid placements: the showcase top 3
   const recs2 = (recs.length ? recs : [...byWeek].filter((s) => (s.weeklyBookings ?? 0) > 0).slice(0, 6)).filter((s) => !/^QA\b/i.test(s.name));
   const open = all.filter((s) => s.openNow === true);
-  const disc = all.filter((s) => s.discountPercent);
+  const disc = cDisc.length ? cDisc : all.filter((s) => s.discountPercent);
   const rated = [...all].filter((s) => s.ratingAverage != null).sort((a, b) => (b.ratingScore ?? b.ratingAverage ?? 0) - (a.ratingScore ?? a.ratingAverage ?? 0) || b.reviewCount - a.reviewCount);
   const fresh = [...all].sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? ""));
-  const first100 = all.filter((s) => s.ilk100);
+  const first100 = cIlk.length ? cIlk : all.filter((s) => s.ilk100);
   const up = books.filter((b) => !["CANCELLED", "COMPLETED", "NO_SHOW"].includes(b.status) && new Date(b.endAt).getTime() > Date.now()).sort((a, b) => a.startAt.localeCompare(b.startAt));
   const past = books.filter((b) => b.status === "COMPLETED");
   for (const r of ctx.roots) {
