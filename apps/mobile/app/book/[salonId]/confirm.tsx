@@ -19,6 +19,7 @@ import { font } from '@/theme/tokens';
 const FORM_HEAD = 'Rezervi tamamlamaq üçün hesabınıza daxil olun';
 const FORM_INTRO = 'Seçiminiz yadda qalır: daxil olduqdan və ya hesab yaratdıqdan sonra elə bu addıma qayıdırsınız.';
 const FORM_SAVED = 'Yadda saxlandı';
+const FORM_CANCEL = 'Ləğv qaydası';
 const FORM_LEGAL = 'Davam etməklə İstifadə şərtləri və Məxfilik siyasəti ilə razılaşırsınız.';
 export default function Confirm() {
   const { salonId = '' } = useLocalSearchParams<{ salonId: string }>();
@@ -116,7 +117,10 @@ export default function Confirm() {
         </View>
         <TextInput value={note} onChangeText={setNote} placeholder={tr('bkNote')} placeholderTextColor={t.muted} accessibilityLabel={tr('bkNote')} multiline
           style={{ marginTop: 14, minHeight: 50, borderRadius: 16, backgroundColor: t.surface, borderWidth: 1, borderColor: t.line, paddingHorizontal: 16, paddingVertical: 14, fontFamily: font.s, fontSize: 14, color: t.ink }} />
-        <Text style={{ fontFamily: font.s, fontSize: 13, color: t.muted, marginTop: 12 }}>{sess ? `${sess.name} · ${sess.email}` : null}</Text>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 12 }}>
+          <Text style={{ fontFamily: font.s, fontSize: 13, color: t.muted }}>{sess ? `${sess.name} · ${sess.email}` : null}</Text>
+          <Text style={{ fontFamily: font.b, fontSize: 13, color: t.vtext }}>{FORM_CANCEL}</Text>
+        </View>
         <Text style={{ fontFamily: font.s, fontSize: 12.5, color: t.muted, marginTop: 4 }}>{fmtDur(mins)}</Text>
       </ScrollView>
 
