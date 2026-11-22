@@ -1,0 +1,33 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --canvas:#fbf7f2; --ink:#1d1730; --violet:#6f52ed; --guava:#e83e63; --muted:#6b6158; --ink3:#8c8177;
+  --line:#e3dace; --surface:#fff; --fill:#f6f1ea; --fill2:#efe8df; --vsoft:#f4f1ff; --vtext:#5b3fd6;
+  --gsoft:#fff1f3; --gink:#c4294f; --ok:#12704b; --oksoft:#e9f7f0; --star:#f2a516; --hdr:rgba(251,247,242,.92);
+  --mesh:radial-gradient(60% 70% at 12% 10%,rgba(216,204,255,.9) 0%,transparent 62%),radial-gradient(50% 60% at 92% 0%,rgba(255,194,207,.8) 0%,transparent 60%),radial-gradient(55% 60% at 70% 100%,rgba(255,217,161,.45) 0%,transparent 62%);
+  --cta:0 10px 24px -8px rgba(91,63,214,.6);
+  --sh:0 1px 2px rgba(29,23,48,.04),0 8px 24px -8px rgba(29,23,48,.10);
+  --sh-photo:0 16px 32px -18px rgba(29,23,48,.5);
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  --canvas:#14111d; --ink:#f5f2fa; --muted:#bdb4aa; --ink3:#8f857b; --line:#332d40; --surface:#1f1b2b; --fill:#2a2538; --fill2:#342e44;
+  --vsoft:rgba(111,82,237,.22); --vtext:#b4a4ff; --gsoft:rgba(232,62,99,.16); --gink:#ff8aa3; --oksoft:rgba(18,112,75,.25); --ok:#7fd8a4;
+  --hdr:rgba(20,17,29,.92);
+  --mesh:radial-gradient(60% 70% at 12% 10%,rgba(60,40,120,.55) 0%,transparent 62%),radial-gradient(50% 60% at 92% 0%,rgba(120,40,70,.35) 0%,transparent 60%);
+  --sh:0 1px 2px rgba(0,0,0,.3),0 10px 28px -10px rgba(0,0,0,.6); --sh-photo:0 20px 40px -22px rgba(0,0,0,.8);
+  color-scheme: dark;
+}
+html { background: var(--canvas); -webkit-text-size-adjust: 100%; }
+body { background: var(--canvas); color: var(--ink); font-family: var(--font-jakarta), system-ui, sans-serif; overflow-x: hidden; }
+:focus-visible { outline: 2px solid var(--violet); outline-offset: 2px; border-radius: 8px; }
+.no-bar { scrollbar-width: none; } .no-bar::-webkit-scrollbar { display: none; }
+@media (prefers-reduced-motion: reduce) { * { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; } }
+@layer components {
+  .wrap { @apply mx-auto w-full max-w-page px-4 md:px-6 lg:px-8 xl:px-20; }
+  .h1 { @apply text-[28px] font-extrabold leading-[1.1] tracking-tight md:text-[44px]; }
+  .h2 { @apply text-[20px] font-extrabold leading-tight tracking-tight md:text-[26px]; }
+  .sub { @apply text-[14px] text-muted md:text-[15px]; }
+}
