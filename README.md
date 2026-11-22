@@ -1,0 +1,67 @@
+# customer-new-app
+
+Customer app and web for booqi, as one npm workspaces monorepo.
+
+## Structure
+
+```
+apps/web/        Next.js customer site (new-app.getbooqi.tech)
+apps/mobile/     Expo customer app (metro monorepo config, eas.json)
+packages/shared/ @booqi/shared, code used by both apps
+Dockerfile.web   Docker build for apps/web, built from the repo root
+scripts/         deploy-web.sh (staging deploy, not run during the restructure)
+```
+
+## Commands
+
+Run from the repo root:
+
+```sh
+npm install            # installs all workspaces, one root lockfile
+npm run web:dev        # apps/web dev server
+npm run web:build      # apps/web production build
+npm run mobile:start   # apps/mobile Expo dev server
+npm run typecheck      # tsc --noEmit in every workspace that has a typecheck script
+```
+
+## packages/shared (@booqi/shared)
+
+Code that both apps import, with no app-specific runtime: locales, dates, format,
+category glyphs, brand fallback, and the API core (`@booqi/shared/api/core`).
+Entry points are listed in `packages/shared/package.json` `exports`. It is TypeScript
+source, not a build output: Next compiles it through `transpilePackages`, and Metro
+resolves it directly.
+
+## Environment variables
+
+Names only; values are not kept in the repo.
+
+- `NEXT_PUBLIC_API_BASE`, `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_USE_MOCKS` (apps/web)
+- `EXPO_PUBLIC_API_BASE`, `EXPO_PUBLIC_USE_MOCKS` (apps/mobile)
+
+`NEXT_PUBLIC_*` values are inlined at build time, so for the Docker image they are
+passed as build args, not at run time.
+
+`Dockerfile.web` is UNVERIFIED: its deps stage (`npm ci -w apps/web -w packages/shared`)
+has run, but the full image build was not completed. The build stage was missing the
+root `package.json` and was fixed, and the rebuild was cancelled before it finished.
+`apps/web` itself builds with `next build` and emits `.next/standalone/apps/web/server.js`.
+
+## Mobile notes
+
+- Metro is configured for the monorepo (watch folders and `packages/shared` resolution).
+- `eas.json` lives in `apps/mobile`. Run every EAS command from `apps/mobile`.
+- `eas init` and `eas build` are blocked pending the founder's decision.
+
+## Web cut-over (founder decision, not done)
+
+1. `apps/web` history is kept via git subtree from `booqi-web-next`.
+2. `booqi-web-next` keeps serving new-app.getbooqi.tech until the cut-over.
+3. Steps:
+   1. Verify that the remote `deploy.sh` accepts the monorepo tar that `scripts/deploy-web.sh` builds (Dockerfile at the root, `apps/web` and `packages/shared` inside).
+   2. Run `scripts/deploy-web.sh` against staging.
+   3. Smoke-check the key pages on staging.
+   4. Archive `booqi-web-next`.
+
+Note: React is pinned to 19.2.3 for web (it was 19.0.0 in `booqi-web-next`) because npm
+workspaces hoist one React version for both apps.

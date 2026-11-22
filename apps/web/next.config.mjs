@@ -1,3 +1,6 @@
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
 import createNextIntlPlugin from "next-intl/plugin";
 
 import { uploadRemotePatterns } from "./src/lib/image-hosts.mjs";
@@ -16,6 +19,9 @@ const nextConfig = {
   // A self-contained server bundle: the runtime image copies .next/standalone and needs
   // no node_modules, which keeps it small enough to sit on the same 8 GB box as the API.
   output: "standalone",
+  // The monorepo root, so the standalone trace keeps packages/shared and the server lands
+  // at .next/standalone/apps/web/server.js (see Dockerfile.web). ESM has no __dirname.
+  outputFileTracingRoot: path.join(path.dirname(fileURLToPath(import.meta.url)), "../../"),
   images: {
     // SEC-25: only booqi's own uploads on the API origin (from NEXT_PUBLIC_API_BASE, so
     // staging and production each allow themselves). Anything else is rendered unoptimised
