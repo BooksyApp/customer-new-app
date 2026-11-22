@@ -46,6 +46,8 @@ export default function SalonPage() {
   const [tab, setTab] = useState<Tab>('services');
   const [fav, setFav] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const [picked, setPicked] = useState<Record<string, boolean>>({});
+  const [scrolled, setScrolled] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -92,7 +94,8 @@ export default function SalonPage() {
         <LinearGradient colors={['rgba(0,0,0,.35)', 'rgba(0,0,0,0)']} locations={[0, 0.35]} style={StyleSheet.absoluteFill} />
       </View>
 
-      <ScrollView style={{ flex: 1, backgroundColor: 'transparent' }} contentContainerStyle={{ paddingTop: 282, paddingBottom: 150 }} showsVerticalScrollIndicator={false}>
+      <ScrollView style={{ flex: 1, backgroundColor: 'transparent' }} contentContainerStyle={{ paddingTop: 282, paddingBottom: 150 }} showsVerticalScrollIndicator={false}
+        scrollEventThrottle={16} onScroll={(e) => setScrolled(e.nativeEvent.contentOffset.y > 240)}>
         <View style={{ backgroundColor: t.canvas, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 16, minHeight: 600 }}>
           <View style={{ position: 'absolute', top: -40, left: 16 }}>
             <Ring size={72} uri={salon.logoUrl} name={salon.name} />
@@ -144,11 +147,12 @@ export default function SalonPage() {
             })}
           </ScrollView>
 
-          {tab === 'services' && <ServicesTab services={salon.services} staff={salon.staff} currency={salon.currency} />}
+          {tab === 'services' && <ServicesTab services={salon.services} staff={salon.staff} currency={salon.currency} picked={picked}
+            onToggle={(sid) => setPicked((p) => ({ ...p, [sid]: !p[sid] }))} />}
           {tab === 'team' && <TeamTab staff={salon.staff} />}
           {tab === 'reviews' && <ReviewsTab reviews={salon.reviews} salonName={salon.name} ratingAverage={salon.ratingAverage} reviewCount={salon.reviewCount} />}
           {tab === 'about' && <AboutTab salon={salon} hours={hours} />}
-          {tab === 'gallery' && <GalleryTab items={gallery} name={salon.name} />}
+          {tab === 'gallery' && <GalleryTab items={gallery} name={salon.name} onOpen={(i) => router.push({ pathname: '/salon/[id]/gallery', params: { id: salon.id, index: String(i) } } as any)} />}
         </View>
       </ScrollView>
 
@@ -160,12 +164,28 @@ export default function SalonPage() {
         </View>
       </View>
 
+      {scrolled && (
+        <View style={{ position: 'absolute', top: 0, left: 0, right: 0, height: ins.top + 56, paddingTop: ins.top, paddingHorizontal: 8, flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: t.canvas, borderBottomWidth: 1, borderBottomColor: t.line }}>
+          <CircleBtn icon="back" label="Geri" onPress={() => { if (router.canGoBack()) router.back(); }} color={t.ink} />
+          <Ring size={36} uri={salon.logoUrl} name={salon.name} />
+          <View style={{ flex: 1, minWidth: 0, paddingLeft: 4 }}>
+            <Text numberOfLines={1} style={{ fontFamily: font.x, fontSize: 16, letterSpacing: -0.2, color: t.ink }}>{salon.name}</Text>
+            {salon.ratingAverage != null && <Text numberOfLines={1} style={{ fontFamily: font.s, fontSize: 12, color: t.muted }}>{`${salon.ratingAverage.toFixed(1).replace('.', ',')} · ${salon.reviewCount} rəy`}</Text>}
+          </View>
+          <CircleBtn icon="share" label="Paylaş" onPress={() => Share.share({ message: salon.name }).catch(() => {})} />
+          <CircleBtn icon="heart" label="Sevimli" filled={fav} color={fav ? t.guava : t.ink} onPress={() => setFav((v) => !v)} />
+        </View>
+      )}
+
       <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingTop: 12, paddingBottom: Math.max(ins.bottom, 12), paddingHorizontal: 16, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: t.tabBg, borderTopWidth: 1, borderTopColor: t.line }}>
         <View>
           <Text style={{ fontFamily: font.s, fontSize: 12.5, color: t.muted }}>{salon.name}</Text>
           {fromPrice != null && <Text style={{ fontFamily: font.x, fontSize: 19, color: t.ink }}>{`${money(fromPrice, salon.currency)}-dan`}</Text>}
         </View>
-        <Button label="Vaxt seç" size="lg" disabled={!salon.onlineBookingEnabled} onPress={() => router.push(`/book/${salon.id}` as any)} />
+        <Button label="Vaxt seç" size="lg" disabled={!salon.onlineBookingEnabled} onPress={() => {
+          const svc = Object.keys(picked).filter((k) => picked[k]);
+          router.push(`/book/${salon.id}${svc.length ? `?svc=${svc.join(',')}` : ''}` as any);
+        }} />
       </View>
     </View>
   );

@@ -8,10 +8,9 @@ import { duration, money } from '@/lib/format';
 import type { SalonService, SalonStaff } from '@/lib/api-salon';
 
 /** Artifact F13: most booked services as large tiles, category chips, then the photo list with a + toggle. */
-export function ServicesTab({ services, staff, currency }: { services: SalonService[]; staff: SalonStaff[]; currency: string | null }) {
+export function ServicesTab({ services, staff, currency, picked, onToggle }: { services: SalonService[]; staff: SalonStaff[]; currency: string | null; picked: Record<string, boolean>; onToggle: (id: string) => void }) {
   const { t } = useTheme();
   const [cat, setCat] = useState<string | null>(null);
-  const [picked, setPicked] = useState<Record<string, boolean>>({});
 
   const cats = useMemo(() => {
     const m = new Map<string, number>();
@@ -22,7 +21,7 @@ export function ServicesTab({ services, staff, currency }: { services: SalonServ
   const list = cats.length ? services.filter((s) => s.category === active) : services;
   const top = useMemo(() => [...services].sort((a, b) => b.bookingCount30d - a.bookingCount30d).slice(0, 3), [services]);
   const staffFor = (id: string) => staff.filter((x) => x.serviceIds.includes(id)).map((x) => x.fullName.split(' ')[0]).join(', ');
-  const toggle = (id: string) => setPicked((p) => ({ ...p, [id]: !p[id] }));
+  const toggle = onToggle;
 
   return (
     <View>
