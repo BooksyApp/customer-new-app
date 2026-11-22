@@ -37,7 +37,7 @@ export function Header() {
           ))}
         </nav>
         <div className="ml-auto flex items-center gap-1 md:gap-2">
-          <a href={hubHref("/")} className="hidden whitespace-nowrap rounded-full px-3 py-2 text-[14px] font-bold text-muted hover:text-ink md:block">{t("nav.forBusiness")}</a>
+          <a href="/for-business" className="hidden whitespace-nowrap rounded-full px-3 py-2 text-[14px] font-bold text-muted hover:text-ink md:block">{t("nav.forBusiness")}</a>
           <ThemeToggle label={t("nav.theme")} />
           {ready && !token ? (
             <Link href="/signin" className="inline-flex h-10 items-center rounded-full bg-ink px-5 text-[14px] font-bold text-canvas">{t("nav.signIn")}</Link>

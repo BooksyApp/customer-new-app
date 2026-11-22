@@ -136,6 +136,130 @@
   "badLogin": "E-poçt və ya şifrə yanlışdır.",
   "wrongAccount": "Bu e-poçt biznes hesabıdır. Salon panelindən daxil olun.",
   "failed": "Alınmadı, yenidən cəhd edin.",
-  "terms": "Davam etməklə istifadə şərtləri və məxfilik siyasətini qəbul edirsiniz."
+  "terms": "Davam etməklə istifadə şərtləri və məxfilik siyasətini qəbul edirsiniz.",
+  "forgotTitle": "Şifrə bərpası",
+  "forgotSub": "E-poçtunu yaz, sənə yeni şifrə üçün link göndərək.",
+  "forgotCta": "Link göndər",
+  "forgotSent": "Link {email} ünvanına göndərildi.",
+  "forgotHint": "E-poçtu və spam qovluğunu yoxla. Link bir müddət etibarlıdır.",
+  "resend": "Yenidən göndər",
+  "resendIn": "{n} san sonra yenidən göndər"
+ },
+ "search": {
+  "ph": "Xidmət, salon və ya görünüş",
+  "go": "Axtar",
+  "openNow": "İndi açıq",
+  "deals": "Endirimli",
+  "count": "{n} nəticə",
+  "list": "Siyahı",
+  "map": "Xəritə",
+  "emptyTitle": "Heç nə tapılmadı",
+  "emptyBody": "Başqa söz yoxlayın və ya filtrləri silin."
+ },
+ "looks": {
+  "title": "Görünüşlər",
+  "sub": "Bəyəndiyin işi seç, həmin xidmətə yaz.",
+  "all": "Hamısı",
+  "emptyTitle": "Görünüşlər tezliklə",
+  "emptyBody": "Salonların işləri burada görünəcək.",
+  "booked": "bu həftə {n} rezerv"
+ },
+ "bookings": {
+  "title": "Rezervlər",
+  "gateTitle": "Rezervlərini gör",
+  "gateBody": "Rezervlərə baxmaq üçün daxil ol.",
+  "upcoming": "Gələcək",
+  "past": "Keçmiş",
+  "cancelled": "Ləğv edilib",
+  "find": "Salon tap",
+  "notFound": "Rezerv tapılmadı",
+  "empty": {
+   "upcoming": "Gələcək rezerv yoxdur",
+   "past": "Keçmiş rezerv yoxdur",
+   "cancelled": "Ləğv edilmiş rezerv yoxdur"
+  },
+  "status": {
+   "CONFIRMED": "Təsdiqlənib",
+   "PENDING": "Təsdiq gözləyir",
+   "COMPLETED": "Tamamlanıb",
+   "CANCELLED": "Ləğv edilib",
+   "NO_SHOW": "Gəlmədi",
+   "REJECTED": "Rədd edilib"
+  },
+  "service": "Xidmət",
+  "specialist": "Usta",
+  "address": "Ünvan",
+  "price": "Qiymət",
+  "payment": "Ödəniş",
+  "atSalon": "Salonda",
+  "late": "Gecikirəm",
+  "lateBody": "{salon} salonuna neçə dəqiqə gecikəcəyinizi bildirin.",
+  "lateSend": "Salona bildir",
+  "lateSent": "Salona xəbər verildi: {n} dəq gecikirsiniz.",
+  "lateCall": "Bu funksiya tezliklə. Hələlik salona zəng edin.",
+  "directions": "Marşrut",
+  "rebook": "Yenidən yazıl",
+  "cancel": "Rezervi ləğv et",
+  "cancelBody": "Rezervi ləğv etmək istədiyinizə əminsiniz?",
+  "cancelYes": "Bəli, ləğv et",
+  "cancelNo": "Saxla",
+  "cancelFailed": "Ləğv alınmadı."
+ },
+ "me": {
+  "gateTitle": "Hesabın",
+  "gateBody": "Rezervlər, hədiyyə kartları və seçilmişlər üçün daxil ol.",
+  "bookings": "Rezervlərim",
+  "gift": "Hədiyyə kartı",
+  "saved": "Seçilmiş salonlar",
+  "help": "Kömək",
+  "language": "Dil",
+  "signOut": "Çıxış"
+ },
+ "gift": {
+  "gateTitle": "Hədiyyə kartı",
+  "gateBody": "Hədiyyə kartı göndərmək üçün daxil ol.",
+  "title": "Hədiyyə kartı",
+  "sub": "Dostunuza sevimli salonunuzu hədiyyə edin.",
+  "salon": "Salon",
+  "pickSalon": "Salon seçin",
+  "notAvailable": "Bu salon hələ onlayn hədiyyə kartı satmır.",
+  "amount": "Məbləğ",
+  "recipient": "Alanın adı",
+  "recipientEmail": "Alanın e-poçtu",
+  "message": "Qısa mesaj (istəyə bağlı)",
+  "pay": "{n} {c} ödə",
+  "note": "Hədiyyə kartı onlayn ödənilir; xidmətlər isə həmişə salonda.",
+  "failed": "Alınmadı, yenidən cəhd edin.",
+  "done": "Hədiyyə kartı göndərildi",
+  "doneBody": "Alana e-poçtla çatacaq."
+ },
+ "states": {
+  "nfTitle": "Bu səhifə tapılmadı",
+  "nfBody": "Link köhnə ola bilər və ya salon bağlanıb. Axtarışdan davam et.",
+  "search": "Salon axtar",
+  "home": "Ana səhifə",
+  "errTitle": "Nəsə alınmadı",
+  "errBody": "Bu sizin günahınız deyil. Seçiminiz itməyib, yenidən cəhd edin.",
+  "retry": "Yenidən yoxla",
+  "helpTitle": "Kömək",
+  "helpBody": "Rezerv, ləğv və hədiyyə kartları ilə bağlı sualınız üçün salonla birbaşa əlaqə saxlayın."
+ },
+ "biz": {
+  "title": "Salonunu booqi-də idarə et",
+  "sub": "Başlamaq pulsuzdur. Müştərilər sənə onlayn yazılır, ödəniş isə salonda olur.",
+  "cta": "Salonunu əlavə et",
+  "login": "Salon paneli",
+  "calendar": {
+   "t": "Təqvim",
+   "b": "Rezervlər, ustalar və boş vaxtlar bir yerdə."
+  },
+  "clients": {
+   "t": "Müştərilər",
+   "b": "Tarixçə, rəylər və təkrar rezervlər."
+  },
+  "team": {
+   "t": "Komanda",
+   "b": "İş saatları, xidmətlər və qiymətlər."
+  }
  }
 }

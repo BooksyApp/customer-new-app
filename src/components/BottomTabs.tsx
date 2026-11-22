@@ -10,7 +10,7 @@ import { isActive, SECTIONS } from "./Header";
 export function BottomTabs() {
   const t = useTranslations("n");
   const path = usePathname();
-  if (/^\/(booking|signin|signup|forgot|reset)/.test(path)) return null;
+  if (/^\/(booking\/|signin|signup|forgot|reset)/.test(path)) return null;
   return (
     <nav aria-label={t("nav.main")} className="fixed inset-x-0 bottom-0 z-40 border-t border-line/70 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl lg:hidden" style={{ background: "var(--hdr)" }}>
       <ul className="mx-auto grid max-w-lg grid-cols-5">

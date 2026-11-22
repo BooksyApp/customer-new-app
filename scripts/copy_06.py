@@ -1,0 +1,2 @@
+AZ = {"looks": {"title":"Görünüşlər","sub":"Bəyəndiyin işi seç, həmin xidmətə yaz.","all":"Hamısı","emptyTitle":"Görünüşlər tezliklə","emptyBody":"Salonların işləri burada görünəcək.","booked":"bu həftə {n} rezerv"}}
+EN = {"looks": {"title":"Looks","sub":"Pick a result you like, book that service.","all":"All","emptyTitle":"Looks are coming soon","emptyBody":"Salons' work will show up here.","booked":"{n} bookings this week"}}
