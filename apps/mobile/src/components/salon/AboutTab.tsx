@@ -46,19 +46,19 @@ export function AboutTab({ salon, hours }: { salon: SalonDetail; hours: HoursDay
           })}
         </View>
       )}
-      <View style={{ flexDirection: 'row', gap: 8 }}>
+      <View style={{ flexDirection: 'row', marginTop: 12 }}>
         {!!salon.phone && (
           <Pressable onPress={() => Linking.openURL(`tel:${salon.phone}`).catch(() => {})} accessibilityRole="button" accessibilityLabel="Zəng"
-            style={{ flex: 1, alignItems: 'center', gap: 6, paddingVertical: 4 }}>
-            <View style={{ width: 52, height: 52, borderRadius: 18, backgroundColor: t.surface, alignItems: 'center', justifyContent: 'center' }}>
+            style={{ width: '25%', alignItems: 'center', gap: 6, paddingVertical: 4 }}>
+            <View style={{ width: 52, height: 52, borderRadius: 18, backgroundColor: t.surface, alignItems: 'center', justifyContent: 'center', shadowColor: '#1d1730', shadowOpacity: t.dark ? 0 : 0.12, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: t.dark ? 0 : 2 }}>
               <Icon name="phone" size={22} color={t.vtext} />
             </View>
             <Text style={{ fontFamily: font.b, fontSize: 11.5, color: t.ink }}>Zəng</Text>
           </Pressable>
         )}
         <Pressable onPress={() => Share.share({ message: salon.name }).catch(() => {})} accessibilityRole="button" accessibilityLabel="Paylaş"
-          style={{ flex: 1, alignItems: 'center', gap: 6, paddingVertical: 4 }}>
-          <View style={{ width: 52, height: 52, borderRadius: 18, backgroundColor: t.surface, alignItems: 'center', justifyContent: 'center' }}>
+          style={{ width: '25%', alignItems: 'center', gap: 6, paddingVertical: 4 }}>
+          <View style={{ width: 52, height: 52, borderRadius: 18, backgroundColor: t.surface, alignItems: 'center', justifyContent: 'center', shadowColor: '#1d1730', shadowOpacity: t.dark ? 0 : 0.12, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: t.dark ? 0 : 2 }}>
             <Icon name="share" size={22} color={t.vtext} />
           </View>
           <Text style={{ fontFamily: font.b, fontSize: 11.5, color: t.ink }}>Paylaş</Text>
