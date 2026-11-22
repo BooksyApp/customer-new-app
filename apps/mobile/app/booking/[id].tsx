@@ -123,7 +123,6 @@ export default function BookingDetail() {
               <Button kind="outline" label={tr('bkCancel')} onPress={() => setCancelSheet(true)} style={{ flex: 1 }} />
             </View>
           )}
-          <Text style={{ fontFamily: font.s, fontSize: 12, color: t.muted, textAlign: 'center' }}>{tr('bkNotYet')}</Text>
         </View>
       )}
       {late_}
