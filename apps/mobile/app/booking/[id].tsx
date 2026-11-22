@@ -58,7 +58,7 @@ export default function BookingDetail() {
   const cancelled = b.status.toUpperCase().includes('CANCEL');
   const completed = b.status.toUpperCase() === 'COMPLETED' || b.date < today;
   const late_ = (
-    <LateSheet open={late} booking={b} onClose={() => setLate(false)} onSent={(m) => setB({ ...b, lateMinutes: m })} token={sess.token} />
+    <LateSheet open={late} booking={b} onClose={() => setLate(false)} onReschedule={() => setResch(true)} onSent={(m) => setB({ ...b, lateMinutes: m })} token={sess.token} />
   );
 
   return (
@@ -135,13 +135,23 @@ export default function BookingDetail() {
 }
 
 /** F29: tell the salon how late. Only on the booking's day (the server answers 409 otherwise). */
-function LateSheet({ open, booking, onClose, onSent, token }: { open: boolean; booking: Booking; onClose: () => void; onSent: (m: number) => void; token: string }) {
+function LateSheet({ open, booking, onClose, onReschedule, onSent, token }: { open: boolean; booking: Booking; onClose: () => void; onReschedule: () => void; onSent: (m: number) => void; token: string }) {
   const { t } = useTheme(); const { t: tr } = useI18n(); const ins = useSafeAreaInsets();
   const [pick, setPick] = useState(10);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [done, setDone] = useState(false);
+  const [free, setFree] = useState<string | null>(null);
   useEffect(() => { if (open) { setDone(false); setErr(null); } }, [open]);
+  useEffect(() => {
+    if (!open || !booking.serviceId) { setFree(null); return; }
+    let live = true;
+    const now = new Date();
+    const hm = now.toTimeString().slice(0, 5);
+    basketSlots(booking.salonId, isoDate(now), [{ serviceId: booking.serviceId, staffId: booking.staffId ?? null }])
+      .then((r) => { if (live) setFree(r.find((sl) => sl.startTime > hm)?.startTime ?? null); });
+    return () => { live = false; };
+  }, [open, booking.salonId, booking.serviceId, booking.staffId]);
   const send = async () => {
     setBusy(true); setErr(null);
     try { const r = await lateBooking(token, booking.id, pick); setDone(true); onSent(r.lateMinutes ?? pick); }
@@ -169,6 +179,17 @@ function LateSheet({ open, booking, onClose, onSent, token }: { open: boolean; b
         </View>
         {err ? <Text accessibilityRole="alert" style={{ fontFamily: font.s, fontSize: 13, color: t.gink }}>{err}</Text> : null}
         <Button kind="ink" label={done ? tr('bkLateSent') : fill(tr('bkLateSend'), { n: String(pick) })} disabled={busy || done} onPress={send} style={{ width: '100%', marginTop: 6 }} />
+        {free ? (
+          <Pressable onPress={() => { onClose(); onReschedule(); }} accessibilityRole="button" accessibilityLabel={tr('bkReschedule')}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 16, backgroundColor: t.surface, borderWidth: 1, borderColor: t.line, marginTop: 8 }}>
+            <Icon name="repeat" size={20} color={t.vtext} />
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontFamily: font.b, fontSize: 14.5, color: t.ink }}>{tr('bkReschedule')}</Text>
+              <Text style={{ fontFamily: font.s, fontSize: 12.5, color: t.muted }}>{fill(tr('bkStaffFreeToday'), { who: booking.staffName ?? booking.salonName, t: free })}</Text>
+            </View>
+            <Icon name="chev" size={20} color="#b3a899" />
+          </Pressable>
+        ) : null}
       </View>
     </Modal>
   );

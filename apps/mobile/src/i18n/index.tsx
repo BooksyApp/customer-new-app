@@ -130,6 +130,7 @@ const D: Record<string, Record<Lang, string>> = {
   bkMinutes: { az: 'dəq', en: 'min', ru: 'мин' },
   bkLateSend: { az: 'Salona xəbər ver: {n} dəq', en: 'Tell the salon: {n} min', ru: 'Сообщить салону: {n} мин' },
   bkLateSent: { az: 'Salona xəbər verildi', en: 'The salon was told', ru: 'Салон уведомлен' },
+  bkStaffFreeToday: { az: '{who} bu gün {t}-da da boşdur', en: '{who} is also free today at {t}', ru: '{who} сегодня свободен в {t}' },
 };
 const Ctx = createContext<{ lang: Lang; setLang: (l: Lang) => void; t: (k: string) => string }>({ lang: 'az', setLang: () => {}, t: (k) => k });
 export const useI18n = () => useContext(Ctx);
