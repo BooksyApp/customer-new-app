@@ -1056,7 +1056,8 @@ export type Look = {
   priceFrom: number | null; currency: string | null; durationMinutes: number | null; tags: string[]; category: string | null;
   weeklyBookings: number; saveCount: number; createdAt: string | null; distanceKm: number | null; savedByMe?: boolean; likeCount: number;
 };
-export type StoryRing = { salonId: string; name: string; salonSlug: string | null; coverUrl: string | null; lookCount: number; seenByMe: boolean };
+export type StoryItem = { id: string; kind: "PHOTO" | "VIDEO"; url: string; caption: string | null; createdAt: string | null; seen: boolean };
+export type StoryRing = { salonId: string; name: string; salonSlug: string | null; coverUrl: string | null; lookCount: number; seenByMe: boolean; items?: StoryItem[] };
 const normLook = (r: Record<string, unknown>): Look => ({
   id: String(r.id), salonId: String(r.salonId ?? ""), salonName: String(r.salonName ?? ""), salonSlug: str(r.salonSlug), salonCity: str(r.salonCity), salonLogoUrl: assetUrl(str(r.salonLogoUrl)),
   photoUrl: assetUrl(str(r.photoUrl)) ?? "", title: str(r.title), serviceId: r.serviceId == null ? null : String(r.serviceId), serviceName: str(r.serviceName), staffId: r.staffId == null ? null : String(r.staffId),
@@ -1087,6 +1088,17 @@ export const api = {
   /** Next free times per salon (card pills): { [salonId]: ["2026-11-22T14:30", ...] }. {} on failure. */
   nextFreeSlots: (ids: string[], limit = 3) =>
     ids.length ? request<Record<string, string[]>>(`/api/public/salons/next-free-slots?ids=${ids.slice(0, 12).map(encodeURIComponent).join(",")}&limit=${limit}`).catch(() => ({} as Record<string, string[]>)) : Promise.resolve({} as Record<string, string[]>),
+  /** Curated salons: cover + photos only, best first (keeps photo-less fixtures out). Falls back to the plain list when empty. */
+  showcase: (limit = 60) =>
+    request<unknown[]>(`/api/public/salons/showcase?limit=${limit}`).then((rows) => (Array.isArray(rows) ? rows : []).map((r) => normalizeSalon(r as Record<string, unknown>)).filter((r): r is PublicSalon => r !== null)).catch(() => [] as PublicSalon[]),
+  /** Stories v2 rings (salon-posted photo/video, 24 h). Signed-in: per-item seen, unseen rings first. [] when none or on failure. */
+  storiesV2: (token?: string | null) =>
+    request<Record<string, unknown>[]>(token ? "/api/customer/stories/v2?limit=20" : "/api/public/salons/stories?limit=20", "GET", undefined, token ?? undefined).then((rows) => (Array.isArray(rows) ? rows : []).map((r): StoryRing => {
+      const items = (Array.isArray(r.items) ? (r.items as Record<string, unknown>[]) : []).map((i): StoryItem => ({ id: String(i.id), kind: i.kind === "VIDEO" ? "VIDEO" : "PHOTO", url: assetUrl(str(i.url)) ?? "", caption: str(i.caption), createdAt: str(i.createdAt), seen: i.seen === true })).filter((i) => i.url);
+      return { salonId: String(r.salonId), name: String(r.name ?? ""), salonSlug: str(r.salonSlug), coverUrl: assetUrl(str(r.coverUrl) ?? str(r.logoUrl)), lookCount: items.length, seenByMe: r.seenByMe === true, items };
+    }).filter((r) => r.items && r.items.length)).catch(() => [] as StoryRing[]),
+  storyV2Seen: (token: string, storyId: string) => request<void>(`/api/customer/stories/v2/${encodeURIComponent(storyId)}/seen`, "POST", undefined, token).catch(() => undefined),
+  reportLook: (token: string, id: string, reason?: string) => request<void>(`/api/customer/looks/${encodeURIComponent(id)}/report`, "POST", reason ? { reason } : {}, token),
   weeklyTopLook: () => request<Record<string, unknown>>("/api/public/looks/weekly-top").then(normLook).catch(() => null),
   stories: (token?: string | null) => request<Record<string, unknown>[]>(token ? "/api/customer/stories?limit=20" : "/api/public/stories?limit=20", "GET", undefined, token ?? undefined).then((rows) => (Array.isArray(rows) ? rows : []).map((r): StoryRing => ({ salonId: String(r.salonId), name: String(r.name ?? ""), salonSlug: str(r.salonSlug), coverUrl: assetUrl(str(r.coverUrl)), lookCount: num(r.lookCount) ?? 0, seenByMe: r.seenByMe === true }))).catch(() => [] as StoryRing[]),
   /** Signed-in: marks a salon's stories seen (ring turns grey until the salon posts a newer look). */

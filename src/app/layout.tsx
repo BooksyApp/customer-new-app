@@ -5,6 +5,7 @@ import { getLocale, getMessages } from "next-intl/server";
 
 import { DesktopHeader, MobileChrome, SpecFooter } from "@/components/Spec";
 import { Sprite } from "@/components/Sprite";
+import { ImgSrcset } from "@/components/ImgSrcset";
 import { StoryHost } from "@/components/StoryViewer";
 import "./globals.css";
 import "@/styles/spec.css";
@@ -36,6 +37,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <SpecFooter />
           <MobileChrome />
           <StoryHost />
+          <ImgSrcset />
         </NextIntlClientProvider>
       </body>
     </html>

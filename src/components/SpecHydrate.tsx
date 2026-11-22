@@ -8,7 +8,7 @@ import { api, salonPath, type PublicSalon } from "@/lib/api";
 import { realCover } from "@/lib/format";
 import { useSession } from "@/lib/session";
 import { bookingAct, hydrateBookings } from "@/lib/spec/bookings";
-import { hydrateLive, liveAct, type Ctx } from "@/lib/spec/live";
+import { hydrateLive, liveAct, loadSalons, type Ctx } from "@/lib/spec/live";
 
 const LIVE = new Set(["W01", "W24", "W02", "W03", "W04", "SAVED"]);
 const BOOK = new Set(["W12", "W13", "W19"]);
@@ -96,7 +96,7 @@ function Inner({ id }: { id: string }) {
     let live = true;
     const ctx: Ctx = { id, roots, token: token || null, name, q, f: fkey ? fkey.split(",") : [], param: path.split("/").filter(Boolean)[1] ?? null, router, here: here() };
     if (LIVE.has(id)) void hydrateLive(ctx); else if (BOOK.has(id)) void hydrateBookings(ctx);
-    if (!LIVE.has(id) && !BOOK.has(id)) api.salons().then((all: PublicSalon[]) => {
+    if (!LIVE.has(id) && !BOOK.has(id)) loadSalons().then((all: PublicSalon[]) => {
       if (!live || !all.length) return;
       const hit = q ? all.filter((s) => `${s.name} ${s.category ?? ""} ${s.city ?? ""}`.toLowerCase().includes(q.toLowerCase())) : all;
       const list = id === "W04" && q ? hit : all;

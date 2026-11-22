@@ -29,7 +29,7 @@ const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart
 // ---- salons -------------------------------------------------------------------------------------------------------
 let salonCache: { t: number; v: Promise<PublicSalon[]> } | null = null;
 export const loadSalons = () => {
-  if (!salonCache || Date.now() - salonCache.t > 60000) salonCache = { t: Date.now(), v: api.salons().catch(() => [] as PublicSalon[]) };
+  if (!salonCache || Date.now() - salonCache.t > 60000) salonCache = { t: Date.now(), v: api.showcase().then((r) => (r.length ? r : api.salons())).catch(() => [] as PublicSalon[]) };
   return salonCache.v;
 };
 const photoOf = (u: string | null | undefined) => realCover(assetUrl(u ?? null));
@@ -75,7 +75,8 @@ const dist = (a: { lat: number; lng: number }, s: PublicSalon) => {
 
 // ---- stories ------------------------------------------------------------------------------------------------------
 async function stories(ctx: Ctx) {
-  const rows = await api.stories(ctx.token);
+  let rows = await api.storiesV2(ctx.token);
+  if (!rows.length) rows = await api.stories(ctx.token);
   for (const r of ctx.roots) {
     r.querySelectorAll<HTMLElement>(".stories").forEach((box) => {
       const holder = box.closest<HTMLElement>(".card") ?? box.parentElement ?? box;

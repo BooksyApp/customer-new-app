@@ -14,12 +14,13 @@ export const openStory = (d: OpenStory) => window.dispatchEvent(new CustomEvent(
 const SEEN = "booqi:story-seen";
 const DUR = 5000;
 
-type Item = { id: string; photo: string; caption: string; tag: string; ago: string; look: Look | null };
+type Item = { id: string; video?: boolean; photo: string; caption: string; tag: string; ago: string; look: Look | null };
 let pool: Promise<Look[]> | null = null;
 const allLooks = () => (pool ??= api.looks({ limit: 100 }).then((p) => p.items).catch(() => []));
 const ago = (iso: string | null) => { if (!iso) return ""; const h = Math.floor((Date.now() - new Date(iso).getTime()) / 36e5); return h < 1 ? "indi" : h < 24 ? `${h} saat əvvəl` : `${Math.floor(h / 24)} gün əvvəl`; };
 
 async function itemsFor(ring: StoryRing): Promise<Item[]> {
+  if (ring.items?.length) return ring.items.map((x) => ({ id: x.id, video: x.kind === "VIDEO", photo: x.url, caption: x.caption ?? "", tag: "", ago: ago(x.createdAt), look: null }));
   const ls = (await allLooks()).filter((l) => l.salonId === ring.salonId).slice(0, 8);
   if (ls.length) return ls.map((l) => ({ id: l.id, photo: l.photoUrl, caption: l.title ?? "", tag: [l.serviceName, l.priceFrom != null ? `${l.priceFrom} ₼` : null].filter(Boolean).join(" · "), ago: ago(l.createdAt), look: l }));
   const c = realCover(ring.coverUrl);
@@ -36,6 +37,8 @@ export function StoryHost() {
   const [i, setI] = useState(0);
   const [p, setP] = useState(0);
   const [drag, setDrag] = useState(0);
+  const [dur, setDur] = useState(DUR);
+  const seenIds = useRef(new Set<string>());
   const hold = useRef(false);
   const y0 = useRef<number | null>(null);
   const ring = st?.rings[st.index];
@@ -53,15 +56,17 @@ export function StoryHost() {
     let live = true; setItems([]); setI(0); setP(0);
     void itemsFor(ring).then((x) => live && setItems(x));
     window.dispatchEvent(new CustomEvent(SEEN, { detail: ring.salonId }));
-    if (token) void api.storySeen(token, ring.salonId);
+    if (token && !ring.items?.length) void api.storySeen(token, ring.salonId);
     return () => { live = false; };
   }, [ring, token]);
   useEffect(() => {
     if (!st || !items.length) return;
     let raf = 0, last = performance.now();
-    const tick = (t: number) => { const dt = t - last; last = t; if (!hold.current) setP((v) => { const nv = v + dt / DUR; if (nv >= 1) { go(1); return 0; } return nv; }); raf = requestAnimationFrame(tick); };
+    const tick = (t: number) => { const dt = t - last; last = t; if (!hold.current) setP((v) => { const nv = v + dt / dur; if (nv >= 1) { go(1); return 0; } return nv; }); raf = requestAnimationFrame(tick); };
     raf = requestAnimationFrame(tick); return () => cancelAnimationFrame(raf);
-  }, [st, items.length, go]);
+  }, [st, items.length, go, dur]);
+  const cur = items[i];
+  useEffect(() => { setDur(DUR); if (token && cur && ring?.items?.length && !seenIds.current.has(cur.id)) { seenIds.current.add(cur.id); void api.storyV2Seen(token, cur.id); } }, [cur, token, ring]);
   useEffect(() => {
     if (!st) return;
     const k = (e: KeyboardEvent) => { if (e.key === "Escape") close(); else if (e.key === "ArrowRight") go(1); else if (e.key === "ArrowLeft") go(-1); else if (e.key === " ") { e.preventDefault(); hold.current = !hold.current; } };
@@ -88,7 +93,9 @@ export function StoryHost() {
         {peek(prev, "l")}
         <div className="relative w-screen overflow-hidden lg:w-[440px] lg:rounded-[26px]" style={{ height: "100dvh", maxHeight: 782, color: "#fff", background: "#2a2538", transform: `translateY(${drag}px) scale(${1 - Math.min(drag, 240) / 1800})`, transition: drag ? "none" : "transform .2s", borderRadius: drag ? 30 : undefined, touchAction: "pan-x" }}
           onTouchStart={(e) => { y0.current = e.touches[0].clientY; }} onTouchMove={(e) => { if (y0.current != null) setDrag(Math.max(0, e.touches[0].clientY - y0.current)); }} onTouchEnd={() => { if (drag > 90) close(); else setDrag(0); y0.current = null; }}>
-          {it && <img src={it.photo} alt="" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }} />}
+          {it && (it.video
+            ? <video key={it.id} src={it.photo} muted autoPlay playsInline onLoadedMetadata={(e) => { const d = e.currentTarget.duration; if (d && isFinite(d)) setDur(Math.min(30000, Math.max(3000, d * 1000))); }} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }} />
+            : <img src={it.photo} alt="" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }} />)}
           <div style={{ position: "absolute", inset: 0, background: "linear-gradient(180deg,rgba(15,12,24,.55) 0%,rgba(15,12,24,0) 24%,rgba(15,12,24,0) 52%,rgba(15,12,24,.88) 100%)" }} />
           <button type="button" aria-label="Geri" onClick={() => go(-1)} style={{ position: "absolute", left: 0, top: 96, bottom: 170, width: "34%" }} />
           <button type="button" aria-label="İrəli" onClick={() => go(1)} style={{ position: "absolute", right: 0, top: 96, bottom: 170, width: "66%" }} />
