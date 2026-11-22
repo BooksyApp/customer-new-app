@@ -70,7 +70,7 @@ function pinEl(label: string, photo?: string | null): HTMLElement {
 export async function mountMap(host: HTMLElement, o: Opts): Promise<MapCtl> {
   const ml = (await import("maplibre-gl")).default;
   await import("maplibre-gl/dist/maplibre-gl.css");
-  host.querySelectorAll(":scope > .pin, :scope > .park, :scope > .me-dot").forEach((e) => e.remove());
+  host.querySelectorAll(":scope > .pin, :scope > .park, :scope > .me-dot, :scope > [data-mapcv]").forEach((e) => e.remove());
   const cv = document.createElement("div");
   cv.setAttribute("data-mapcv", ""); cv.style.cssText = "position:absolute;inset:0;z-index:0";
   host.prepend(cv);

@@ -318,7 +318,8 @@ function mapPins(r: HTMLElement, list: PublicSalon[], ctx: Ctx) {
   map._key = lastKey; if (mini) hide(mini);
   const sh = () => (map as HostX & { _l?: PublicSalon[] })._l ?? [];
   (map as HostX & { _l?: PublicSalon[] })._l = list;
-  const io = () => void liveMap(map, mini, chip, circs, ctx, rerun, () => lastList).then((c) => { c.setPoints(pts, true); }).catch(() => {});
+  // one map per frame: `booqi:ready` and the 3.5s fallback may both call this
+  const io = () => { if (map._ctl || (map as HostX & { _boot?: boolean })._boot) return; (map as HostX & { _boot?: boolean })._boot = true; void liveMap(map, mini, chip, circs, ctx, rerun, () => lastList).then((c) => { c.setPoints(lastList.filter(hasGeo).map((s) => ({ id: String(s.id), lat: s.latitude as number, lng: s.longitude as number, label: s.ratingAverage ? rate(s.ratingAverage) : "—" })), true); }).catch(() => { (map as HostX & { _boot?: boolean })._boot = false; }); };
   void sh;
   // lazy: after the data and first paint
   if (!map.getClientRects().length) return; // hidden twin frame (390 vs 1512): never boot a second map in display:none
