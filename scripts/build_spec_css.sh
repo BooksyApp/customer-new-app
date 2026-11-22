@@ -8,5 +8,6 @@ S=/Users/ihakhverdiyev/Documents/booqi/artifacts/web-redesign
   sed -n 84,394p $S/index.html
   echo "/* .mw rules re-targeted at the flowing mobile page */"
   sed -n 84,394p $S/index.html | grep -E "\.mw[ ,{.]" | perl -pe 's/\.mw\b/.mweb/g'
-  cat src/styles/glue.css
 } > src/styles/spec.css
+
+# glue.css is NOT part of spec.css any more: layout.tsx imports it after spec.css, so regenerating spec.css can never drop glue edits.

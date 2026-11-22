@@ -7,6 +7,7 @@ import { DesktopHeader, MobileChrome, SpecFooter } from "@/components/Spec";
 import { Sprite } from "@/components/Sprite";
 import "./globals.css";
 import "@/styles/spec.css";
+import "@/styles/glue.css";
 
 const jakarta = Plus_Jakarta_Sans({ subsets: ["latin", "latin-ext"], weight: ["400", "500", "600", "700", "800"], variable: "--font-jakarta", display: "swap" });
 const SITE = process.env.NEXT_PUBLIC_SITE_URL || "https://new-app.getbooqi.tech";

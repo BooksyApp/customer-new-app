@@ -47,6 +47,9 @@ export function BookingFlow({ profile: p }: { profile: PublicSalonProfile }) {
   /** W06 basket: one or more services, back to back. */
   const svcs = svcIds.map((i) => p.services.find((s) => String(s.id) === i)).filter((s): s is PublicService => !!s);
   const svc = svcs[0] ?? null;
+  const [catSel, setCatSel] = useState<string | null>(null);
+  const cats = Array.from(new Set(p.services.map((s) => s.category).filter((c): c is string => !!c)));
+  const activeCat = cats.length ? (catSel ?? svc?.category ?? cats[0]) : null;
   const multi = svcs.length > 1;
   const [picks, setPicks] = useState<string[]>(svcIds);
   /** W07 add-ons of the salon (single service only: the cart API has no add-ons). `ad` in the URL = the step is done ("-" = none). */
@@ -164,12 +167,16 @@ export function BookingFlow({ profile: p }: { profile: PublicSalonProfile }) {
         const box = rows[0]?.parentElement;
         if (box) {
           rows.forEach((x) => x.remove());
-          box.insertAdjacentHTML("beforeend", p.services.map((s) => { const on = picks.includes(String(s.id)); return `<div class="svc" data-act="svc:${esc(String(s.id))}" style="cursor:pointer"><div class="tx"><b>${esc(s.name)}</b><span>${esc(dur(s.durationMinutes))}${s.description ? ` · ${esc(s.description)}` : ""}</span></div><span class="pr">${esc(price(s.price, s.priceFrom || s.priceType === "FROM"))}</span><span class="add${on ? " on" : ""}">${ic(on ? "check" : "plus")}</span></div>`; }).join(""));
+          box.insertAdjacentHTML("beforeend", p.services.filter((s) => !activeCat || s.category === activeCat).map((s) => { const on = picks.includes(String(s.id)); return `<div class="svc" data-act="svc:${esc(String(s.id))}" style="cursor:pointer"><div class="tx"><b>${esc(s.name)}</b><span>${esc(dur(s.durationMinutes))}${s.description ? ` · ${esc(s.description)}` : ""}</span></div><span class="pr">${esc(price(s.price, s.priceFrom || s.priceType === "FROM"))}</span><span class="add${on ? " on" : ""}">${ic(on ? "check" : "plus")}</span></div>`; }).join(""));
         }
         // "from a look" banner is a mock source: shown only when the URL says so
         const look = Array.from(r.querySelectorAll<HTMLElement>(".row.gap12")).find((x) => /Görünüşdən gəldiniz/.test(x.textContent ?? ""));
-        if (look) look.style.display = sp.get("look") ? "" : "none";
-        const chips = r.querySelector(".chips"); if (chips) (chips as HTMLElement).style.display = "none";
+        if (look) {
+          look.style.display = sp.get("look") ? "" : "none";
+          const lt = sp.get("lt"), lp = sp.get("lp"); const tx = look.querySelector(".sm"); if (tx && lt) tx.textContent = `«${lt}» üçün xidmət və usta seçildi`; const li = look.querySelector("img"); if (li && lp) li.src = lp;
+        }
+        const chips = r.querySelector<HTMLElement>(".chips");
+        if (chips) chips.innerHTML = (cats.length ? cats : ["Hamısı"]).map((c) => `<span class="chip ${(activeCat ?? "Hamısı") === c ? "on" : ""}" data-act="cat:${esc(c)}" style="cursor:pointer">${esc(c)}</span>`).join("");
         const sub = r.querySelector(".h1, .ttl")?.nextElementSibling; if (sub) sub.textContent = "Bir və ya bir neçə xidmət seçin, sonra usta və vaxta keçin.";
       }
       if (step === "addons") {
@@ -236,7 +243,8 @@ export function BookingFlow({ profile: p }: { profile: PublicSalonProfile }) {
       const el = (e.target as Element | null)?.closest<HTMLElement>("[data-act]");
       if (!el) return;
       const [a, v] = [el.dataset.act!.split(":")[0], el.dataset.act!.slice(el.dataset.act!.indexOf(":") + 1)];
-      if (a === "svc") setPicks((x) => (x.includes(v) ? x.filter((i) => i !== v) : [...x, v]));
+      if (a === "cat") setCatSel(v);
+      else if (a === "svc") setPicks((x) => (x.includes(v) ? x.filter((i) => i !== v) : [...x, v]));
       else if (a === "ad") setAdPick((x) => (x.includes(v) ? x.filter((i) => i !== v) : [...x, v]));
       else if (a === "toTime") { if (picks.length) set({ service: picks.join(","), staff: null, date: null, time: null, ad: null }); }
       else if (a === "toTime2") set({ ad: adPick.join(",") || "-" });

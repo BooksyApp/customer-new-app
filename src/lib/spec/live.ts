@@ -205,7 +205,7 @@ function fillWeekLook(lk: HTMLElement, l: Look) {
   const h = lk.querySelector<HTMLElement>(".hrt"); if (h) { act(h, "savelook"); h.classList.toggle("on", !!l.savedByMe); }
 }
 export const lookBookUrl = (l: Look, date?: string, time?: string) => {
-  const q = new URLSearchParams(); if (l.serviceId) q.set("service", l.serviceId); if (l.staffId) q.set("staff", l.staffId); q.set("look", l.id); if (date && time) { q.set("date", date); q.set("time", time); }
+  const q = new URLSearchParams(); if (l.serviceId) q.set("service", l.serviceId); if (l.staffId) q.set("staff", l.staffId); q.set("look", l.id); if (l.title) q.set("lt", l.title); if (l.photoUrl) q.set("lp", l.photoUrl); if (date && time) { q.set("date", date); q.set("time", time); }
   return `/booking/${encodeURIComponent(l.salonSlug || l.salonId)}?${q}`;
 };
 

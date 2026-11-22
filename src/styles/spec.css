@@ -325,39 +325,3 @@
 .mweb .stories{gap:12px}
 .mweb .scrim{top:96px}
 .mweb .scrim.full{top:0}
-/* ---- responsive glue (the only non-verbatim CSS): the spec draws fixed 1440 and 390 frames; the live page is one or the other. ---- */
-body.prod{font-family:var(--font-jakarta),"Plus Jakarta Sans",system-ui,sans-serif;background:var(--canvas);color:var(--ink);overflow-x:hidden}
-.site{width:100%}
-.hd{padding:0 clamp(24px,5.6vw,80px)}.ct{padding:0 clamp(24px,5.6vw,80px)}
-.hd a,.hd button{cursor:pointer}
-.dsk{display:block}.mob{display:none}
-@media (max-width:899px){.dsk{display:none}.mob{display:block}}
-.mweb{width:100%;max-width:560px;margin:0 auto;height:auto;border-radius:0;box-shadow:none;overflow:visible;position:relative}
-.mweb .mb{position:static;padding:0 16px 104px;overflow:visible}
-.mob .tabs{position:fixed;left:0;right:0;bottom:0}
-.mob .tab{cursor:pointer}
-.mweb .mrail,.mrail{display:flex;gap:12px;align-items:stretch;overflow-x:auto;margin:0 -16px;padding:0 16px 4px;scroll-snap-type:x mandatory;scrollbar-width:none}
-.mrail::-webkit-scrollbar{display:none}.mrail>*{flex:none;scroll-snap-align:start}
-.rail-d{display:grid;gap:24px}
-.sc>a,.look>a{position:absolute;inset:0;z-index:3}
-.sc{position:relative}
-.sc .bd{position:relative}
-@media (max-width:1099px) and (min-width:900px){.rail-d.c4{grid-template-columns:repeat(2,1fr)!important}.rail-d.c3{grid-template-columns:repeat(2,1fr)!important}.g12>*{grid-column:span 12!important}}
-.ft{padding-left:clamp(24px,5.6vw,80px);padding-right:clamp(24px,5.6vw,80px)}
-@media (max-width:899px){.ft{padding-bottom:110px}.ft .g12>*{grid-column:span 12!important}.ft .g12{gap:20px!important}}
-.mrail{scroll-padding:0 16px}
-
-/* live mobile frame: the spec's .mw is a fixed 390x844 phone; live it is the viewport */
-.mw.lv{width:100%;max-width:560px;height:auto;margin:0 auto;border-radius:0;box-shadow:none;overflow:visible;isolation:auto}
-.mw.lv .mb{position:relative;top:auto;left:auto;right:auto;bottom:auto;overflow:visible;padding-bottom:104px;min-height:100dvh}
-.mw.lv .tabs,.mw.lv .mbar,.mw.lv .sheet,.mw.lv .scrim{position:fixed}
-.mw.lv .mst{display:none}
-/* undo Tailwind preflight where it differs from the browser defaults the spec was drawn with */
-.site small,.mw small{font-size:smaller}
-.site svg,.mw svg{display:inline;vertical-align:baseline}
-.site button,.mw button{font:inherit;color:inherit;background:none;border:0;padding:0;text-align:inherit}
-/* the spec annotates mocked data with .be "backend lazımdır" tags; they are not product UI */
-.site .be,.mw .be{display:none}
-.ftw{overflow-x:clip}
-/* W04 mobile: the spec's floating "Xəritə" pill (dropped by the frame extraction) floats over the viewport */
-.mw.lv > .btn-ink{position:fixed!important}
