@@ -6,6 +6,7 @@
 import { api, assetUrl, salonPath, type Look, type PublicSalon } from "@/lib/api";
 import { realCover } from "@/lib/format";
 import { openStory } from "@/components/StoryViewer";
+import { brandFallback, initialsFallback } from "@/lib/brandFallback";
 import { USE_MOCKS } from "@/lib/mocks";
 import { act, azDate, cur, emptyCard, fanEmpty, fillBox, fillCards, fmt, go, hide, hideSec, km, own, section, txt } from "./dom";
 import { campCard, esc, ic, salonCard, searchCard, setMob, sponCard, topRow, type Card } from "./h";
@@ -29,17 +30,16 @@ const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart
 // ---- salons -------------------------------------------------------------------------------------------------------
 let salonCache: { t: number; v: Promise<PublicSalon[]> } | null = null;
 export const loadSalons = () => {
-  if (!salonCache || Date.now() - salonCache.t > 60000) salonCache = { t: Date.now(), v: api.showcase().then((r) => (r.length ? r : api.salons())).catch(() => [] as PublicSalon[]) };
+  if (!salonCache || Date.now() - salonCache.t > 60000) salonCache = { t: Date.now(), v: Promise.all([api.showcase().catch(() => [] as PublicSalon[]), api.salons().catch(() => [] as PublicSalon[])]).then(([sc, rest]) => { const seen = new Set(sc.map((x) => String(x.id))); return [...sc, ...rest.filter((x) => !seen.has(String(x.id)))]; }).catch(() => [] as PublicSalon[]) };
   return salonCache.v;
 };
 const photoOf = (u: string | null | undefined) => realCover(assetUrl(u ?? null));
-const STOCK = ["f01", "f02", "f03", "f04", "f05", "p7755183", "p7755211", "p7755215", "p7755235", "p7755458", "p7755520", "p3997381"];
 export function toCard(s: PublicSalon, dist?: number | null): Card {
   const c = cur(s.currency);
   const photos = (s.photos ?? []).map(photoOf).filter((x): x is string => !!x);
   const cover = realCover(s.coverImageUrl);
   if (!photos.length && cover) photos.push(cover);
-  if (!photos.length && USE_MOCKS) { const h = Array.from(String(s.id)).reduce((x, ch) => (x * 31 + ch.charCodeAt(0)) >>> 0, 7); for (let k = 0; k < 3; k++) photos.push(`/img/${STOCK[(h + k * 5) % STOCK.length]}.jpg`); } // frame photo instead of an empty mesh (mock flag only)
+  if (!photos.length) photos.push(brandFallback(s.name)); // salon without photos: booqi's own generated picture
   return {
     href: salonPath(s), name: s.name, rating: s.ratingAverage, count: s.reviewCount,
     meta: [s.category, dist != null ? km(dist) : null].filter(Boolean).join(" · "),
@@ -87,7 +87,7 @@ async function stories(ctx: Ctx) {
       rows.slice(0, max).forEach((s) => {
         const im = realCover(s.coverUrl);
         const el = document.createElement("div"); el.className = "story";
-        el.innerHTML = `<div class="ring${s.seenByMe ? " seen" : ""}">${im ? `<img src="${esc(im)}" alt="">` : `<span style="width:62px;height:62px">${esc(s.name.charAt(0))}</span>`}</div><span class="n ell">${esc(s.name)}</span>`;
+        el.innerHTML = `<div class="ring${s.seenByMe ? " seen" : ""}">${im ? `<img src="${esc(im)}" alt="">` : `<img src="${esc(brandFallback(s.name, true))}" alt="">`}</div><span class="n ell">${esc(s.name)}</span>`;
         el.setAttribute("data-sid", s.salonId); el.setAttribute("tabindex", "0"); el.setAttribute("role", "button"); el.style.cursor = "pointer";
         const idx = rows.indexOf(s);
         el.addEventListener("click", () => openStory({ rings: rows.slice(0, max), index: idx }));
@@ -134,7 +134,7 @@ async function home(ctx: Ctx) {
         const when = `${azDate(d, true)} · ${d.toTimeString().slice(0, 5)}`;
         const t = live.querySelector<HTMLElement>(".row.sp > div > div:nth-child(2), .row.sp > b"); if (t) t.textContent = when;
         const sm = live.querySelector(".sm, .xs"); if (sm) sm.textContent = [(n.visitServices?.join(" + ") ?? n.serviceName), n.companyName, n.staffName].filter(Boolean).join(" · ");
-        const im = live.querySelector<HTMLImageElement>(".ring img"); const cv = realCover(n.coverImageUrl); if (im) { if (cv) im.src = cv; else hide(im.closest(".ring")); }
+        const im = live.querySelector<HTMLImageElement>(".ring img"); const cv = realCover(n.coverImageUrl); if (im) { im.src = cv ?? brandFallback(n.companyName, true); }
         live.querySelectorAll<HTMLElement>(".btn").forEach((b) => { const x = txt(b); if (/Rezervə bax|^Bax/.test(x)) go(b, `/bookings/${n.id}`); if (/Marşrut/.test(x)) act(b, `route:${n.addressFull ?? n.companyName}`); });
       }
       if (rebook) {
@@ -432,12 +432,12 @@ async function lookPage(ctx: Ctx) {
       m.querySelectorAll(".sticker").forEach((e) => hide(e, top?.id !== l.id));
       const dots = m.querySelector<HTMLElement>(":scope > div:first-child > div:last-child:not(.sticker)"); if (dots && !dots.children.length === false && dots.querySelector("i")) hide(dots);
       const right = m.children[1] as HTMLElement; if (!right) continue;
-      const head = right.querySelector<HTMLElement>(".row.sp > .row.gap12"); if (head) { const lg = head.querySelector("img"); if (lg) { if (l.salonLogoUrl) lg.src = l.salonLogoUrl; else hide(lg.closest(".ring")); } const b = head.querySelector("b"); if (b) b.textContent = l.salonName; const sm = head.querySelector(".sm"); if (sm) sm.textContent = [l.salonCity, l.distanceKm != null ? km(l.distanceKm) : null].filter(Boolean).join(" · "); go(head, `/salon/${encodeURIComponent(l.salonSlug || l.salonId)}`); }
+      const head = right.querySelector<HTMLElement>(".row.sp > .row.gap12"); if (head) { const lg = head.querySelector("img"); if (lg) { lg.src = l.salonLogoUrl || brandFallback(l.salonName, true); } const b = head.querySelector("b"); if (b) b.textContent = l.salonName; const sm = head.querySelector(".sm"); if (sm) sm.textContent = [l.salonCity, l.distanceKm != null ? km(l.distanceKm) : null].filter(Boolean).join(" · "); go(head, `/salon/${encodeURIComponent(l.salonSlug || l.salonId)}`); }
       const circs = right.querySelectorAll<HTMLElement>(".row.gap8 > .circ"); circs.forEach((c) => { const ico = c.querySelector("use")?.getAttribute("href") ?? ""; if (/bookmark/.test(ico)) act(c, "savelook"); else if (/send/.test(ico)) act(c, "share"); else if (/#i-x/.test(ico)) go(c, "/looks"); });
       const chipRow = Array.from(right.querySelectorAll<HTMLElement>(".row.gap8")).find((e) => e.querySelector(":scope > .chip")); if (chipRow) chipRow.innerHTML = [l.category, l.serviceName, l.staffName].filter(Boolean).map((c) => `<span class="chip ">${esc(String(c))}</span>`).join("");
       const h1 = right.querySelector(".h1"); if (h1) { h1.textContent = l.title ?? l.serviceName ?? l.salonName; const t = h1.nextElementSibling; if (t) t.textContent = sub; }
       const stf = Array.from(right.querySelectorAll<HTMLElement>(".row.gap12")).find((e) => e.querySelector(".ring") && e.querySelector(".star"));
-      if (stf) { if (!l.staffName) hide(stf); else { const rg = stf.querySelector<HTMLElement>(".ring"); const ia = rg?.querySelector("img"); if (ia) { if (l.staffAvatarUrl) ia.src = l.staffAvatarUrl; else hide(rg); } const bx = stf.querySelector<HTMLElement>(":scope > div:nth-child(2)"); if (bx) bx.innerHTML = `<b>${esc(l.staffName)}</b><div class="sm t-m">Bu işi görən usta</div>`; const pf = stf.querySelector<HTMLElement>(".proof"); if (pf) { pf.innerHTML = `<i></i>Bu həftə ${l.weeklyBookings} nəfər yazılıb`; hide(pf, !l.weeklyBookings); } } }
+      if (stf) { if (!l.staffName) hide(stf); else { const rg = stf.querySelector<HTMLElement>(".ring"); const ia = rg?.querySelector("img"); if (ia) { ia.src = l.staffAvatarUrl || initialsFallback(l.staffName); } const bx = stf.querySelector<HTMLElement>(":scope > div:nth-child(2)"); if (bx) bx.innerHTML = `<b>${esc(l.staffName)}</b><div class="sm t-m">Bu işi görən usta</div>`; const pf = stf.querySelector<HTMLElement>(".proof"); if (pf) { pf.innerHTML = `<i></i>Bu həftə ${l.weeklyBookings} nəfər yazılıb`; hide(pf, !l.weeklyBookings); } } }
       right.querySelectorAll<HTMLElement>(".btn-v").forEach((b) => go(b, lookBookUrl(l)));
       const lab = Array.from(right.querySelectorAll<HTMLElement>(".b8")); const sl = right.querySelector<HTMLElement>(".slots");
       if (lab[0]) lab[0].textContent = "Ən yaxın boş vaxtlar";

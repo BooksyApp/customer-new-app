@@ -1,5 +1,6 @@
 "use client";
 
+import { brandFallback, initialsFallback } from "@/lib/brandFallback";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useMemo, useState } from "react";
@@ -8,7 +9,7 @@ import { api, assetUrl, type BusinessHoursItem, type PublicSalonProfile, type Pu
 import { openStatus } from "@/lib/api-discovery";
 import { formatWith } from "@/lib/dates";
 import { money, realCover } from "@/lib/format";
-import { mockPhoto, mockWeekBookings, USE_MOCKS } from "@/lib/mocks";
+import { mockWeekBookings } from "@/lib/mocks";
 import { Icon } from "./Icon";
 import { Sheet } from "./Sheet";
 import { Tabs } from "./Tabs";
@@ -31,7 +32,7 @@ export function SalonView({ profile: p, portfolio, hours }: { profile: PublicSal
     const own = [...p.photos, ...portfolio.map((w) => w.url)].map((u) => realCover(assetUrl(u))).filter((u): u is string => !!u);
     const cover = realCover(p.coverImageUrl);
     const all = [...(cover ? [cover] : []), ...own.filter((u) => u !== cover)];
-    return all.length ? all : USE_MOCKS ? [0, 1, 2, 3, 4].map(mockPhoto) : [];
+    return all;
   }, [p, portfolio]);
   const status = openStatus(hours, new Date(), p.timezone);
   const cats = useMemo(() => Array.from(new Set(p.services.map((s) => s.category).filter((c): c is string => !!c))), [p.services]);
@@ -85,12 +86,12 @@ export function SalonView({ profile: p, portfolio, hours }: { profile: PublicSal
         <nav aria-label="breadcrumb" className="mb-3 hidden text-[13px] text-muted md:block"><Link href="/" className="hover:text-ink">{t("crumbHome")}</Link> / {p.category && <><Link href={`/search?category=${encodeURIComponent(p.category)}`} className="hover:text-ink">{p.category}</Link> / </>}<span className="text-ink">{p.name}</span></nav>
         <div className="-mx-4 grid gap-2 md:mx-0 md:grid-cols-4 md:grid-rows-2 md:overflow-hidden md:rounded-card">
           <div className="relative aspect-[4/3] overflow-hidden bg-fill md:col-span-2 md:row-span-2 md:aspect-auto md:h-[420px]">
-            {photos[0] ? <img src={photos[0]} alt={p.name} className="h-full w-full object-cover" fetchPriority="high" /> : <div className="h-full w-full" style={{ background: "var(--mesh)" }} />}
+            {photos[0] ? <img src={photos[0]} alt={p.name} className="h-full w-full object-cover" fetchPriority="high" /> : <img src={brandFallback(p.name)} alt={p.name} className="h-full w-full object-cover" />}
             {photos.length > 1 && <button type="button" onClick={() => setGallery(true)} className="absolute bottom-3 right-3 rounded-full bg-surface px-4 py-2 text-[13px] font-bold shadow-card md:hidden">{t("allPhotos", { n: photos.length })}</button>}
           </div>
           {[1, 2, 3, 4].map((i) => (
             <button key={i} type="button" onClick={() => setGallery(true)} aria-label={t("allPhotos", { n: photos.length })} className="relative hidden overflow-hidden bg-fill md:block">
-              {photos[i] ? <img src={photos[i]} alt="" loading="lazy" className="h-full w-full object-cover transition duration-500 hover:scale-105" /> : <div className="h-full w-full bg-fill2" />}
+              {photos[i] ? <img src={photos[i]} alt="" loading="lazy" className="h-full w-full object-cover transition duration-500 hover:scale-105" /> : <img src={brandFallback(p.name, true)} alt="" loading="lazy" className="h-full w-full object-cover" />}
               {i === 4 && photos.length > 5 && <span className="absolute inset-0 flex items-center justify-center bg-black/45 text-[15px] font-extrabold text-white">{t("allPhotos", { n: photos.length })}</span>}
             </button>
           ))}
@@ -137,7 +138,7 @@ export function SalonView({ profile: p, portfolio, hours }: { profile: PublicSal
               <div className="no-bar -mx-4 flex gap-3 overflow-x-auto px-4 md:mx-0 md:px-0">
                 {p.staff.map((m) => (
                   <div key={m.id} className="w-[120px] shrink-0 text-center">
-                    <div className="mx-auto h-24 w-24 overflow-hidden rounded-full bg-vsoft shadow-card">{m.avatarUrl ? <img src={assetUrl(m.avatarUrl) ?? ""} alt="" loading="lazy" className="h-full w-full object-cover" /> : <span className="flex h-full items-center justify-center text-[28px] font-extrabold text-vtext">{m.name.charAt(0)}</span>}</div>
+                    <div className="mx-auto h-24 w-24 overflow-hidden rounded-full bg-vsoft shadow-card">{m.avatarUrl ? <img src={assetUrl(m.avatarUrl) ?? ""} alt="" loading="lazy" className="h-full w-full object-cover" /> : <img src={initialsFallback(m.name)} alt="" loading="lazy" className="h-full w-full object-cover" />}</div>
                     <p className="mt-2 truncate text-[14px] font-extrabold">{m.name}</p>
                     <p className="truncate text-[12px] text-muted">{m.role}</p>
                     {m.nextFree && <p className="mt-0.5 text-[11.5px] font-bold text-ok">{formatWith(m.nextFree, locale, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</p>}

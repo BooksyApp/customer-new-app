@@ -1,5 +1,6 @@
 "use client";
 
+import { initialsFallback } from "@/lib/brandFallback";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useLocale } from "next-intl";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -190,7 +191,7 @@ export function BookingFlow({ profile: p }: { profile: PublicSalonProfile }) {
         const sub = r.querySelector(".h1, .ttl")?.nextElementSibling; if (sub) sub.textContent = `${names} · ${dur(sumMin)}. Yalnız həqiqətən boş olan saatlar görünür.`;
         const kim = byText(r, "b, .h3", "Kim?");
         const S = desk ? 70 : 50;
-        const sc = (id: string, nm: string, sub2: string, photo: string | null, on: boolean) => `<div data-act="staff:${esc(id)}" style="text-align:center;width:${S + 16}px;cursor:pointer"><div style="position:relative;display:inline-block">${id === "any" ? `<div class="ring v"><span style="width:${S}px;height:${S}px">${ic("spark")}</span></div>` : photo ? `<div class="ring ${on ? "" : "seen"}"><img src="${esc(photo)}" alt="" style="width:${S}px;height:${S}px"></div>` : `<div class="ring ${on ? "" : "seen"}"><span style="width:${S}px;height:${S}px"><b>${esc(nm.charAt(0))}</b></span></div>`}${on ? `<span style="position:absolute;right:0;bottom:2px;width:22px;height:22px;border-radius:50%;background:var(--violet);color:#fff;display:flex;align-items:center;justify-content:center;border:2px solid var(--canvas)">${ic("check")}</span>` : ""}</div><b style="display:block;font-size:14px;margin-top:6px">${esc(nm)}</b><span class="xs t-m b7">${esc(sub2)}</span></div>`;
+        const sc = (id: string, nm: string, sub2: string, photo: string | null, on: boolean) => `<div data-act="staff:${esc(id)}" style="text-align:center;width:${S + 16}px;cursor:pointer"><div style="position:relative;display:inline-block">${id === "any" ? `<div class="ring v"><span style="width:${S}px;height:${S}px">${ic("spark")}</span></div>` : photo ? `<div class="ring ${on ? "" : "seen"}"><img src="${esc(photo)}" alt="" style="width:${S}px;height:${S}px"></div>` : `<div class="ring ${on ? "" : "seen"}"><img src="${esc(initialsFallback(nm))}" alt="" style="width:${S}px;height:${S}px"></div>`}${on ? `<span style="position:absolute;right:0;bottom:2px;width:22px;height:22px;border-radius:50%;background:var(--violet);color:#fff;display:flex;align-items:center;justify-content:center;border:2px solid var(--canvas)">${ic("check")}</span>` : ""}</div><b style="display:block;font-size:14px;margin-top:6px">${esc(nm)}</b><span class="xs t-m b7">${esc(sub2)}</span></div>`;
         const row = kim?.nextElementSibling;
         if (multi) { if (kim) kim.style.display = "none"; if (row) (row as HTMLElement).style.display = "none"; }
         if (row) row.innerHTML = sc("any", "İstənilən", "ən tez", null, staffId === "any") + staffList.map((m) => sc(String(m.id), m.name, m.rating != null ? `★ ${m.rating.toFixed(1).replace(".", ",")}${m.reviewCount ? ` (${m.reviewCount})` : ""}` : (m.role ?? ""), m.avatarUrl ? assetUrl(m.avatarUrl) : null, staffId === String(m.id))).join("");

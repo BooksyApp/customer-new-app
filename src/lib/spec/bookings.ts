@@ -5,6 +5,7 @@
 import { api, ApiError, salonPath, type CustomerBooking as B } from "@/lib/api";
 import { downloadBookingIcs } from "@/lib/api-booking";
 import { canCancel, groupOf } from "@/lib/booking-status";
+import { brandFallback, initialsFallback } from "@/lib/brandFallback";
 import { realCover } from "@/lib/format";
 import { act, azDate, cur, fmt, go, hide, txt } from "./dom";
 import { esc, ic } from "./h";
@@ -27,7 +28,7 @@ const pastList = () => st.list.filter((b) => groupOf(b) !== "upcoming").sort((a,
 let ctxRef: Ctx;
 
 const cloneInto = (tpl: HTMLElement, host: HTMLElement) => { const el = tpl.cloneNode(true) as HTMLElement; host.append(el); return el; };
-const setImg = (card: HTMLElement, src: string | null) => { const im = card.querySelector("img"); if (!im) return; const s = realCover(src); if (s) im.src = s; else hide(im); };
+const setImg = (card: HTMLElement, src: string | null, name?: string | null) => { const im = card.querySelector("img"); if (!im) return; const s = realCover(src); im.src = s ?? brandFallback(name, true); };
 
 /** The "live" card (next booking) of W12 / W13: text and the Marşrut / Gecikirəm / Təqvim actions. */
 function fillLive(live: HTMLElement, b: B | null) {
@@ -43,7 +44,7 @@ function fillLive(live: HTMLElement, b: B | null) {
   }
   const t = live.querySelector(".t"); if (t) t.textContent = `${hm(b.startAt)} · ${b.companyName}`;
   const sm = live.querySelector(".row.sp .sm"); if (sm) sm.textContent = [names(b), b.staffName].filter(Boolean).join(" · ");
-  setImg(live, b.coverImageUrl);
+  setImg(live, b.coverImageUrl, b.companyName);
   live.querySelectorAll<HTMLElement>(".btn").forEach((x) => {
     const s = txt(x);
     if (/Marşrut/.test(s)) act(x, `route:${b.addressFull ?? b.companyName}`);
@@ -58,7 +59,7 @@ function fillList(card: HTMLElement | null, items: B[]) {
   const host = card.parentElement!; const tpl = card.cloneNode(true) as HTMLElement;
   host.querySelectorAll(":scope > .card.row.gap12").forEach((e) => e.remove());
   items.forEach((b) => {
-    const el = cloneInto(tpl, host); setImg(el, b.coverImageUrl);
+    const el = cloneInto(tpl, host); setImg(el, b.coverImageUrl, b.companyName);
     const bb = el.querySelector("b"); if (bb) bb.textContent = `${b.companyName} · ${names(b)}`;
     const sm = el.querySelector(".sm"); if (sm) sm.textContent = [`${dayShort(b.startAt)} · ${hm(b.startAt)}`, price(b), b.status === "CANCELLED" ? "Ləğv edilib" : ""].filter(Boolean).join(" · ");
     go(el, `/bookings/${b.id}`);
@@ -96,7 +97,7 @@ function renderList(ctx: Ctx) {
         const item = body.firstElementChild as HTMLElement & { _t?: HTMLElement }; if (!item._t) item._t = item.cloneNode(true) as HTMLElement; const tpl = item._t;
         body.innerHTML = "";
         todo.forEach((b) => {
-          const el = cloneInto(tpl, body); setImg(el, b.coverImageUrl);
+          const el = cloneInto(tpl, body); setImg(el, b.coverImageUrl, b.companyName);
           const bb = el.querySelector("b"); if (bb) bb.textContent = `${b.companyName} · ${names(b)}`; const sm = el.querySelector(".sm"); if (sm) sm.textContent = [dayShort(b.startAt), b.staffName].filter(Boolean).join(" · ");
           el.querySelectorAll<HTMLElement>(".btn").forEach((x) => go(x, /Yenidən/.test(txt(x)) ? salonPath({ id: b.companyId }) : `/bookings/${b.id}`));
           el.querySelectorAll<HTMLElement>(".row.gap8 > svg").forEach((s) => go(s, `/bookings/${b.id}`));
@@ -119,14 +120,14 @@ function renderDetail(ctx: Ctx) {
     if (!mob) {
       const left = r.querySelector<HTMLElement>(".g12 > div:first-child"); const right = r.querySelector<HTMLElement>(".g12 > div:nth-child(2)");
       const crumb = r.querySelector(".sm.t-m.b7 span"); if (crumb) crumb.textContent = names(b);
-      const hero = left?.firstElementChild as HTMLElement | undefined; if (hero) { const im = hero.querySelector("img"); const c = realCover(b.coverImageUrl); if (im) { if (c) im.src = c; else hide(im); } const ok = hero.querySelector<HTMLElement>(".ok"); if (ok) { const sv = ok.querySelector("svg"); ok.textContent = STATUS[b.status] ?? b.status; if (sv) ok.prepend(sv); if (b.status === "CANCELLED") ok.style.cssText += ";background:#ffe3e8;color:#b3123a"; } }
+      const hero = left?.firstElementChild as HTMLElement | undefined; if (hero) { const im = hero.querySelector("img"); const c = realCover(b.coverImageUrl); if (im) { im.src = c ?? brandFallback(b.companyName, true); } const ok = hero.querySelector<HTMLElement>(".ok"); if (ok) { const sv = ok.querySelector("svg"); ok.textContent = STATUS[b.status] ?? b.status; if (sv) ok.prepend(sv); if (b.status === "CANCELLED") ok.style.cssText += ";background:#ffe3e8;color:#b3123a"; } }
       const h1 = r.querySelector(".h1"); if (h1) { h1.textContent = names(b); const sub = h1.nextElementSibling; if (sub) sub.textContent = `${b.companyName} · Rezerv ${b.id.slice(0, 8).toUpperCase()}`; }
       const tk = r.querySelector<HTMLElement>(".tk");
       if (tk) {
-        const top = tk.querySelector(".top"); if (top) { const im = top.querySelector("img"); const c = realCover(b.coverImageUrl); if (im) { if (c) im.src = c; else hide(im); } const bb = top.querySelector("b"); if (bb) bb.textContent = b.companyName; const sm = top.querySelector(".sm"); if (sm) sm.textContent = b.addressFull ?? ""; go(top, salonPath({ id: b.companyId })); }
+        const top = tk.querySelector(".top"); if (top) { const im = top.querySelector("img"); const c = realCover(b.coverImageUrl); if (im) { im.src = c ?? brandFallback(b.companyName, true); } const bb = top.querySelector("b"); if (bb) bb.textContent = b.companyName; const sm = top.querySelector(".sm"); if (sm) sm.textContent = b.addressFull ?? ""; go(top, salonPath({ id: b.companyId })); }
         const v = tk.querySelectorAll(".v"); if (v[0]) v[0].textContent = dayLong(b.startAt); if (v[1]) v[1].textContent = `${hm(b.startAt)}–${hm(b.endAt)}`;
         const stf = tk.querySelector<HTMLElement>(".row.gap12:has(.av)"); const stfRow = Array.from(tk.querySelectorAll<HTMLElement>(".row.gap12")).find((e) => e.querySelector(".av") && !e.closest(".top"));
-        void stf; if (stfRow) { if (!b.staffName) hide(stfRow); else { hide(stfRow.querySelector("img")); const bx = stfRow.querySelector("b"); if (bx) bx.textContent = b.staffName; const xs = stfRow.querySelector(".xs"); if (xs) xs.textContent = b.staffAutoAssigned ? "Usta · avtomatik seçildi" : "Usta"; } }
+        void stf; if (stfRow) { if (!b.staffName) hide(stfRow); else { { const si = stfRow.querySelector("img"); if (si) si.src = initialsFallback(b.staffName); } const bx = stfRow.querySelector("b"); if (bx) bx.textContent = b.staffName; const xs = stfRow.querySelector(".xs"); if (xs) xs.textContent = b.staffAutoAssigned ? "Usta · avtomatik seçildi" : "Usta"; } }
         const cut = tk.querySelector(".cut"); const sums = cut?.nextElementSibling as HTMLElement | null;
         if (sums) {
           const payn = sums.querySelector(".payn"); sums.querySelectorAll(":scope > .row.sp").forEach((e) => e.remove());
