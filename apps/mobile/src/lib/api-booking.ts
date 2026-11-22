@@ -1,5 +1,5 @@
 import { ApiError, assetUrl, num, request, str } from './api';
-import { mockBookings, mockSalon, mockSlots } from './mocks-booking';
+import { mockBookings, mockEta, mockSalon, mockSlots } from './mocks-booking';
 
 export { ApiError };
 const MOCK = process.env.EXPO_PUBLIC_USE_MOCKS === '1';
@@ -89,7 +89,7 @@ export const cancelBooking = (token: string, id: string) =>
 /** Leave time hint. Null when the server has none or on failure; lat/lng optional. */
 export type BookingEta = { minutesUntilStart: number; leaveBy: string | null; travelMinutes: number | null; distanceKm: number | null };
 export const bookingEta = (token: string, id: string, pos?: { lat: number; lng: number } | null) =>
-  MOCK ? Promise.resolve(null) : request<BookingEta>(`/api/customer/bookings/${encodeURIComponent(id)}/eta${pos ? `?lat=${pos.lat}&lng=${pos.lng}` : ''}`, 'GET', undefined, token).catch(() => null);
+  MOCK ? Promise.resolve(mockEta()) : request<BookingEta>(`/api/customer/bookings/${encodeURIComponent(id)}/eta${pos ? `?lat=${pos.lat}&lng=${pos.lng}` : ''}`, 'GET', undefined, token).catch(() => null);
 
 /** Review of a finished visit: businessId is the salon, appointmentId the booking. */
 export const submitReview = (token: string, p: { salonId: string; appointmentId: string; rating: number; comment?: string }) =>

@@ -1,4 +1,4 @@
-import type { Booking, BasketSlot, SalonBook } from './api-booking';
+import type { Booking, BasketSlot, BookingEta, SalonBook } from './api-booking';
 
 // Only used when EXPO_PUBLIC_USE_MOCKS=1.
 const svc = (id: string, name: string, price: number, durationMinutes: number, category: string) => ({ id, name, price, durationMinutes, category, photoUrl: null });
@@ -29,6 +29,8 @@ export const mockBookings = (): Booking[] => {
   if (m === 'today') return [{ ...all[0], date: todayIso(), time: '15:15', endTime: '16:55' }, ...all.slice(1)];
   return all;
 };
+/** Frame F22: leave in 9 minutes (18 minutes to the start, 9 of travel). */
+export const mockEta = (): BookingEta => ({ minutesUntilStart: 18, leaveBy: null, travelMinutes: 9, distanceKm: 1.2 });
 const todayIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const mockBookingList: Booking[] = [
   { id: 'b0000000-0000-4000-8000-000000000001', serviceId: '0a1f0000-0000-4000-8000-000000000001', salonId: mockSalon.id, salonName: 'Mirvari Beauty Lounge', serviceName: 'Qıvrım kəsim + baxım', staffName: 'Nigar', date: '2026-11-25', time: '15:15', endTime: '16:55', status: 'BOOKED', price: 75, currency: 'AZN', coverUrl: null, address: 'Şərifzadə küç. 14', lateMinutes: null, cancelledBy: null },

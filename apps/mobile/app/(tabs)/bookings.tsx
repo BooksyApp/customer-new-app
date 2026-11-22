@@ -6,9 +6,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@/theme/ThemeContext';
 import { useI18n } from '@/i18n';
 import { Icon } from '@/components/Icon';
-import { Button, Photo, Skeleton } from '@/components/ui';
+import * as Location from 'expo-location';
+import { Button, Photo, Ring, Skeleton } from '@/components/ui';
 import { dateLabel, fill, fmtPrice, isoDate, monthName, parseIso } from '@/components/booking-ui';
-import { listBookings, type Booking } from '@/lib/api-booking';
+import { bookingEta, listBookings, salonProfile, type Booking, type BookingEta } from '@/lib/api-booking';
 import { getSession, onSession } from '@/lib/session';
 import { font } from '@/theme/tokens';
 
@@ -43,6 +44,28 @@ export default function Bookings() {
   const pastShown = past.filter((b) => filter === 'all' || (filter === 'cancelled' ? isCancelled(b) : !isCancelled(b)));
   const next = upcoming[0];
   const nextIsToday = !!next && next.date === todayIso;
+  const [eta, setEta] = useState<BookingEta | null>(null);
+  const [staffAvatar, setStaffAvatar] = useState<string | null>(null);
+  useEffect(() => {
+    if (!sess?.token || !next || !nextIsToday) { setEta(null); setStaffAvatar(null); return; }
+    let live = true;
+    const load2 = async () => {
+      let pos: { lat: number; lng: number } | null = null;
+      try {
+        const perm = await Location.getForegroundPermissionsAsync();
+        if (perm.granted) { const p = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }); pos = { lat: p.coords.latitude, lng: p.coords.longitude }; }
+      } catch { pos = null; }
+      const [e, salon] = await Promise.all([bookingEta(sess.token, next.id, pos), salonProfile(next.salonId).catch(() => null)]);
+      if (!live) return;
+      setEta(e);
+      setStaffAvatar(salon?.staff.find((s) => s.id === next.staffId)?.avatarUrl ?? null);
+    };
+    void load2();
+    return () => { live = false; };
+  }, [sess?.token, next?.id, nextIsToday]); // eslint-disable-line react-hooks/exhaustive-deps
+  const etaText = !eta ? null
+    : eta.travelMinutes != null ? fill(tr('bkLeaveIn'), { n: String(Math.max(0, eta.minutesUntilStart - eta.travelMinutes)) })
+    : eta.minutesUntilStart > 0 ? fill(tr('bkMinutesLeft'), { n: String(eta.minutesUntilStart) }) : null;
 
   if (!sess) {
     return (
@@ -84,9 +107,22 @@ export default function Bookings() {
         <View style={{ marginTop: 16, gap: 10 }}>
           {next && nextIsToday && (
             <View style={{ borderRadius: 24, backgroundColor: t.ink, padding: 18, gap: 8 }}>
+              <View style={{ position: 'absolute', right: 14, top: 14 }}>
+                <Ring size={46} uri={staffAvatar} name={next.staffName ?? next.salonName} />
+              </View>
               <Text style={{ fontFamily: font.s, fontSize: 13, color: '#cfc7e6' }}>{tr('bkTodayLeave')}</Text>
               <Text style={{ fontFamily: font.x, fontSize: 26, color: '#fff', letterSpacing: -0.5 }}>{`${next.time} · ${next.salonName}`}</Text>
-              <Text style={{ fontFamily: font.s, fontSize: 13.5, color: '#cfc7e6' }}>{[next.serviceName, next.staffName].filter(Boolean).join(' · ')}</Text>
+              <Text style={{ fontFamily: font.s, fontSize: 13.5, color: '#cfc7e6' }}>{[next.serviceName, next.staffName, etaText].filter(Boolean).join(' · ')}</Text>
+              <View style={{ height: 36, marginTop: 12, marginBottom: 14 }}>
+                <View style={{ position: 'absolute', left: 14, right: 14, top: '50%', borderTopWidth: 2, borderStyle: 'dashed', borderColor: 'rgba(255,255,255,.3)' }} />
+                <View style={{ position: 'absolute', left: 14, width: '20%', top: '50%', marginTop: -1, height: 2, backgroundColor: '#fff' }} />
+                <View style={{ position: 'absolute', left: '12%', top: 2, width: 32, height: 32, borderRadius: 16, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' }}>
+                  <Icon name="walk" size={16} color={t.ink} />
+                </View>
+                <View style={{ position: 'absolute', right: 0, top: 2, width: 32, height: 32, borderRadius: 16, backgroundColor: t.violet, alignItems: 'center', justifyContent: 'center' }}>
+                  <Icon name="pin" size={16} color="#fff" />
+                </View>
+              </View>
               <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>
                 <Button kind="white" size="md" label={tr('bkRoute')} onPress={() => Linking.openURL(`https://maps.google.com/?q=${encodeURIComponent(next.address ?? next.salonName)}`).catch(() => {})} style={{ flex: 1 }} />
                 <Button kind="hot" size="md" label={tr('bkLate')} onPress={() => router.push(`/booking/${next.id}?sheet=late` as any)} style={{ flex: 1 }} />

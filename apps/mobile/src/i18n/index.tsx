@@ -64,6 +64,8 @@ const D: Record<string, Record<Lang, string>> = {
   bkFreeTimesTitle: { az: 'Boş vaxtlar', en: 'Free times', ru: 'Свободное время' },
   bkSlotCount: { az: '{n} vaxt', en: '{n} times', ru: '{n} вр.' },
   bkReviewGreat: { az: 'Əla!', en: 'Great!', ru: 'Отлично!' },
+  bkLeaveIn: { az: '{n} dəq-yə çıxın', en: 'leave in {n} min', ru: 'выйти через {n} мин' },
+  bkMinutesLeft: { az: '{n} dəq qalıb', en: '{n} min left', ru: 'осталось {n} мин' },
   bkShareLook: { az: 'Fotonu görünüş lentində paylaş', en: 'Share the photo in the looks feed', ru: 'Поделиться фото в ленте образов' },
   bkShareLookSub: { az: 'Salon işini göstərə bilər, adınız qısaldılır', en: 'The salon can show its work; your name is shortened', ru: 'Салон сможет показать работу; имя сокращается' },
   bkReasonPlans: { az: 'Planım dəyişdi', en: 'Plans changed', ru: 'Планы изменились' },
