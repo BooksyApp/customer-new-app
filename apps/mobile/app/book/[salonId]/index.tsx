@@ -19,13 +19,15 @@ const FROM_LOOK_TEXT = (title: string) => `«${title}» üçün xidmət seçildi
 
 /** F06: services and basket. */
 export default function Services() {
-  const { salonId = '', look, lookTitle, lookPhoto } = useLocalSearchParams<{ salonId: string; look?: string; lookTitle?: string; lookPhoto?: string }>();
+  const { salonId = '', look, lookTitle, lookPhoto, serviceIds } = useLocalSearchParams<{ salonId: string; look?: string; lookTitle?: string; lookPhoto?: string; serviceIds?: string }>();
   const { t } = useTheme(); const { t: tr } = useI18n(); const ins = useSafeAreaInsets();
   const bk = useBooking();
   const [salon, setSalon] = useState<SalonBook | null | undefined>(undefined);
   const [cat, setCat] = useState<string | null>(null);
 
   useEffect(() => { bk.start(salonId); }, [salonId]); // eslint-disable-line react-hooks/exhaustive-deps
+  // F06: a look hands over its service ids (comma-separated); they start selected in the basket.
+  useEffect(() => { if (!salon || !serviceIds) return; const ids = serviceIds.split(','); bk.patch({ services: salon.services.filter((x) => ids.includes(x.id)) }); }, [salon, serviceIds]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { let live = true; setSalon(undefined); salonProfile(salonId).then((s) => { if (live) { setSalon(s); bk.patch({ salon: s }); } }); return () => { live = false; }; }, [salonId]);
 
   const cats = useMemo(() => Array.from(new Set((salon?.services ?? []).map((s) => s.category).filter(Boolean) as string[])), [salon]);
@@ -79,7 +81,7 @@ export default function Services() {
                 <View key={s.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: t.line }}>
                   <View style={{ flex: 1, minWidth: 0 }}>
                     <Text style={{ fontFamily: font.b, fontSize: 15.5, color: t.ink }}>{s.name}</Text>
-                    <Text style={{ fontFamily: font.s, fontSize: 13, color: t.muted, marginTop: 2 }}>{fmtDur(s.durationMinutes)}</Text>
+                    <Text style={{ fontFamily: font.s, fontSize: 13, color: t.muted, marginTop: 2 }}>{[fmtDur(s.durationMinutes), (salon?.staff ?? []).filter((p) => p.serviceIds.includes(s.id)).map((p) => p.name.split(' ')[0]).join(', ')].filter(Boolean).join(' · ')}</Text>
                   </View>
                   <Text style={{ fontFamily: font.b, fontSize: 15.5, color: t.ink }}>{s.price != null ? fmtPrice(s.price) : ''}</Text>
                   <Pressable onPress={() => toggle(s)} accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={s.name}
