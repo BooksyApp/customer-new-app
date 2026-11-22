@@ -1,0 +1,16 @@
+{
+  "name": "@booqi/shared",
+  "version": "0.0.0",
+  "private": true,
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./locales": "./src/locales.ts",
+    "./dates": "./src/dates.ts",
+    "./format": "./src/format.ts",
+    "./categoryGlyphs": "./src/categoryGlyphs.ts",
+    "./brandFallback": "./src/brandFallback.ts",
+    "./api/core": "./src/api/core.ts"
+  }
+}

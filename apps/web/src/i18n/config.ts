@@ -1,16 +1,10 @@
-export const locales = ["az", "en", "ru", "pl"] as const;
-export type Locale = (typeof locales)[number];
+import { isLocale, type Locale } from "@booqi/shared/locales";
+
+export { INTL_TAG, isLocale, locales, type Locale } from "@booqi/shared/locales";
+
 /** Azerbaijan is the launch market: a visitor with no cookie and no matching browser language gets Azerbaijani. */
 export const defaultLocale: Locale = "az";
 export const LOCALE_COOKIE = "NEXT_LOCALE";
-
-/** BCP-47 tag used for Intl: 24-hour clock, day-month order. */
-export const INTL_TAG: Record<Locale, string> = {
-  en: "en-GB",
-  pl: "pl-PL",
-  az: "az-Latn-AZ",
-  ru: "ru-RU",
-};
 
 export const LOCALE_NAME: Record<Locale, string> = {
   en: "English",
@@ -26,10 +20,6 @@ export const LOCALE_SUBTITLE: Record<Locale, string> = {
   ru: "Russian",
   pl: "Polish",
 };
-
-export function isLocale(value: string | undefined | null): value is Locale {
-  return !!value && (locales as readonly string[]).includes(value);
-}
 
 /** First supported language in an Accept-Language header, by quality order. */
 export function fromAcceptLanguage(header: string | null | undefined): Locale | null {

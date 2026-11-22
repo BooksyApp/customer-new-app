@@ -3,6 +3,7 @@ import { ilk100Member } from "@/lib/ilk100";
 import { TERMS_VERSION } from "./legal";
 import { clientMarket } from "./market";
 import { renewSession } from "./sessionStore";
+import { ApiError, num, str } from "@booqi/shared/api/core";
 
 /** UUID migration: a public id is the row's UUID string — never a number. */
 export type Id = string;
@@ -115,14 +116,7 @@ export type PackageBookingResult = {
   depositCheckoutUrl?: string | null;
 };
 
-export class ApiError extends Error {
-  constructor(
-    message: string,
-    readonly status: number
-  ) {
-    super(message);
-  }
-}
+export { ApiError };
 
 /**
  * A photo uploaded to booqi comes back as "/api/public/uploads/<id>.jpg". Pages render it in
@@ -395,19 +389,11 @@ export type PublicService = {
   priceType?: string | null;
 };
 
-function num(value: unknown): number | null {
-  return typeof value === "number" && Number.isFinite(value) ? value : null;
-}
-
 /** A public id as the API sends it (UUID string); a legacy number is kept as its string. */
 function idOf(value: unknown): Id | null {
   if (typeof value === "string" && value.trim()) return value.trim();
   if (typeof value === "number" && Number.isFinite(value)) return String(value);
   return null;
-}
-
-function str(value: unknown): string | null {
-  return typeof value === "string" && value.trim() ? value : null;
 }
 
 /** FG-B-08: one photo from a specialist's "Works" gallery (public salon endpoint). */

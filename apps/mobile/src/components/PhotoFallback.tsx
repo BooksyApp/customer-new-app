@@ -1,10 +1,10 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import { hash } from '@booqi/shared/brandFallback';
 import { Icon } from './Icon';
 
 const PAIRS: [string, string][] = [['#d8ccff', '#ffc2cf'], ['#ffc2cf', '#ffd9a1'], ['#cfe6ff', '#d8ccff'], ['#ffd9a1', '#ffc2cf'], ['#d8ccff', '#cfe9d6']];
-function hash(s: string) { let h = 0; for (const ch of s) h = (h * 31 + ch.codePointAt(0)!) >>> 0; return h; }
 
 /** Name-seeded gradient + big translucent initial + glass chip with category icon (port of SalonPhoto.PhotoFallback). */
 export function PhotoFallback({ name, category, compact }: { name: string; category?: string | null; compact?: boolean }) {

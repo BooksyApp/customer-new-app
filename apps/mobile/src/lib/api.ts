@@ -1,44 +1,12 @@
+import { ApiError, assetUrl, createApi, num, str, thumb, type Id } from '@booqi/shared/api/core';
 import { API_BASE } from './config';
 import { getSession, renewSession } from './session';
 
-/** Public ids are UUID strings. Never Number()/isFinite on an id. */
-export type Id = string;
-export class ApiError extends Error { constructor(m: string, public status: number) { super(m); } }
+export type { Id };
+export { ApiError, assetUrl, num, str, thumb };
 
-export const str = (v: unknown): string | null => (typeof v === 'string' && v.trim() ? v : null);
-export const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
-
-export function assetUrl(url: string | null | undefined): string | null {
-  if (!url) return null;
-  return url.startsWith('/api/') ? `${API_BASE}${url}` : url;
-}
-/** Sized thumbnail for upload URLs. */
-export function thumb(url: string | null | undefined, w: number): string | null {
-  if (!url) return null;
-  if (!url.includes('/api/uploads') && !url.includes('/uploads/')) return url;
-  return `${url}${url.includes('?') ? '&' : '?'}w=${Math.round(w * 2)}`;
-}
-
-export async function request<T>(path: string, method = 'GET', body?: unknown, token?: string | null, retried = false): Promise<T> {
-  const t = token === undefined ? null : token;
-  const res = await fetch(`${API_BASE}${path}`, {
-    method,
-    headers: { 'Content-Type': 'application/json', Accept: 'application/json', ...(t ? { Authorization: `Bearer ${t}` } : {}) },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
-  if (res.status === 401 && t && !retried && getSession()?.refresh) {
-    const nt = await renewSession();
-    if (nt) return request<T>(path, method, body, nt, true);
-  }
-  const text = await res.text();
-  let data: unknown = null;
-  try { data = text ? JSON.parse(text) : null; } catch { data = text; }
-  if (!res.ok) {
-    const msg = (data && typeof data === 'object' && (str((data as any).message) || str((data as any).error))) || `HTTP ${res.status}`;
-    throw new ApiError(msg as string, res.status);
-  }
-  return data as T;
-}
+const client = createApi({ baseUrl: API_BASE, getSession, renewSession });
+export const request = client.request;
 
 export type Salon = {
   id: Id; slug: string | null; name: string; city: string | null; category: string | null; coverImageUrl: string | null; logoUrl: string | null;
