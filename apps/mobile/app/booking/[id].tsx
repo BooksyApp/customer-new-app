@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Linking, Modal, Pressable, ScrollView, Share, Text, TextInput, View } from 'react-native';
+import { Linking, Modal, Pressable, ScrollView, Share, Switch, Text, TextInput, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -7,7 +7,7 @@ import { useTheme } from '@/theme/ThemeContext';
 import { useI18n } from '@/i18n';
 import { Icon } from '@/components/Icon';
 import { Button, Photo, Ring, Skeleton } from '@/components/ui';
-import { BackCircle, dateLabel, dayShort, fill, fmtDur, fmtPrice, isoDate, parseIso } from '@/components/booking-ui';
+import { BackCircle, dateLabel, dayShort, fill, fmtDur, fmtPrice, isoDate, monthName, parseIso } from '@/components/booking-ui';
 import { ApiError, basketSlots, cancelBooking, lateBooking, listBookings, rescheduleBooking, submitReview, type BasketSlot, type Booking } from '@/lib/api-booking';
 import { getSession, onSession } from '@/lib/session';
 import { font } from '@/theme/tokens';
@@ -130,7 +130,7 @@ export default function BookingDetail() {
       {late_}
       <RescheduleSheet open={resch} booking={b} token={sess.token} onClose={() => setResch(false)} onDone={(d) => { setB({ ...b, ...d, status: b.status }); setResch(false); }} />
       <CancelSheet open={cancelSheet} booking={b} token={sess.token} onClose={() => setCancelSheet(false)} onReschedule={() => setResch(true)} onDone={() => { setB({ ...b, status: 'CANCELLED', cancelledBy: 'CUSTOMER' }); setCancelSheet(false); }} />
-      <ReviewSheet open={review} booking={b} token={sess.token} title={b.serviceName} onClose={() => setReview(false)} onDone={() => { setReviewed(true); setReview(false); }} />
+      <ReviewSheet open={review} booking={b} token={sess.token} onClose={() => setReview(false)} onDone={() => { setReviewed(true); setReview(false); }} />
     </View>
   );
 }
@@ -345,11 +345,12 @@ function RescheduleSheet({ open, booking, token, onClose, onDone }: { open: bool
 }
 
 /** F30: stars, quick tags and text. The contract takes a rating and a comment; the quick tags stay on screen only. */
-function ReviewSheet({ open, booking, token, onClose, onDone, title }: { open: boolean; booking: Booking; token: string; onClose: () => void; onDone: () => void; title: string }) {
-  const { t } = useTheme(); const { t: tr } = useI18n();
+function ReviewSheet({ open, booking, token, onClose, onDone }: { open: boolean; booking: Booking; token: string; onClose: () => void; onDone: () => void }) {
+  const { t } = useTheme(); const { t: tr } = useI18n(); const ins = useSafeAreaInsets();
   const [stars, setStars] = useState(0);
   const [tags, setTags] = useState<string[]>([]);
   const [text, setText] = useState('');
+  const [shareLook, setShareLook] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const tagList = [tr('bkTagOnTime'), tr('bkTagResult'), tr('bkTagClean'), tr('bkTagKind')];
@@ -362,30 +363,51 @@ function ReviewSheet({ open, booking, token, onClose, onDone, title }: { open: b
     finally { setBusy(false); }
   };
   return (
-    <ActionSheet open={open} onClose={onClose} title={tr('bkReviewTitle')} text={title}>
-      <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 6 }}>
-        {[1, 2, 3, 4, 5].map((n) => (
-          <Pressable key={n} onPress={() => setStars(n)} accessibilityRole="button" accessibilityLabel={`${n}`} accessibilityState={{ selected: n <= stars }}
-            style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
-            <Icon name="star" size={32} color={n <= stars ? t.star : t.line} filled={n <= stars} />
-          </Pressable>
-        ))}
-      </View>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-        {tagList.map((k) => {
-          const on = tags.includes(k);
-          return (
-            <Pressable key={k} onPress={() => toggle(k)} accessibilityRole="button" accessibilityState={{ selected: on }}
-              style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 999, backgroundColor: t.surface, borderWidth: on ? 2 : 1, borderColor: on ? t.violet : t.line }}>
-              <Text style={{ fontFamily: font.s, fontSize: 13.5, color: on ? t.vtext : t.ink }}>{k}</Text>
+    <Modal visible={open} transparent animationType="fade" onRequestClose={onClose}>
+      <Pressable onPress={onClose} style={{ flex: 1, backgroundColor: 'rgba(20,14,36,.45)' }} />
+      <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: t.canvas, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingTop: 10, paddingHorizontal: 18, paddingBottom: ins.bottom + 28, gap: 10 }}>
+        <View style={{ width: 40, height: 5, borderRadius: 3, backgroundColor: t.line, alignSelf: 'center', marginBottom: 8 }} />
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <View style={{ width: 52, height: 52, borderRadius: 12, overflow: 'hidden' }}>
+            <Photo uri={booking.coverUrl} name={booking.salonName} w={300} style={{ flex: 1 }} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontFamily: font.b, fontSize: 14, color: t.ink }}>{`${booking.salonName} · ${booking.serviceName}`}</Text>
+            <Text style={{ fontFamily: font.s, fontSize: 12.5, color: t.muted }}>{[`${parseIso(booking.date).getDate()} ${monthName(parseIso(booking.date))}`, booking.staffName].filter(Boolean).join(' · ')}</Text>
+          </View>
+        </View>
+        <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 6 }}>
+          {[1, 2, 3, 4, 5].map((n) => (
+            <Pressable key={n} onPress={() => setStars(n)} accessibilityRole="button" accessibilityLabel={`${n}`} accessibilityState={{ selected: n <= stars }}
+              style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
+              <Icon name="star" size={32} color={n <= stars ? t.star : t.line} filled={n <= stars} />
             </Pressable>
-          );
-        })}
+          ))}
+        </View>
+        {stars === 5 ? <Text style={{ fontFamily: font.b, fontSize: 14, color: t.ink, textAlign: 'center' }}>{tr('bkReviewGreat')}</Text> : null}
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          {tagList.map((k) => {
+            const on = tags.includes(k);
+            return (
+              <Pressable key={k} onPress={() => toggle(k)} accessibilityRole="button" accessibilityState={{ selected: on }}
+                style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 999, backgroundColor: t.surface, borderWidth: on ? 2 : 1, borderColor: on ? t.violet : t.line }}>
+                <Text style={{ fontFamily: font.s, fontSize: 13.5, color: on ? t.vtext : t.ink }}>{k}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+        <TextInput value={text} onChangeText={setText} multiline placeholder={tr('bkReviewPlaceholder')} placeholderTextColor={t.muted} accessibilityLabel={tr('bkReviewPlaceholder')}
+          style={{ minHeight: 90, borderRadius: 16, backgroundColor: t.surface, borderWidth: 1, borderColor: t.line, padding: 14, fontFamily: font.s, fontSize: 14, color: t.ink, textAlignVertical: 'top' }} />
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 16, backgroundColor: t.surface, borderWidth: 1, borderColor: t.line }}>
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontFamily: font.b, fontSize: 13.5, color: t.ink }}>{tr('bkShareLook')}</Text>
+            <Text style={{ fontFamily: font.s, fontSize: 12, color: t.muted }}>{tr('bkShareLookSub')}</Text>
+          </View>
+          <Switch value={shareLook} onValueChange={setShareLook} accessibilityLabel={tr('bkShareLook')} trackColor={{ true: t.violet, false: t.line }} />
+        </View>
+        {err ? <Text accessibilityRole="alert" style={{ fontFamily: font.s, fontSize: 13, color: t.gink }}>{err}</Text> : null}
+        <Button kind="hot" label={tr('bkReviewSend')} disabled={stars === 0 || busy} onPress={send} style={{ width: '100%' }} />
       </View>
-      <TextInput value={text} onChangeText={setText} multiline placeholder={tr('bkReviewPlaceholder')} placeholderTextColor={t.muted} accessibilityLabel={tr('bkReviewPlaceholder')}
-        style={{ minHeight: 90, borderRadius: 16, backgroundColor: t.surface, borderWidth: 1, borderColor: t.line, padding: 14, fontFamily: font.s, fontSize: 14, color: t.ink, textAlignVertical: 'top' }} />
-      {err ? <Text accessibilityRole="alert" style={{ fontFamily: font.s, fontSize: 13, color: t.gink }}>{err}</Text> : null}
-      <Button kind="hot" label={tr('bkReviewSend')} disabled={stars === 0 || busy} onPress={send} style={{ width: '100%' }} />
-    </ActionSheet>
+    </Modal>
   );
 }
