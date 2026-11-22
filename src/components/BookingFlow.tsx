@@ -116,6 +116,7 @@ export function BookingFlow({ profile: p }: { profile: PublicSalonProfile }) {
       // primary CTA
       r.querySelectorAll(".btn").forEach((b) => {
         const t = (b.textContent ?? "").trim();
+        if (fid === "W09") return;
         if (t === "Davam et" || t === "Əlavəsiz davam et") act(b, step === "service" ? "toTime" : "toReview", step === "service" ? !!chosen : !!pickTime);
         if (t === "Rezervi təsdiqlə") { act(b, "confirm", !busy); b.textContent = busy ? "…" : "Rezervi təsdiqlə"; }
       });
@@ -166,7 +167,7 @@ export function BookingFlow({ profile: p }: { profile: PublicSalonProfile }) {
       if (fid === "W09") {
         const b = r.querySelector<HTMLElement>(".mdl label.fld b, .sheet label.fld b");
         if (b && !b.querySelector("input")) b.innerHTML = `<input data-mail type="email" autocomplete="email" value="${esc(mail)}" placeholder="name@mail.com" style="width:100%;background:transparent;font:inherit;color:inherit;border:0;outline:0">`;
-        r.querySelectorAll(".btn").forEach((x) => { const t = (x.textContent ?? "").trim(); if (t === "Davam et") act(x, "signin"); if (t === "Hesab yarat") act(x, "signup"); });
+        r.querySelectorAll(".mdl .btn, .sheet .btn").forEach((x) => { const t = (x.textContent ?? "").trim(); if (t === "Davam et") act(x, "signin"); if (t === "Hesab yarat") act(x, "signup"); });
         r.querySelectorAll(".scrim").forEach((x) => act(x, "closegate"));
       }
       if (step === "done") {

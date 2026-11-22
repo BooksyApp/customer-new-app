@@ -125,7 +125,7 @@ function Inner({ id }: { id: string }) {
         else if (k === "late") { a.textContent = "Salona xəbər getdi ✓"; a.style.opacity = ".7"; }
         else if (k === "lang") { document.cookie = `NEXT_LOCALE=${v}; path=/; max-age=31536000`; location.reload(); }
         else if (k === "theme") { const d = !document.body.classList.contains("dk"); document.body.classList.toggle("dk", d); try { localStorage.setItem("booqi.theme", d ? "dark" : "light"); } catch {} }
-        else if (k === "rail") { const rail = Array.from(root.querySelectorAll<HTMLElement>(".rail-d")).find((x) => x.compareDocumentPosition(a) & Node.DOCUMENT_POSITION_PRECEDING); if (rail) { const items = Array.from(rail.children); if (v === "1") rail.append(items[0]); else rail.prepend(items[items.length - 1]); } }
+        else if (k === "rail") { const rail = a.closest(".row.sp")?.nextElementSibling; if (rail && rail.children.length > 1) { const items = Array.from(rail.children); if (v === "1") rail.append(items[0]); else rail.prepend(items[items.length - 1]); } }
         return;
       }
       const el = t?.closest("[data-go]");

@@ -36,7 +36,7 @@ export function AuthForm() {
       signIn(r);
       router.replace(next);
     } catch (x) {
-      setErr(wrongAccount(x) ? "Bu e-poçt biznes hesabıdır. Müştəri hesabı ilə daxil olun." : x instanceof ApiError && x.status === 401 ? "E-poçt və ya şifrə yanlışdır." : x instanceof ApiError && x.message ? x.message : "Alınmadı, yenidən cəhd edin.");
+      setErr(wrongAccount(x) ? "Bu e-poçt biznes hesabıdır. Müştəri hesabı ilə daxil olun." : x instanceof ApiError && [400, 401, 403].includes(x.status) ? "E-poçt və ya şifrə yanlışdır." : x instanceof ApiError && x.message ? x.message : "Alınmadı, yenidən cəhd edin.");
     } finally { setBusy(false); }
   };
 
