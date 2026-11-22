@@ -136,7 +136,7 @@ export default function TimeStep() {
             const on = bk.staffId === p.id;
             return (
               <Pressable key={p.id} onPress={() => pickStaff(p)} accessibilityRole="button" accessibilityLabel={p.name} accessibilityState={{ selected: on }} style={{ width: 66, alignItems: 'center' }}>
-                <Ring uri={p.avatarUrl} name={p.name} size={56} seen={!on} />
+                <Ring uri={p.avatarUrl} name={p.name} size={62} seen={!on} />
                 <Text numberOfLines={1} style={{ fontFamily: font.b, fontSize: 12.5, color: t.ink, marginTop: 6 }}>{p.name}</Text>
                 {p.rating != null && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}><Icon name="star" size={11} color={t.star} filled /><Text style={{ fontFamily: font.s, fontSize: 11, color: t.muted }}>{String(p.rating).replace('.', ',')}</Text></View>}
               </Pressable>
