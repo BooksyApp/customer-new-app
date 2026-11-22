@@ -7,7 +7,7 @@ import { api, assetUrl, salonPath, type Look, type PublicSalon } from "@/lib/api
 import { realCover } from "@/lib/format";
 import { USE_MOCKS } from "@/lib/mocks";
 import { act, cur, emptyCard, fanEmpty, fillBox, fillCards, fmt, go, hide, hideSec, km, own, section, txt } from "./dom";
-import { campCard, esc, ic, salonCard, setMob, sponCard, topRow, type Card } from "./h";
+import { campCard, esc, ic, salonCard, searchCard, setMob, sponCard, topRow, type Card } from "./h";
 
 export type Ctx = {
   id: string;
@@ -76,7 +76,7 @@ async function stories(ctx: Ctx) {
   for (const r of ctx.roots) {
     r.querySelectorAll<HTMLElement>(".stories").forEach((box) => {
       const holder = box.closest<HTMLElement>(".card") ?? box.parentElement ?? box;
-      if (!rows.length) { hide(holder); return; }
+      if (!rows.length) { void holder; return; }
       const own0 = box.querySelector(".story"); // "Sizin üçün" stays first
       Array.from(box.querySelectorAll(".story")).slice(1).forEach((e) => e.remove());
       const max = r.closest(".mob") ? 8 : 12;
@@ -98,7 +98,7 @@ const hay = (s: PublicSalon) => `${s.name} ${s.category ?? ""} ${(s.topServices 
 const catCount = (all: PublicSalon[], label: string) => { const k = CATS[label.toLowerCase()] ?? [label.toLowerCase()]; return all.filter((s) => k.some((w) => hay(s).includes(w))).length; };
 
 async function home(ctx: Ctx) {
-  const [all, top, books] = await Promise.all([loadSalons(), api.weeklyTopLook(), ctx.token ? api.myBookings(ctx.token).catch(() => []) : Promise.resolve([])]);
+  const [all, top, books, recs] = await Promise.all([loadSalons(), api.weeklyTopLook(), ctx.token ? api.myBookings(ctx.token).catch(() => []) : Promise.resolve([]), ctx.token ? api.recommendations(ctx.token) : Promise.resolve([] as PublicSalon[])]);
   if (ctx.token) savedIds = new Set((await api.savedSalons(ctx.token)).map(String));
   void stories(ctx);
   const byWeek = [...all].sort((a, b) => (b.weeklyBookings ?? 0) - (a.weeklyBookings ?? 0));
@@ -169,6 +169,20 @@ async function home(ctx: Ctx) {
     // İlk 100
     const f1 = Array.from(r.querySelectorAll("b")).find((b) => own(b) === "İlk 100")?.closest<HTMLElement>(".card");
     if (f1) { if (first100.length) { const rings = Array.from(f1.querySelectorAll<HTMLElement>(".ring")); rings.forEach((rg, i) => { const s = first100[i], im = rg.querySelector("img"); const p = s && (toCard(s).photos[0] ?? s.logoUrl); if (!s || !im || !p) { rg.remove(); return; } im.src = p; go(rg, salonPath(s)); }); } }
+    // Tövsiyə olunanlar: real recommendations fill the frame's own .look cards (photo, name, meta line, link)
+    const rc = sec("Tövsiyə olunanlar");
+    if (rc && recs.length) {
+      const cards = rc.nodes.flatMap((n) => Array.from(n.matches(".look") ? [n] : n.querySelectorAll<HTMLElement>(".look")));
+      cards.forEach((el, i) => {
+        const s = recs[i]; if (!s) return; const c = toCard(s);
+        const im = el.querySelector<HTMLImageElement>(":scope > img"); if (im && c.photos[0]) { im.src = c.photos[0]; im.alt = s.name; }
+        const tl = el.querySelector(".tl"); if (tl) tl.textContent = s.name;
+        const mt = el.querySelector(".mt"); if (mt) mt.textContent = [c.rating ? `★ ${c.rating.toFixed(1).replace(".", ",")}` : "", c.where].filter(Boolean).join(" · ");
+        const chips = Array.from(el.querySelectorAll<HTMLElement>(".mchip")); chips.forEach((m, k) => { const t = c.chips[k]; if (t) m.textContent = t; else m.remove(); });
+        const st = el.querySelector(".sticker"); if (st) { const tn = Array.from(st.childNodes).reverse().find((n) => n.nodeType === 3); if (tn) tn.textContent = "Sizin üçün"; }
+        go(el, salonPath(s));
+      });
+    }
     // categories: real counts
     r.querySelectorAll<HTMLElement>(".cat").forEach((c) => {
       const l = Array.from(c.querySelectorAll("b, span, div")).find((e) => /\d+\s*salon/.test(txt(e)) && !e.children.length);
@@ -203,6 +217,15 @@ function putCards(box: HTMLElement, cards: string[], empty: string): HTMLElement
 
 // ---- search (W04) -------------------------------------------------------------------------------------------------
 const FKEY: [RegExp, string][] = [[/Bu gün/, "today"], [/4,5/, "rating"], [/Yaxında/, "near"], [/^Qiymət/, "price"], [/İndi açıq/, "open"], [/^Filtrlər/, "more"]];
+const hhmm = (iso0: string) => iso0.slice(11, 16);
+function searchLine(s: PublicSalon, d: number | null | undefined, fm: Record<string, string[]>): string {
+  const c = toCard(s, d); const raw = fm[String(s.id)] ?? [];
+  const today = iso(new Date());
+  c.slots = raw.map((t) => (t.slice(0, 10) === today ? hhmm(t) : `${t.slice(8, 10)}.${t.slice(5, 7)} ${hhmm(t)}`));
+  const top = s.topServices?.[0];
+  const line = [s.city, d != null ? km(d) : null, top ? `${top}${s.minPrice != null ? ` ${fmt(s.minPrice)} ${cur(s.currency)}` : ""}` : null].filter(Boolean).join(" · ");
+  return searchCard(c, line);
+}
 export const PRICE_MAX = 50;
 async function search(ctx: Ctx) {
   const all = await loadSalons();
@@ -221,6 +244,7 @@ async function search(ctx: Ctx) {
     if (!p) note = "Yaxınlıq üçün brauzerdə məkan icazəsi verin";
     else { list.forEach((s) => dmap.set(String(s.id), dist(p, s))); list = list.filter((s) => dmap.get(String(s.id)) != null).sort((a, b) => dmap.get(String(a.id))! - dmap.get(String(b.id))!); list = list.filter((s) => dmap.get(String(s.id))! <= 15); }
   }
+  const fm = await api.nextFreeSlots(list.slice(0, 12).map((x) => String(x.id)));
   for (const r of ctx.roots) {
     r.querySelectorAll<HTMLElement>(".chips .chip").forEach((c) => {
       const k = FKEY.find(([re]) => re.test(txt(c)))?.[1]; if (!k) return;
@@ -235,7 +259,7 @@ async function search(ctx: Ctx) {
     const cnt = Array.from(r.querySelectorAll<HTMLElement>("b, div, span")).find((e) => /\d+ salon,/.test(own(e)) || /^\d+ salon/.test(own(e)));
     if (cnt) cnt.textContent = `${list.length} salon${ctx.q ? `, «${ctx.q}»` : ""}${note ? ` · ${note}` : ""}`;
     if (!box) continue;
-    wireSalons(putCards(box, list.map((s) => noLink(salonCard(toCard(s, dmap.get(String(s.id)))))), emptyCard("Nəticə tapılmadı", "Filtrləri azaldın və ya başqa söz yazın.", `<span class="btn btn-ol" data-act="clearf" style="cursor:pointer">Filtrləri təmizlə</span>`, false)), list);
+    wireSalons(putCards(box, list.map((s) => noLink(searchLine(s, dmap.get(String(s.id)), fm))), emptyCard("Nəticə tapılmadı", "Filtrləri azaldın və ya başqa söz yazın.", `<span class="btn btn-ol" data-act="clearf" style="cursor:pointer">Filtrləri təmizlə</span>`, false)), list);
   }
 }
 

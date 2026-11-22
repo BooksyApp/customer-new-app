@@ -1068,6 +1068,14 @@ export const api = {
     return request<unknown>(`/api/public/looks?${q}`).then(lookPage).catch(() => lookPage(null));
   },
   look: (id: string) => request<Record<string, unknown>>(`/api/public/looks/${encodeURIComponent(id)}`).then(normLook).catch(() => null),
+  /** Customer token: studios the customer is likely to book next (booked categories first, busiest first). [] on any failure. */
+  recommendations: (token: string, limit = 6) =>
+    request<unknown[]>(`/api/me/recommendations?limit=${limit}`, "GET", undefined, token)
+      .then((rows) => (Array.isArray(rows) ? rows : []).map((r) => normalizeSalon(r as Record<string, unknown>)).filter((x): x is PublicSalon => !!x))
+      .catch(() => [] as PublicSalon[]),
+  /** Next free times per salon (card pills): { [salonId]: ["2026-11-22T14:30", ...] }. {} on failure. */
+  nextFreeSlots: (ids: string[], limit = 3) =>
+    ids.length ? request<Record<string, string[]>>(`/api/public/salons/next-free-slots?ids=${ids.slice(0, 12).map(encodeURIComponent).join(",")}&limit=${limit}`).catch(() => ({} as Record<string, string[]>)) : Promise.resolve({} as Record<string, string[]>),
   weeklyTopLook: () => request<Record<string, unknown>>("/api/public/looks/weekly-top").then(normLook).catch(() => null),
   stories: () => request<Record<string, unknown>[]>("/api/public/stories?limit=20").then((rows) => (Array.isArray(rows) ? rows : []).map((r): StoryRing => ({ salonId: String(r.salonId), name: String(r.name ?? ""), salonSlug: str(r.salonSlug), coverUrl: assetUrl(str(r.coverUrl)), lookCount: num(r.lookCount) ?? 0, seenByMe: r.seenByMe === true }))).catch(() => [] as StoryRing[]),
   saveLook: (token: string, id: string, saved: boolean) => request<void>(`/api/customer/looks/${encodeURIComponent(id)}/save`, saved ? "DELETE" : "POST", undefined, token),
