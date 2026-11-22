@@ -7,6 +7,6 @@ S=/Users/ihakhverdiyev/Documents/booqi/artifacts/web-redesign
   sed -n 33,35p $S/index.html
   sed -n 84,394p $S/index.html
   echo "/* .mw rules re-targeted at the flowing mobile page */"
-  sed -n 84,394p $S/index.html | grep -E "\.mw[ ,{.]" | sed 's/\.mw\b/.mweb/g'
+  sed -n 84,394p $S/index.html | grep -E "\.mw[ ,{.]" | perl -pe 's/\.mw\b/.mweb/g'
   cat src/styles/glue.css
 } > src/styles/spec.css

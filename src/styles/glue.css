@@ -18,3 +18,4 @@ body.prod{font-family:var(--font-jakarta),"Plus Jakarta Sans",system-ui,sans-ser
 @media (max-width:1099px) and (min-width:900px){.rail-d.c4{grid-template-columns:repeat(2,1fr)!important}.rail-d.c3{grid-template-columns:repeat(2,1fr)!important}.g12>*{grid-column:span 12!important}}
 .ft{padding-left:clamp(24px,5.6vw,80px);padding-right:clamp(24px,5.6vw,80px)}
 @media (max-width:899px){.ft{padding-bottom:110px}.ft .g12>*{grid-column:span 12!important}.ft .g12{gap:20px!important}}
+.mrail{scroll-padding:0 16px}

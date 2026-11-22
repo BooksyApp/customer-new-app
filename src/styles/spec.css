@@ -315,16 +315,16 @@
 .bpt .gl i{background:rgba(111,82,237,.22);border-radius:4px}
 .bpt .lab{display:flex;justify-content:space-between;font-size:12.5px;font-weight:700}
 /* .mw rules re-targeted at the flowing mobile page */
-.mw{width:390px;height:844px;border-radius:34px;overflow:hidden;position:relative;box-shadow:0 0 0 1px rgba(29,23,48,.14),0 30px 60px -28px rgba(29,23,48,.45);isolation:isolate}
-.mw .hello small{display:block;font-size:14px;color:var(--muted);font-weight:600}
-.mw .hello b{display:block;font-size:28px;font-weight:800;letter-spacing:-.028em;line-height:1.12}
-.mw .srch{height:52px;font-size:15px;padding-left:16px}
-.mw .srch .go{width:40px;height:40px}
-.mw .story{width:66px;font-size:11.5px}
-.mw .story .ring>img,.mw .story .ring>span{width:58px;height:58px}
-.mw .stories{gap:12px}
-.mw .scrim{top:96px}
-.mw .scrim.full{top:0}
+.mweb{width:390px;height:844px;border-radius:34px;overflow:hidden;position:relative;box-shadow:0 0 0 1px rgba(29,23,48,.14),0 30px 60px -28px rgba(29,23,48,.45);isolation:isolate}
+.mweb .hello small{display:block;font-size:14px;color:var(--muted);font-weight:600}
+.mweb .hello b{display:block;font-size:28px;font-weight:800;letter-spacing:-.028em;line-height:1.12}
+.mweb .srch{height:52px;font-size:15px;padding-left:16px}
+.mweb .srch .go{width:40px;height:40px}
+.mweb .story{width:66px;font-size:11.5px}
+.mweb .story .ring>img,.mweb .story .ring>span{width:58px;height:58px}
+.mweb .stories{gap:12px}
+.mweb .scrim{top:96px}
+.mweb .scrim.full{top:0}
 /* ---- responsive glue (the only non-verbatim CSS): the spec draws fixed 1440 and 390 frames; the live page is one or the other. ---- */
 body.prod{font-family:var(--font-jakarta),"Plus Jakarta Sans",system-ui,sans-serif;background:var(--canvas);color:var(--ink);overflow-x:hidden;font-size:15px}
 .site{width:100%}
@@ -345,3 +345,4 @@ body.prod{font-family:var(--font-jakarta),"Plus Jakarta Sans",system-ui,sans-ser
 @media (max-width:1099px) and (min-width:900px){.rail-d.c4{grid-template-columns:repeat(2,1fr)!important}.rail-d.c3{grid-template-columns:repeat(2,1fr)!important}.g12>*{grid-column:span 12!important}}
 .ft{padding-left:clamp(24px,5.6vw,80px);padding-right:clamp(24px,5.6vw,80px)}
 @media (max-width:899px){.ft{padding-bottom:110px}.ft .g12>*{grid-column:span 12!important}.ft .g12{gap:20px!important}}
+.mrail{scroll-padding:0 16px}
