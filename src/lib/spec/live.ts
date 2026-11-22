@@ -404,8 +404,10 @@ async function saved(ctx: Ctx) {
     const seg = r.querySelectorAll<HTMLElement>(".segc > span"); const lbl = [`Salonlar · ${mine.length}`, `Görünüşlər · ${sl.items.length}`];
     seg.forEach((s, i) => { if (i > 1) { hide(s); return; } s.textContent = lbl[i]; s.classList.toggle("on", feed.tab === (i ? "looks" : "salons")); act(s, `stab:${i ? "looks" : "salons"}`); });
     const segc = r.querySelector<HTMLElement>(".segc"); if (segc) segc.style.gridTemplateColumns = "repeat(2,1fr)";
-    const box = r.querySelector<HTMLElement>(".look")?.parentElement;
+    const keep = r as HTMLElement & { _box?: HTMLElement | null };
+    const box = (keep._box ??= r.querySelector<HTMLElement>(".look")?.parentElement ?? null); // the first render may empty the grid; keep it for the tab switch
     if (!box) continue;
+    r.querySelectorAll<HTMLElement>("div[style*='linear-gradient(transparent,var(--canvas))']").forEach((f) => hide(f)); // the spec's bottom fade would sit on top of the empty-state button
     if (feed.tab === "salons") {
       box.removeAttribute("style"); box.style.cssText = "display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:24px;margin-top:24px";
       if (!mine.length) box.innerHTML = emptyCard("Hələ saxlanılan salon yoxdur", "Ürək işarəsinə toxunun, bəyəndiyiniz salon burada qalsın.", `<span class="btn btn-v" data-go="/search" style="cursor:pointer">Salon tap</span>`);
