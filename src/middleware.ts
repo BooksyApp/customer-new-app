@@ -11,6 +11,8 @@ export function middleware(req: NextRequest) {
     const l = "az" /* spec frames are Azerbaijani only; the visitor picks EN/RU in Ayarlar */;
     res.cookies.set(LOCALE_COOKIE, l, { path: "/", maxAge: YEAR, sameSite: "lax" });
   }
+  res.headers.append("Accept-CH", "Sec-CH-UA-Mobile");
+  res.headers.append("Vary", "Sec-CH-UA-Mobile, User-Agent");
   return res;
 }
 

@@ -1,5 +1,5 @@
 import { PrefetchSalons } from "@/components/PrefetchSalons";
-import { SpecPage } from "@/components/SpecPage";
+import { SpecPageS as SpecPage } from "@/components/SpecPageServer";
 import desktop from "@/spec-html/W01.desktop.html";
 import mobile from "@/spec-html/W01.mobile.html";
 

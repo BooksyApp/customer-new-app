@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { SalonHydrate } from "@/components/SalonHydrate";
-import { SpecPage } from "@/components/SpecPage";
+import { SpecPageS as SpecPage } from "@/components/SpecPageServer";
 import desktop from "@/spec-html/W05.desktop.html";
 import mobile from "@/spec-html/W05.mobile.html";
 import { api, ApiError } from "@/lib/api";

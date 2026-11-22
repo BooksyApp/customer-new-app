@@ -1,4 +1,4 @@
-import { SpecPage } from "@/components/SpecPage";
+import { SpecPageS as SpecPage } from "@/components/SpecPageServer";
 import desktop from "@/spec-html/W03.desktop.html";
 import mobile from "@/spec-html/W03.mobile.html";
 

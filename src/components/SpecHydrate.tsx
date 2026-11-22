@@ -42,14 +42,21 @@ function Inner({ id }: { id: string }) {
   const sp = useSearchParams();
   const { token, name, ready, signOut } = useSession();
   const path = usePathname();
-  const q = (sp.get("q") ?? "").trim();
-  const fkey = sp.get("f") ?? "";
+  // W04 (search) owns its URL: taps write history.replaceState and re-render only the results list, so the wiring effect must not depend on the query string
+  const own4 = id === "W04";
+  const q = own4 ? "" : (sp.get("q") ?? "").trim();
+  const fkey = own4 ? "" : (sp.get("f") ?? "");
   const [vp, setVp] = useState(() => (typeof window !== "undefined" && window.matchMedia("(max-width:899px)").matches ? "m" : "d"));
   useEffect(() => { const mq = window.matchMedia("(max-width:899px)"); const h = () => setVp(mq.matches ? "m" : "d"); mq.addEventListener("change", h); return () => mq.removeEventListener("change", h); }, []);
+  const [tick, setTick] = useState(0);
+  useEffect(() => { const h = () => setTick((n) => n + 1); window.addEventListener("booqi:frame", h); return () => window.removeEventListener("booqi:frame", h); }, []);
   const ran = useRef(""); // the data jobs run once per (page, query, filters, signed-in state): effect re-runs from identity changes must not re-render blocks
-  const xkey = sp.toString();
+  const q0 = q, f0 = fkey;
+  const xkey = own4 ? "" : sp.toString();
   useEffect(() => {
     if (!ready) return;
+    const urlQ = () => new URLSearchParams(location.search);
+    const q = own4 ? (urlQ().get("q") ?? "").trim() : q0, fkey = own4 ? (urlQ().get("f") ?? "") : f0;
     // Only the frame that is on screen (dsk >= 900px, mob below) is hydrated: the twin is display:none and does zero work, loads zero images.
     const roots = Array.from(document.querySelectorAll<HTMLElement>(`[data-spec="${id}"]`)).filter((r) => r.getClientRects().length > 0);
     if (!roots.length) return;
@@ -120,9 +127,21 @@ function Inner({ id }: { id: string }) {
       for (let n = w.nextNode(); n; n = w.nextNode()) { let t = n.textContent ?? ""; for (const [re, to] of rep) t = t.replace(re, to); if (t !== n.textContent) n.textContent = t; }
     }
     const live = true; // jobs outlive effect re-runs (see jkey)
-    const ctx: Ctx = { id, roots, token: token || null, name, q, f: fkey ? fkey.split(",") : [], param: path.split("/").filter(Boolean)[1] ?? null, router, here: here() };
+    let rerunT = 0; let rerun: () => void = () => {};
+    // search: /search URLs are written in place (no Next navigation, no effect re-run); taps within 100 ms collapse into one results render
+    const nav = (h: string, replace: boolean) => {
+      if (!own4 || !h.startsWith("/search")) { replace ? router.replace(h) : router.push(h); return; }
+      if (replace) history.replaceState(null, "", h); else if (h !== location.pathname + location.search) history.pushState(null, "", h);
+      window.clearTimeout(rerunT); rerunT = window.setTimeout(() => rerun(), 100);
+    };
+    const rt = own4 ? { push: (h: string) => nav(h, false), replace: (h: string) => nav(h, true) } : router;
+    const base = { id, roots, token: token || null, name, param: path.split("/").filter(Boolean)[1] ?? null, router: rt };
+    const ctx: Ctx = own4
+      ? Object.defineProperties({ ...base } as Ctx, { q: { get: () => (urlQ().get("q") ?? "").trim() }, f: { get: () => (urlQ().get("f") ?? "").split(",").filter(Boolean) }, here: { get: () => location.pathname + location.search } })
+      : { ...base, q, f: fkey ? fkey.split(",") : [], here: here() };
+    if (own4) { rerun = () => void hydrateLive(ctx); window.addEventListener("popstate", rerun); }
     const jobs: Promise<unknown>[] = [];
-    const jkey = `${id}|${q}|${fkey}|${token || ""}|${path}|${vp}`; const again = ran.current === jkey; ran.current = jkey;
+    const jkey = `${id}|${q}|${fkey}|${token || ""}|${path}|${vp}|${tick}`; const again = ran.current === jkey; ran.current = jkey;
     if (again) { /* already hydrated for this key */ } else {
     if (id === "W14") jobs.push(hydrateMe(ctx));
     if (id === "W15") jobs.push(hydrateGift(ctx));
@@ -162,7 +181,7 @@ function Inner({ id }: { id: string }) {
         if (liveAct(k, v, a, ctx) || bookingAct(k, v, a, ctx) || accountAct(k, v, a, ctx) || giftAct(k, v, a, ctx)) return;
         const root = a.closest<HTMLElement>("[data-spec]")!;
 
-        if (k === "search") { const inp = root.querySelector<HTMLInputElement>(".srch input[data-q]"); const qq = inp?.value.trim() ?? ""; router.push(qq ? `/search?q=${encodeURIComponent(qq)}` : "/search"); }
+        if (k === "search") { const inp = root.querySelector<HTMLInputElement>(".srch input[data-q]"); const qq = inp?.value.trim() ?? ""; rt.push(qq ? `/search?q=${encodeURIComponent(qq)}` : "/search"); }
         else if (k === "heart") {
           if (!token) { router.push(`/signin?next=${encodeURIComponent(here())}`); return; }
           const sid = a.closest("[data-sid]")?.getAttribute("data-sid"); const on = a.classList.contains("on");
@@ -189,16 +208,16 @@ function Inner({ id }: { id: string }) {
       }
       const el = t?.closest("[data-go]");
       if (!el || !roots.some((r) => r.contains(el))) return;
-      e.preventDefault(); router.push(el.getAttribute("data-go")!);
+      e.preventDefault(); rt.push(el.getAttribute("data-go")!);
     };
     const key = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
-      if (e.key === "Enter" && t.matches?.("input[data-q]")) { e.preventDefault(); const qq = (t as HTMLInputElement).value.trim(); router.push(qq ? `/search?q=${encodeURIComponent(qq)}` : "/search"); }
+      if (e.key === "Enter" && t.matches?.("input[data-q]")) { e.preventDefault(); const qq = (t as HTMLInputElement).value.trim(); rt.push(qq ? `/search?q=${encodeURIComponent(qq)}` : "/search"); }
       else if (e.key === "Enter" && t.closest?.("[data-go],[data-act]")) click(e);
     };
     document.addEventListener("click", click, true); document.addEventListener("keydown", key);
-    return () => { document.removeEventListener("click", click, true); document.removeEventListener("keydown", key); };
-  }, [id, router, token, name, ready, q, fkey, xkey, path, signOut]);
+    return () => { window.clearTimeout(rerunT); if (own4) window.removeEventListener("popstate", rerun); document.removeEventListener("click", click, true); document.removeEventListener("keydown", key); };
+  }, [id, router, token, name, ready, q, fkey, xkey, path, signOut, vp, tick]);
   return null;
 }
 
