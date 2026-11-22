@@ -7,6 +7,8 @@ const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  // Spec frames (src/spec-html/*.html) are imported as raw strings.
+  webpack(config) { config.module.rules.push({ test: /\.html$/, type: "asset/source" }); return config; },
   // The floating dev badge overlapped the bottom tab bar in screenshots.
   devIndicators: false,
   // A self-contained server bundle: the runtime image copies .next/standalone and needs

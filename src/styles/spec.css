@@ -326,7 +326,7 @@
 .mweb .scrim{top:96px}
 .mweb .scrim.full{top:0}
 /* ---- responsive glue (the only non-verbatim CSS): the spec draws fixed 1440 and 390 frames; the live page is one or the other. ---- */
-body.prod{font-family:var(--font-jakarta),"Plus Jakarta Sans",system-ui,sans-serif;background:var(--canvas);color:var(--ink);overflow-x:hidden;font-size:15px}
+body.prod{font-family:var(--font-jakarta),"Plus Jakarta Sans",system-ui,sans-serif;background:var(--canvas);color:var(--ink);overflow-x:hidden}
 .site{width:100%}
 .hd{padding:0 clamp(24px,5.6vw,80px)}.ct{padding:0 clamp(24px,5.6vw,80px)}
 .hd a,.hd button{cursor:pointer}
@@ -346,3 +346,12 @@ body.prod{font-family:var(--font-jakarta),"Plus Jakarta Sans",system-ui,sans-ser
 .ft{padding-left:clamp(24px,5.6vw,80px);padding-right:clamp(24px,5.6vw,80px)}
 @media (max-width:899px){.ft{padding-bottom:110px}.ft .g12>*{grid-column:span 12!important}.ft .g12{gap:20px!important}}
 .mrail{scroll-padding:0 16px}
+
+/* live mobile frame: the spec's .mw is a fixed 390x844 phone; live it is the viewport */
+.mw.lv{width:100%;max-width:560px;height:auto;margin:0 auto;border-radius:0;box-shadow:none;overflow:visible;isolation:auto}
+.mw.lv .mb{position:static;overflow:visible;padding-bottom:104px}
+.mw.lv .tabs,.mw.lv .mbar{position:fixed}
+/* undo Tailwind preflight where it differs from the browser defaults the spec was drawn with */
+.site small,.mw small{font-size:smaller}
+.site svg,.mw svg{display:inline;vertical-align:baseline}
+.site button,.mw button{font:inherit;color:inherit;background:none;border:0;padding:0;text-align:inherit}

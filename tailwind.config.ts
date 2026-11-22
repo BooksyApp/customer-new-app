@@ -4,6 +4,8 @@ import type { Config } from "tailwindcss";
 const v = (n: string) => `var(--${n})`;
 export default {
   content: ["./src/**/*.{ts,tsx}"],
+  // Spec class names that are also Tailwind utilities: the spec CSS owns them.
+  blocklist: ["ring"],
   theme: {
     extend: {
       colors: {

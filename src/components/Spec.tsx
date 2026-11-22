@@ -12,14 +12,17 @@ import { useSession } from "@/lib/session";
 const NAV = [["home", "discover", "/"], ["search", "search", "/search"], ["spark", "looks", "/looks"], ["cal", "bookings", "/bookings"], ["user", "me", "/me"]] as const;
 const on = (p: string, h: string) => (h === "/" ? p === "/" : p === h || p.startsWith(`${h}/`));
 const Ic = ({ n, c = "" }: { n: string; c?: string }) => <svg className={`ic ${c}`} aria-hidden="true"><use href={`#i-${n}`} /></svg>;
+/** Pages rendered from the spec HTML draw their own header, footer and tab bar. */
+export const SPEC_PAGES = /^\/$/;
 const FOCUSED = /^\/(booking\/|signin|forgot-password)/;
+const FOCUSED_M = /^\/(booking\/|signin|forgot-password|salon\/)/;
 
 /** hd() of the spec: wordmark, pill nav, "Biznes üçün", bell + avatar ring (or "Daxil ol"). Desktop only (.dsk). */
 export function DesktopHeader() {
   const t = useTranslations("n.nav");
   const p = usePathname();
   const { token, name, ready } = useSession();
-  if (FOCUSED.test(p)) return null;
+  if (FOCUSED.test(p) || SPEC_PAGES.test(p)) return null;
   return (
     <div className="dsk"><header className="hd">
       <Link className="logo" href="/"><img src="/img/booqi-wordmark.svg" alt="booqi" /></Link>
@@ -46,7 +49,7 @@ function ThemeButton() {
 export function MobileChrome() {
   const t = useTranslations("n.nav");
   const p = usePathname();
-  if (FOCUSED.test(p)) return null;
+  if (FOCUSED_M.test(p) || SPEC_PAGES.test(p)) return null;
   return (
     <div className="mob">
       <nav className="tabs" aria-label={t("main")}>
@@ -66,8 +69,10 @@ export function MobileHead() {
 }
 
 export function SpecFooter() {
+  const p = usePathname();
   const t = useTranslations("n.footer");
   const tn = useTranslations("n.nav");
+  if (SPEC_PAGES.test(p)) return null;
   return (
     <footer className="ft"><div className="ct" style={{ padding: 0 }}>
       <div className="g12" style={{ gap: 32 }}>
