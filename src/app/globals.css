@@ -21,3 +21,7 @@
 .heart-on svg{animation:heartPop .35s cubic-bezier(.3,1.6,.5,1)}
 @keyframes heartPop{0%{transform:scale(.6)}60%{transform:scale(1.35)}100%{transform:scale(1)}}
 @media (prefers-reduced-motion:reduce){.heart-on svg{animation:none}}
+/* Critical maplibre positioning, so the lazily loaded stylesheet can never shift the page (CLS 0.31 on /search). */
+.maplibregl-map{position:relative;overflow:hidden}
+.maplibregl-canvas{position:absolute;left:0;top:0}
+.maplibregl-cooperative-gesture-screen{position:absolute;inset:0;opacity:0;pointer-events:none;z-index:99999;display:flex;align-items:center;justify-content:center}

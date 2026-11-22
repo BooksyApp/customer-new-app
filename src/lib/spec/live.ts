@@ -34,6 +34,8 @@ export const loadSalons = () => {
   if (!salonCache || Date.now() - salonCache.t > 60000) salonCache = { t: Date.now(), v: Promise.all([api.showcase().catch(() => [] as PublicSalon[]), api.salons().catch(() => [] as PublicSalon[])]).then(([sc, rest]) => { const seen = new Set(sc.map((x) => String(x.id))); return [...sc, ...rest.filter((x) => !seen.has(String(x.id)))].filter((x) => !/^QA\b/i.test(x.name)); }).catch(() => [] as PublicSalon[]) };
   return salonCache.v;
 };
+// Start the two list requests as soon as this chunk is evaluated (before React hydrates and the session resolves).
+if (typeof window !== "undefined" && /^\/(search|salon\/[^/]+)?\/?$/.test(location.pathname)) void loadSalons();
 const photoOf = (u: string | null | undefined) => realCover(assetUrl(u ?? null));
 export function toCard(s: PublicSalon, dist?: number | null): Card {
   const c = cur(s.currency);
@@ -313,7 +315,9 @@ function mapPins(r: HTMLElement, list: PublicSalon[], ctx: Ctx) {
   const io = () => void liveMap(map, mini, chip, circs, ctx, rerun, () => lastList).then((c) => { c.setPoints(pts, true); }).catch(() => {});
   void sh;
   // lazy: after the data and first paint
-  (window.requestIdleCallback ?? ((f: () => void) => setTimeout(f, 200)))(io);
+  if (!map.getClientRects().length) return; // hidden twin frame (390 vs 1512): never boot a second map in display:none
+  const later = () => (window.requestIdleCallback ?? ((f: () => void) => setTimeout(f, 200)))(io, { timeout: 1500 } as never);
+  window.addEventListener("booqi:ready", () => window.setTimeout(later, 150), { once: true }); window.setTimeout(later, 3500);
 }
 /** Full-screen map for 390: the same map, a "Siyahı" button returns to the list. */
 function openMapSheet(ctx: Ctx) {

@@ -6,6 +6,9 @@
  * `restore` (client, before hydration) puts the originals back so the hydrators' selectors still work; the shimmer
  * stays until the page is ready, then the real content fades in.
  */
+import { brandFallback, isStock } from "@/lib/brandFallback";
+import { USE_MOCKS } from "@/lib/mocks";
+
 const PIXEL = "data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAA=";
 const enc = (s: string) => btoa(unescape(encodeURIComponent(s)));
 const dec = (s: string) => decodeURIComponent(escape(atob(s)));
@@ -52,6 +55,19 @@ export function skeletonize(html: string): string {
 
 /** Client: original text and photos back in the DOM (still hidden by the shimmer) so hydration can find its anchors. */
 export function restore(root: ParentNode) {
-  root.querySelectorAll<HTMLElement>("i[data-o]").forEach((i) => { try { i.replaceWith(document.createTextNode(dec(i.dataset.o!))); } catch { /* keep */ } });
-  root.querySelectorAll<HTMLImageElement>("img[data-os]").forEach((im) => { try { if (im.src.startsWith("data:")) im.src = dec(im.dataset.os!); } catch { /* keep */ } im.removeAttribute("data-os"); });
+  // The header's account block (.me / .ring) keeps its blanks until the session is known: restoring the sample name
+  // ("Leyla") first made it flash before the real one. SpecHydrate fills it (or swaps in "Daxil ol").
+  const acct = (e: Element) => !!e.closest(".me, .ring");
+  root.querySelectorAll<HTMLElement>("i[data-o]").forEach((i) => { if (acct(i)) return; try { i.replaceWith(document.createTextNode(dec(i.dataset.o!))); } catch { /* keep */ } });
+  root.querySelectorAll<HTMLImageElement>("img[data-os]").forEach((im) => {
+    if (acct(im)) return;
+    try {
+      if (im.src.startsWith("data:")) {
+        const o = dec(im.dataset.os!);
+        // Live mode never shows the design-spec stock photos (ImgSrcset used to swap them after they had downloaded: ~9 MB of wasted bytes).
+        im.src = !USE_MOCKS && isStock(o) ? brandFallback("", true) : o;
+      }
+    } catch { /* keep */ }
+    im.removeAttribute("data-os");
+  });
 }

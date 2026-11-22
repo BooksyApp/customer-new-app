@@ -68,7 +68,7 @@ export function FeedView() {
   const toggleFav = (id: string, was: boolean) => setFavs((f) => { const n = new Set(f); if (was) n.delete(id); else n.add(id); return n; });
   const more = () => api.looks({ limit: 12, cursor }).then((p) => { setItems((a) => [...(a ?? []), ...p.items]); setCursor(p.nextCursor == null ? null : String(p.nextCursor)); });
   return (
-    <div className="ct" style={{ paddingTop: 28, paddingBottom: 80, maxWidth: 680, margin: "0 auto" }}>
+    <div className="ct" style={{ paddingTop: 28, paddingBottom: 80, maxWidth: 680, margin: "0 auto", minHeight: "100dvh" }}>
       <div className="row sp" style={{ marginBottom: 18 }}>
         <h1 className="h1" style={{ fontSize: 34 }}>Görünüşlər</h1>
         <span className="row gap8"><span className="chip on">Lent</span><Link href="/looks" className="chip">Şəbəkə</Link></span>
