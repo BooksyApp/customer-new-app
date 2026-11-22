@@ -105,7 +105,7 @@ export default function Bookings() {
               return (
                 <Pressable key={k} onPress={() => setFilter(k)} accessibilityRole="button" accessibilityState={{ selected: on }}
                   style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 999, backgroundColor: on ? t.ink : t.surface, borderWidth: on ? 0 : 1, borderColor: t.line }}>
-                  <Text style={{ fontFamily: font.s, fontSize: 13.5, color: on ? t.canvas : t.ink }}>{tr(k === 'all' ? 'bkFilterAll' : k === 'done' ? 'bkFilterDone' : 'bkFilterCancelled')}</Text>
+                  <Text style={{ fontFamily: font.s, fontSize: 13.5, color: on ? t.canvas : t.ink }}>{`${tr(k === 'all' ? 'bkFilterAll' : k === 'done' ? 'bkFilterDone' : 'bkFilterCancelled')}${k === 'cancelled' && on ? ` · ${past.filter(isCancelled).length}` : ''}`}</Text>
                 </Pressable>
               );
             })}
@@ -173,7 +173,7 @@ function PastCard({ b }: { b: Booking }) {
         <Photo uri={b.coverUrl} name={b.salonName} w={390} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, opacity: cancelled ? 0.85 : 1 }} />
         <LinearGradient colors={['rgba(29,23,48,0)', 'rgba(29,23,48,.75)']} locations={[0.4, 1]} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }} />
         <View style={{ position: 'absolute', top: 10, left: 10, alignSelf: 'flex-start', backgroundColor: 'rgba(255,255,255,.92)', borderRadius: 999, paddingHorizontal: 9, height: 24, justifyContent: 'center' }}>
-          <Text style={{ fontFamily: font.b, fontSize: 11.5, color: '#1d1730' }}>{cancelled ? tr(b.cancelledBy === 'SALON' ? 'bkBySalon' : 'bkByCustomer') : tr('bkDone')}</Text>
+          <Text style={{ fontFamily: font.b, fontSize: 11.5, color: cancelled ? t.muted : '#1d1730' }}>{cancelled ? tr(b.cancelledBy === 'SALON' ? 'bkBySalon' : 'bkByCustomer') : tr('bkDone')}</Text>
         </View>
         <View style={{ position: 'absolute', left: 14, right: 14, bottom: 12 }}>
           <Text style={{ fontFamily: font.b, fontSize: 17, letterSpacing: -0.2, color: '#fff' }}>{b.serviceName}</Text>
