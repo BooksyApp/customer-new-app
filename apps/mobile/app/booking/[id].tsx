@@ -6,12 +6,13 @@ import { useTheme } from '@/theme/ThemeContext';
 import { useI18n } from '@/i18n';
 import { Icon } from '@/components/Icon';
 import { Button, Photo, Ring, Skeleton } from '@/components/ui';
-import { BackCircle, dateLabel, fill, fmtPrice, isoDate } from '@/components/booking-ui';
-import { ApiError, lateBooking, listBookings, type Booking } from '@/lib/api-booking';
+import { BackCircle, dateLabel, fill, fmtPrice, isoDate, parseIso } from '@/components/booking-ui';
+import { ApiError, basketSlots, cancelBooking, lateBooking, listBookings, rescheduleBooking, submitReview, type BasketSlot, type Booking } from '@/lib/api-booking';
 import { getSession, onSession } from '@/lib/session';
 import { font } from '@/theme/tokens';
 
 const LATE_OPTIONS = [5, 10, 15];
+const dayList = () => Array.from({ length: 7 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() + i); return isoDate(d); });
 
 /** F26: booking detail. F29 ("Gecikirəm") is the late sheet, opened from here or from the meeting-day card. */
 export default function BookingDetail() {
@@ -23,6 +24,7 @@ export default function BookingDetail() {
   const [resch, setResch] = useState(false);
   const [cancelSheet, setCancelSheet] = useState(false);
   const [review, setReview] = useState(sheet === 'review');
+  const [reviewed, setReviewed] = useState(false);
   useEffect(() => onSession(setSess), []);
   useEffect(() => {
     if (!sess?.token) return;
@@ -114,7 +116,7 @@ export default function BookingDetail() {
       {!cancelled && (
         <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingTop: 12, paddingHorizontal: 16, paddingBottom: ins.bottom + 12, backgroundColor: t.surface, borderTopWidth: 1, borderTopColor: t.line, gap: 6 }}>
           {completed ? (
-            <Button kind="hot" label={tr('bkReview')} onPress={() => setReview(true)} style={{ width: '100%' }} />
+            <Button kind="hot" label={reviewed ? tr('bkDone') : tr('bkReview')} disabled={reviewed} onPress={() => setReview(true)} style={{ width: '100%' }} />
           ) : (
             <View style={{ flexDirection: 'row', gap: 10 }}>
               <Button kind="outline" label={tr('bkReschedule')} onPress={() => setResch(true)} style={{ flex: 1 }} />
@@ -125,12 +127,9 @@ export default function BookingDetail() {
         </View>
       )}
       {late_}
-      <ActionSheet open={resch} onClose={() => setResch(false)} title={tr('bkRescheduleTitle')} text={`${b.serviceName} · ${b.staffName ?? tr('bkAnyStaff')}`}>
-        <Button disabled label={tr('bkConfirmNewTime')} onPress={() => {}} style={{ width: '100%' }} />
-        <Text style={{ fontFamily: font.s, fontSize: 12, color: t.muted, textAlign: 'center' }}>{tr('bkNotYet')}</Text>
-      </ActionSheet>
-      <CancelSheet open={cancelSheet} onClose={() => setCancelSheet(false)} />
-      <ReviewSheet open={review} onClose={() => setReview(false)} title={b.serviceName} />
+      <RescheduleSheet open={resch} booking={b} token={sess.token} onClose={() => setResch(false)} onDone={(d) => { setB({ ...b, ...d, status: b.status }); setResch(false); }} />
+      <CancelSheet open={cancelSheet} booking={b} token={sess.token} onClose={() => setCancelSheet(false)} onDone={() => { setB({ ...b, status: 'CANCELLED', cancelledBy: 'CUSTOMER' }); setCancelSheet(false); }} />
+      <ReviewSheet open={review} booking={b} token={sess.token} title={b.serviceName} onClose={() => setReview(false)} onDone={() => { setReviewed(true); setReview(false); }} />
     </View>
   );
 }
@@ -191,11 +190,20 @@ function ActionSheet({ open, onClose, title, text, children }: { open: boolean; 
   );
 }
 
-/** F28: cancel with an optional reason. Submit is disabled until the cancel endpoint is in the contract. */
-function CancelSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+/** F28: cancel with an optional reason. The contract has no reason field, so the chosen reason stays on screen only. */
+function CancelSheet({ open, booking, token, onClose, onDone }: { open: boolean; booking: Booking; token: string; onClose: () => void; onDone: () => void }) {
   const { t } = useTheme(); const { t: tr } = useI18n();
   const [reason, setReason] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
   const reasons = [tr('bkReasonPlans'), tr('bkReasonSick'), tr('bkReasonTime'), tr('bkReasonOther')];
+  useEffect(() => { if (open) { setReason(null); setErr(null); } }, [open]);
+  const confirm = async () => {
+    setBusy(true); setErr(null);
+    try { await cancelBooking(token, booking.id); onDone(); }
+    catch { setErr(tr('error')); }
+    finally { setBusy(false); }
+  };
   return (
     <ActionSheet open={open} onClose={onClose} title={tr('bkCancelTitle')} text={tr('bkCancelText')}>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
@@ -209,21 +217,89 @@ function CancelSheet({ open, onClose }: { open: boolean; onClose: () => void }) 
           );
         })}
       </View>
+      {err ? <Text accessibilityRole="alert" style={{ fontFamily: font.s, fontSize: 13, color: t.gink }}>{err}</Text> : null}
       <Button kind="ink" label={tr('bkKeep')} onPress={onClose} style={{ width: '100%', marginTop: 6 }} />
-      <Button kind="outline" label={tr('bkCancelConfirm')} disabled style={{ width: '100%' }} />
-      <Text style={{ fontFamily: font.s, fontSize: 12, color: t.muted, textAlign: 'center' }}>{tr('bkNotYet')}</Text>
+      <Button kind="outline" label={tr('bkCancelConfirm')} disabled={busy} onPress={confirm} style={{ width: '100%' }} />
     </ActionSheet>
   );
 }
 
-/** F30: stars, quick tags and text. Submit is disabled until the review endpoint is in the contract. */
-function ReviewSheet({ open, onClose, title }: { open: boolean; onClose: () => void; title: string }) {
+/** F27: pick another day and time. Slots come from the basket endpoint with the booking's own service and master. */
+function RescheduleSheet({ open, booking, token, onClose, onDone }: { open: boolean; booking: Booking; token: string; onClose: () => void; onDone: (d: { date: string; time: string; endTime: string }) => void }) {
+  const { t } = useTheme(); const { t: tr } = useI18n();
+  const days = dayList();
+  const [day, setDay] = useState(days[0]);
+  const [slots, setSlots] = useState<BasketSlot[]>([]);
+  const [pick, setPick] = useState<BasketSlot | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => { if (open) { setDay(days[0]); setPick(null); setErr(null); } }, [open]);
+  useEffect(() => {
+    if (!open || !booking.serviceId) { setSlots([]); return; }
+    let live = true;
+    setPick(null); setLoading(true);
+    basketSlots(booking.salonId, day, [{ serviceId: booking.serviceId, staffId: booking.staffId ?? null }])
+      .then((r) => { if (live) setSlots(r); })
+      .finally(() => { if (live) setLoading(false); });
+    return () => { live = false; };
+  }, [open, day, booking.salonId, booking.serviceId, booking.staffId]);
+  const confirm = async () => {
+    if (!pick) return;
+    setBusy(true); setErr(null);
+    try { await rescheduleBooking(token, booking.id, day, pick.startTime); onDone({ date: day, time: pick.startTime, endTime: pick.endTime }); }
+    catch (e) { setErr(e instanceof ApiError && e.status === 409 ? tr('bkNoSlots') : tr('error')); }
+    finally { setBusy(false); }
+  };
+  return (
+    <ActionSheet open={open} onClose={onClose} title={tr('bkRescheduleTitle')} text={`${booking.serviceName} · ${booking.staffName ?? tr('bkAnyStaff')}`}>
+      <View style={{ flexDirection: 'row', gap: 6 }}>
+        {days.map((d) => {
+          const on = d === day;
+          return (
+            <Pressable key={d} onPress={() => setDay(d)} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={dateLabel(d)}
+              style={{ flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 14, backgroundColor: on ? t.ink : t.surface, borderWidth: on ? 0 : 1, borderColor: t.line }}>
+              <Text style={{ fontFamily: font.b, fontSize: 14, color: on ? '#fff' : t.ink }}>{String(parseIso(d).getDate())}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, minHeight: 44 }}>
+        {loading ? <Text style={{ fontFamily: font.s, fontSize: 13, color: t.muted }}>{tr('bkLoading')}</Text>
+          : slots.length === 0 ? <Text style={{ fontFamily: font.s, fontSize: 13, color: t.muted }}>{tr('bkNoSlots')}</Text>
+          : slots.map((sl) => {
+            const on = pick?.startTime === sl.startTime;
+            return (
+              <Pressable key={sl.startTime} onPress={() => setPick(sl)} accessibilityRole="button" accessibilityState={{ selected: on }}
+                style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 999, backgroundColor: t.surface, borderWidth: on ? 2 : 1, borderColor: on ? t.violet : t.line }}>
+                <Text style={{ fontFamily: font.b, fontSize: 14, color: on ? t.vtext : t.ink }}>{sl.startTime}</Text>
+              </Pressable>
+            );
+          })}
+      </View>
+      {err ? <Text accessibilityRole="alert" style={{ fontFamily: font.s, fontSize: 13, color: t.gink }}>{err}</Text> : null}
+      <Button kind="hot" label={pick ? fill(tr('bkConfirmNewTime'), {}) : tr('bkPickTime')} disabled={!pick || busy} onPress={confirm} style={{ width: '100%' }} />
+    </ActionSheet>
+  );
+}
+
+/** F30: stars, quick tags and text. The contract takes a rating and a comment; the quick tags stay on screen only. */
+function ReviewSheet({ open, booking, token, onClose, onDone, title }: { open: boolean; booking: Booking; token: string; onClose: () => void; onDone: () => void; title: string }) {
   const { t } = useTheme(); const { t: tr } = useI18n();
   const [stars, setStars] = useState(0);
   const [tags, setTags] = useState<string[]>([]);
   const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
   const tagList = [tr('bkTagOnTime'), tr('bkTagResult'), tr('bkTagClean'), tr('bkTagKind')];
   const toggle = (k: string) => setTags((cur) => (cur.includes(k) ? cur.filter((x) => x !== k) : [...cur, k]));
+  useEffect(() => { if (open) { setErr(null); } }, [open]);
+  const send = async () => {
+    setBusy(true); setErr(null);
+    try { await submitReview(token, { salonId: booking.salonId, appointmentId: booking.id, rating: stars, comment: text.trim() || undefined }); onDone(); }
+    catch (e) { setErr(e instanceof ApiError && e.status === 409 ? tr('bkDone') : tr('error')); }
+    finally { setBusy(false); }
+  };
   return (
     <ActionSheet open={open} onClose={onClose} title={tr('bkReviewTitle')} text={title}>
       <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 6 }}>
@@ -247,8 +323,8 @@ function ReviewSheet({ open, onClose, title }: { open: boolean; onClose: () => v
       </View>
       <TextInput value={text} onChangeText={setText} multiline placeholder={tr('bkReviewPlaceholder')} placeholderTextColor={t.muted} accessibilityLabel={tr('bkReviewPlaceholder')}
         style={{ minHeight: 90, borderRadius: 16, backgroundColor: t.surface, borderWidth: 1, borderColor: t.line, padding: 14, fontFamily: font.s, fontSize: 14, color: t.ink, textAlignVertical: 'top' }} />
-      <Button disabled label={tr('bkReviewSend')} onPress={() => {}} style={{ width: '100%' }} />
-      <Text style={{ fontFamily: font.s, fontSize: 12, color: t.muted, textAlign: 'center' }}>{tr('bkNotYet')}</Text>
+      {err ? <Text accessibilityRole="alert" style={{ fontFamily: font.s, fontSize: 13, color: t.gink }}>{err}</Text> : null}
+      <Button kind="hot" label={tr('bkReviewSend')} disabled={stars === 0 || busy} onPress={send} style={{ width: '100%' }} />
     </ActionSheet>
   );
 }

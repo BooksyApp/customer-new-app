@@ -14,6 +14,7 @@ export type BasketSlot = { startTime: string; endTime: string; items: { serviceI
 export type Booking = {
   id: string; salonId: string; salonName: string; serviceName: string; staffName: string | null; date: string; time: string; endTime: string;
   status: string; price: number | null; currency: string | null; coverUrl: string | null; address: string | null; lateMinutes: number | null; cancelledBy: string | null;
+  serviceId?: string | null; staffId?: string | null;
 };
 
 const hm = (v: unknown) => String(v ?? '').slice(0, 5);
@@ -49,7 +50,7 @@ export async function basketSlots(salonId: string, date: string, items: { servic
 /** Books the visit. Guests never reach this: the confirm step needs a session. Pays at the salon. */
 export async function createBooking(token: string, p: { salonId: string; date: string; time: string; items: { serviceId: string; staffId: string | null }[]; notes?: string }) {
   if (MOCK) return { visitId: 'mock' };
-  return request<{ visitId: string }>('/api/customer/bookings/basket', 'POST', {
+  return request<{ visitId: string }>('/api/customer/bookings/cart', 'POST', {
     businessId: p.salonId, appointmentDate: p.date, startTime: p.time, paymentPreference: 'SALON',
     items: p.items.map((i) => (i.staffId ? { serviceId: i.serviceId, staffId: i.staffId } : { serviceId: i.serviceId })),
     ...(p.notes ? { notes: p.notes } : {}),
@@ -57,13 +58,15 @@ export async function createBooking(token: string, p: { salonId: string; date: s
 }
 
 const norm = (r: any): Booking => {
-  const at = String(r.startAt ?? '');
-  const end = String(r.endAt ?? '');
+  const day = str(r.appointmentDate);
+  const at = String(r.startAt ?? (day && r.startTime ? `${day}T${r.startTime}` : ''));
+  const end = String(r.endAt ?? (day && r.endTime ? `${day}T${r.endTime}` : ''));
   return {
-    id: String(r.id), salonId: String(r.companyId ?? ''), salonName: String(r.companyName ?? ''), serviceName: String(r.serviceName ?? ''),
+    id: String(r.id), salonId: String(r.companyId ?? r.businessId ?? ''), salonName: String(r.companyName ?? r.businessName ?? ''), serviceName: String(r.serviceName ?? ''),
     staffName: str(r.staffName), date: at.slice(0, 10), time: at.slice(11, 16), endTime: end.slice(11, 16), status: String(r.status ?? ''),
     price: num(r.priceAfterDiscount) ?? num(r.price), currency: str(r.currency), coverUrl: assetUrl(str(r.coverImageUrl)) ?? null, address: str(r.addressFull),
     lateMinutes: typeof r.lateMinutes === 'number' ? r.lateMinutes : null, cancelledBy: str(r.cancelledBy),
+    serviceId: str(r.serviceId), staffId: str(r.staffId),
   };
 };
 export async function listBookings(token: string): Promise<Booking[]> {
@@ -75,3 +78,19 @@ export async function listBookings(token: string): Promise<Booking[]> {
 /** Contract section 6: own booking, same day only. */
 export const lateBooking = (token: string, id: string, minutes: number) =>
   MOCK ? Promise.resolve({ id, lateMinutes: minutes }) : request<{ id: string; lateMinutes: number }>(`/api/customer/bookings/${encodeURIComponent(id)}/late`, 'POST', { minutes }, token);
+
+/** Moves one booking to another offered time (same service, same person). 409 when the time is gone. */
+export const rescheduleBooking = (token: string, id: string, date: string, time: string) =>
+  MOCK ? Promise.resolve({}) : request<unknown>(`/api/customer/bookings/${encodeURIComponent(id)}`, 'PUT', { appointmentDate: date, startTime: time }, token);
+
+export const cancelBooking = (token: string, id: string) =>
+  MOCK ? Promise.resolve() : request<void>(`/api/customer/bookings/${encodeURIComponent(id)}/cancel`, 'POST', undefined, token);
+
+/** Leave time hint. Null when the server has none or on failure; lat/lng optional. */
+export type BookingEta = { minutesUntilStart: number; leaveBy: string | null; travelMinutes: number | null; distanceKm: number | null };
+export const bookingEta = (token: string, id: string, pos?: { lat: number; lng: number } | null) =>
+  MOCK ? Promise.resolve(null) : request<BookingEta>(`/api/customer/bookings/${encodeURIComponent(id)}/eta${pos ? `?lat=${pos.lat}&lng=${pos.lng}` : ''}`, 'GET', undefined, token).catch(() => null);
+
+/** Review of a finished visit: businessId is the salon, appointmentId the booking. */
+export const submitReview = (token: string, p: { salonId: string; appointmentId: string; rating: number; comment?: string }) =>
+  MOCK ? Promise.resolve({}) : request<unknown>('/api/reviews', 'POST', { businessId: p.salonId, appointmentId: p.appointmentId, rating: p.rating, ...(p.comment ? { comment: p.comment } : {}) }, token);
