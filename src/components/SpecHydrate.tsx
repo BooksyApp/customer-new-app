@@ -72,6 +72,10 @@ function Inner({ id }: { id: string }) {
         if (TEXT[t] && !a.getAttribute("data-go")) go(a, TEXT[t]);
         else if (!a.getAttribute("data-go") && a.matches(".ft li")) { if (t === "Salon panelinə giriş") act(a, "hub"); else if (a.closest("div")?.querySelector("h5")) go(a, `/search?q=${encodeURIComponent(t.includes(":") ? t.split(":")[1].trim() : t)}`); }
       });
+      // fallbacks: nothing visible may be inert
+      r.querySelectorAll<HTMLElement>(".circ").forEach((c) => { if (!c.getAttribute("data-go") && !c.getAttribute("data-act") && c.querySelector("use[href='#i-back']")) act(c, "back"); });
+      r.querySelectorAll<HTMLElement>(".btn, .vt, a").forEach((b) => { if (b.getAttribute("data-go") || b.getAttribute("data-act")) return; const t = txt(b);
+        if (/^Pulsuz başlayın|^Salon aç/.test(t)) act(b, "hubreg"); else if (/panelinə daxil|^Biznes girişi/.test(t)) act(b, "hub"); else if (/^Niyə görürəm|^Ətraflı/.test(t)) go(b, "/help"); });
       r.querySelectorAll<HTMLElement>(".btn").forEach((b) => {
         const t = txt(b);
         if (t === "Çıxış") act(b, "logout");
@@ -134,6 +138,8 @@ function Inner({ id }: { id: string }) {
         else if (k === "wantlook") { const sid = a.getAttribute("data-sid") ?? a.closest("[data-sid]")?.getAttribute("data-sid"); router.push(sid ? `/booking/${sid}` : "/search"); }
         else if (k === "logout") { signOut(); router.push("/"); }
         else if (k === "hub") window.open(hubHref("/login"), "_blank", "noopener");
+        else if (k === "hubreg") window.open(hubHref("/register"), "_blank", "noopener");
+        else if (k === "back") { if (history.length > 1) router.back(); else router.push("/"); }
         else if (k === "route") window.open(`${MAPS}${encodeURIComponent(txt(root.querySelector("b") ?? root).slice(0, 40))}`, "_blank", "noopener");
         else if (k === "late") { a.textContent = "Salona xəbər getdi ✓"; a.style.opacity = ".7"; }
         else if (k === "lang") { document.cookie = `NEXT_LOCALE=${v}; path=/; max-age=31536000`; location.reload(); }

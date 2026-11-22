@@ -276,8 +276,9 @@ function renderLooks(ctx: Ctx) {
     } else {
       const mb = r.querySelector<HTMLElement>(".mb"); if (!mb) continue; const kids = Array.from(mb.children) as HTMLElement[];
       const [bg, tabs, side, info] = kids; if (!bg || !info) continue;
-      tabs?.querySelectorAll<HTMLElement>(":scope > span").forEach((s, i) => { const m = (["forYou", "nearby", "trend"] as const)[i]; if (m) { act(s, `mode:${m}`); s.style.opacity = feed.mode === m ? "" : ".75"; s.style.borderBottom = feed.mode === m ? "2px solid #fff" : ""; } });
+      tabs?.querySelectorAll<HTMLElement>(":scope > span").forEach((s, i) => { const m = (["forYou", "nearby", "trend"] as const)[i]; if (m) { act(s, `mode:${m}`); s.style.opacity = feed.mode === m ? "" : ".75"; s.style.borderBottom = feed.mode === m ? `2px solid ${cur0 ? "#fff" : "#6d4cf0"}` : ""; } });
       mb.querySelectorAll("[data-empty]").forEach((e) => e.remove());
+      if (tabs) tabs.style.color = cur0 ? "" : "#1d1730";
       if (!cur0) { [bg, side, info].forEach((e) => hide(e)); mb.insertAdjacentHTML("beforeend", `<div data-empty style="position:relative;margin:80px 16px 0;color:var(--ink,#fff)">${fanEmpty(feed.note ? "Məkan lazımdır" : "Hələ görünüş yoxdur", feed.note || "Salonlar real işlərini yüklədikcə burada görünəcək. Gələnə qədər salonlara baxın.", feed.note ? "" : `<span class="btn btn-v" data-go="/search" style="cursor:pointer"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg>Salonları kəşf et</span><span class="btn btn-ol" data-go="/" style="cursor:pointer">Ana səhifə</span>`, 260, false)}</div>`); continue; }
       [bg, side, info].forEach((e) => hide(e, false));
       const im = bg.querySelector("img"); if (im) { im.src = cur0.photoUrl; im.alt = cur0.title ?? ""; }
