@@ -51,7 +51,7 @@ export default function GalleryScreen() {
       </View>
 
       {groups.length > 0 && (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingHorizontal: 16, paddingVertical: 6, marginBottom: 6 }}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 8, paddingHorizontal: 16, paddingVertical: 6, marginBottom: 6 }}>
           {[[null, items?.length ?? 0] as const, ...groups].map(([label, n]) => {
             const on = chip === label;
             return (
@@ -90,8 +90,14 @@ export default function GalleryScreen() {
 
           {cur && (
             <View style={{ position: 'absolute', top: 646, left: 16, right: 16 }}>
+              {!!cur.title && !!cur.serviceName && (
+                <View style={{ flexDirection: 'row', marginBottom: 8 }}>
+                  <View style={{ height: 24, justifyContent: 'center', paddingHorizontal: 9, borderRadius: 999, backgroundColor: 'rgba(255,255,255,.2)' }}>
+                    <Text style={{ fontFamily: font.b, fontSize: 11.5, color: '#fff' }}>{cur.serviceName}</Text>
+                  </View>
+                </View>
+              )}
               <Text numberOfLines={2} style={{ fontFamily: font.x, fontSize: 22, letterSpacing: -0.4, color: '#fff' }}>{cur.title ?? cur.serviceName ?? name}</Text>
-              {cur.title && cur.serviceName ? <Text style={{ fontFamily: font.s, fontSize: 13, color: 'rgba(255,255,255,.75)', marginTop: 2 }}>{cur.serviceName}</Text> : null}
               <FlatList horizontal showsHorizontalScrollIndicator={false} data={shown} keyExtractor={(g) => g.id} style={{ marginTop: 12 }} contentContainerStyle={{ gap: 6 }}
                 getItemLayout={(_, i) => ({ length: 52, offset: 52 * i, index: i })}
                 renderItem={({ item, index: i }) => (
