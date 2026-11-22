@@ -1,0 +1,26 @@
+import React, { memo } from 'react';
+import { Pressable, Text, View } from 'react-native';
+import { router } from 'expo-router';
+import { useTheme } from '@/theme/ThemeContext';
+import { cardShadow, font } from '@/theme/tokens';
+import { Photo } from './ui';
+import { Icon } from './Icon';
+import type { Salon } from '@/lib/api';
+
+export const SalonCard = memo(function SalonCard({ s, width = 240 }: { s: Salon; width?: number }) {
+  const { t } = useTheme();
+  const img = s.photos[0] ?? s.coverImageUrl;
+  return (
+    <Pressable onPress={() => router.push({ pathname: '/salon/[id]', params: { id: s.id } } as any)} accessibilityRole="button" accessibilityLabel={s.name}
+      style={[{ width, borderRadius: 20, backgroundColor: t.surface, overflow: 'hidden' }, cardShadow]}>
+      <Photo uri={img} name={s.name} category={s.category} w={width} style={{ height: width * 0.62 }} />
+      <View style={{ padding: 12, gap: 3 }}>
+        <Text numberOfLines={1} style={{ fontFamily: font.x, fontSize: 15, color: t.ink, letterSpacing: -0.2 }}>{s.name}</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+          {s.ratingAverage != null && <><Icon name="star" size={13} color={t.star} filled /><Text style={{ fontFamily: font.b, fontSize: 12.5, color: t.ink }}>{s.ratingAverage.toFixed(1).replace('.', ',')}</Text></>}
+          <Text numberOfLines={1} style={{ fontFamily: font.s, fontSize: 12.5, color: t.muted, flexShrink: 1 }}>{[s.city, s.minPrice != null ? `${s.minPrice} ${s.currency ?? ''}`.trim() : null].filter(Boolean).join(' · ')}</Text>
+        </View>
+      </View>
+    </Pressable>
+  );
+});
