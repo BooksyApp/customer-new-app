@@ -2,7 +2,7 @@
   "expo": {
     "name": "booqi",
     "slug": "customer-new-app",
-    "version": "1.0.0",
+    "version": "2.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -33,7 +33,7 @@
         "android.permission.WRITE_CALENDAR"
       ],
       "package": "az.booqi.app",
-      "versionCode": 1,
+      "versionCode": 2000,
       "intentFilters": [],
       "googleServicesFile": "./google-services.json"
     },
@@ -94,6 +94,12 @@
     "owner": "ihakhverdiyev",
     "experiments": {
       "typedRoutes": false
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "4cec5f61-f393-4115-ab10-e2702a2eebeb"
+      }
     }
   }
 }
