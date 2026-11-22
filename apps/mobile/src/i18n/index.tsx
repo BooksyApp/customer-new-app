@@ -100,6 +100,19 @@ const D: Record<string, Record<Lang, string>> = {
   bkEmptyText: { az: 'Bəyəndiyiniz görünüşü tapın, 3 toxunuşla yazılın.', en: 'Find a look you like and book it in three taps.', ru: 'Найдите понравившийся образ и запишитесь в три касания.' },
   bkSeeLooks: { az: 'Görünüşlərə bax', en: 'Browse looks', ru: 'Смотреть образы' },
   bkNotYet: { az: 'Bu əməliyyat hələ açılmayıb', en: 'This action is not available yet', ru: 'Это действие пока недоступно' },
+  bkCancelledTag: { az: 'Ləğv edilib', en: 'Cancelled', ru: 'Отменено' },
+  bkConfirmedTag: { az: 'Təsdiqlənib', en: 'Confirmed', ru: 'Подтверждено' },
+  bkMaster: { az: 'Usta', en: 'Master', ru: 'Мастер' },
+  bkTotalAtSalon: { az: 'Cəmi, salonda', en: 'Total, at the salon', ru: 'Итого, в салоне' },
+  bkLateSentNote: { az: 'Salona {n} dəq gecikmə bildirilib', en: 'The salon was told you are {n} min late', ru: 'Салону сообщено о задержке на {n} мин' },
+  bkLateOnlyToday: { az: 'Gecikmə yalnız görüş günü bildirilir', en: 'Lateness can be reported only on the day of the visit', ru: 'Опоздание сообщается только в день визита' },
+  bkShare: { az: 'Paylaş', en: 'Share', ru: 'Поделиться' },
+  bkReschedule: { az: 'Vaxtı dəyiş', en: 'Reschedule', ru: 'Перенести' },
+  bkLateTitle: { az: 'Gecikirsiniz?', en: 'Running late?', ru: 'Опаздываете?' },
+  bkLateText: { az: 'Salona əvvəlcədən xəbər verək ki, {who} planını tənzimləsin.', en: 'Let the salon know in advance so {who} can plan.', ru: 'Заранее сообщим салону, чтобы {who} смог спланировать.' },
+  bkMinutes: { az: 'dəq', en: 'min', ru: 'мин' },
+  bkLateSend: { az: 'Salona xəbər ver: {n} dəq', en: 'Tell the salon: {n} min', ru: 'Сообщить салону: {n} мин' },
+  bkLateSent: { az: 'Salona xəbər verildi', en: 'The salon was told', ru: 'Салон уведомлен' },
 };
 const Ctx = createContext<{ lang: Lang; setLang: (l: Lang) => void; t: (k: string) => string }>({ lang: 'az', setLang: () => {}, t: (k) => k });
 export const useI18n = () => useContext(Ctx);
