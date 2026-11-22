@@ -34,7 +34,7 @@ export function AuthForm() {
     setBusy(true); setErr("");
     try {
       const r = mode === "in" ? await api.login({ email: v.email.trim(), password: v.pw }) : await api.register({ email: v.email.trim(), password: v.pw });
-      if (mode === "up" && (v.first.trim() || v.last.trim() || v.phone.trim())) await accountApi.updateProfile((r as { accessToken: string }).accessToken, { firstName: v.first.trim() || undefined, lastName: v.last.trim() || undefined, phone: v.phone.trim() || undefined }).catch(() => undefined);
+      if (mode === "up" && (v.first.trim() || v.last.trim() || v.phone.trim())) await accountApi.updateProfile(r.token, { firstName: v.first.trim() || undefined, lastName: v.last.trim() || undefined, phone: v.phone.trim() || undefined }).catch(() => undefined);
       signIn(r);
       router.replace(next);
     } catch (x) {
