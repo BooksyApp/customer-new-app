@@ -128,7 +128,7 @@ export default function BookingDetail() {
       )}
       {late_}
       <RescheduleSheet open={resch} booking={b} token={sess.token} onClose={() => setResch(false)} onDone={(d) => { setB({ ...b, ...d, status: b.status }); setResch(false); }} />
-      <CancelSheet open={cancelSheet} booking={b} token={sess.token} onClose={() => setCancelSheet(false)} onDone={() => { setB({ ...b, status: 'CANCELLED', cancelledBy: 'CUSTOMER' }); setCancelSheet(false); }} />
+      <CancelSheet open={cancelSheet} booking={b} token={sess.token} onClose={() => setCancelSheet(false)} onReschedule={() => setResch(true)} onDone={() => { setB({ ...b, status: 'CANCELLED', cancelledBy: 'CUSTOMER' }); setCancelSheet(false); }} />
       <ReviewSheet open={review} booking={b} token={sess.token} title={b.serviceName} onClose={() => setReview(false)} onDone={() => { setReviewed(true); setReview(false); }} />
     </View>
   );
@@ -212,13 +212,13 @@ function ActionSheet({ open, onClose, title, text, children }: { open: boolean; 
 }
 
 /** F28: cancel with an optional reason. The contract has no reason field, so the chosen reason stays on screen only. */
-function CancelSheet({ open, booking, token, onClose, onDone }: { open: boolean; booking: Booking; token: string; onClose: () => void; onDone: () => void }) {
-  const { t } = useTheme(); const { t: tr } = useI18n();
-  const [reason, setReason] = useState<string | null>(null);
+function CancelSheet({ open, booking, token, onClose, onDone, onReschedule }: { open: boolean; booking: Booking; token: string; onClose: () => void; onDone: () => void; onReschedule: () => void }) {
+  const { t } = useTheme(); const { t: tr } = useI18n(); const ins = useSafeAreaInsets();
+  const reasons = [tr('bkReasonPlans'), tr('bkReasonSick'), tr('bkReasonTime'), tr('bkReasonOther')];
+  const [reason, setReason] = useState<string | null>(reasons[0]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const reasons = [tr('bkReasonPlans'), tr('bkReasonSick'), tr('bkReasonTime'), tr('bkReasonOther')];
-  useEffect(() => { if (open) { setReason(null); setErr(null); } }, [open]);
+  useEffect(() => { if (open) { setReason(reasons[0]); setErr(null); } }, [open]);
   const confirm = async () => {
     setBusy(true); setErr(null);
     try { await cancelBooking(token, booking.id); onDone(); }
@@ -226,22 +226,43 @@ function CancelSheet({ open, booking, token, onClose, onDone }: { open: boolean;
     finally { setBusy(false); }
   };
   return (
-    <ActionSheet open={open} onClose={onClose} title={tr('bkCancelTitle')} text={tr('bkCancelText')}>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-        {reasons.map((r) => {
-          const on = reason === r;
-          return (
-            <Pressable key={r} onPress={() => setReason(r)} accessibilityRole="button" accessibilityState={{ selected: on }}
-              style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 999, backgroundColor: t.surface, borderWidth: on ? 2 : 1, borderColor: on ? t.violet : t.line }}>
-              <Text style={{ fontFamily: font.s, fontSize: 13.5, color: on ? t.vtext : t.ink }}>{r}</Text>
-            </Pressable>
-          );
-        })}
+    <Modal visible={open} transparent animationType="fade" onRequestClose={onClose}>
+      <Pressable onPress={onClose} style={{ flex: 1, backgroundColor: 'rgba(20,14,36,.45)' }} />
+      <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: t.canvas, borderTopLeftRadius: 32, borderTopRightRadius: 32, paddingTop: 10, paddingHorizontal: 20, paddingBottom: ins.bottom + 40 }}>
+        <View style={{ width: 40, height: 5, borderRadius: 3, backgroundColor: t.line, alignSelf: 'center', marginBottom: 16 }} />
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, borderRadius: 20, backgroundColor: t.vsoft }}>
+          <View style={{ width: 52, height: 52, borderRadius: 14, overflow: 'hidden' }}>
+            <Photo uri={booking.coverUrl} name={booking.salonName} w={300} style={{ flex: 1 }} />
+          </View>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={{ fontFamily: font.b, fontSize: 14, color: t.ink }}>{[booking.serviceName, fmtPrice(booking.price)].filter(Boolean).join(' · ')}</Text>
+            <Text style={{ fontFamily: font.s, fontSize: 12.5, color: t.muted, lineHeight: 17 }}>{`${booking.staffName ?? booking.salonName} · ${dateLabel(booking.date)}, ${booking.time}`}</Text>
+          </View>
+        </View>
+        <Text style={{ fontFamily: font.x, fontSize: 25, letterSpacing: -0.75, lineHeight: 29, color: t.ink, marginTop: 18, marginBottom: 8 }}>{tr('bkCancelTitle')}</Text>
+        <Text style={{ fontFamily: font.s, fontSize: 14.5, color: t.muted }}>{tr('bkCancelText')}</Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
+          {reasons.map((r) => {
+            const on = reason === r;
+            return (
+              <Pressable key={r} onPress={() => setReason(r)} accessibilityRole="button" accessibilityState={{ selected: on }}
+                style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 999, backgroundColor: t.surface, borderWidth: on ? 2 : 1, borderColor: on ? t.violet : t.line }}>
+                <Text style={{ fontFamily: font.s, fontSize: 13.5, color: on ? t.vtext : t.ink }}>{r}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+        {err ? <Text accessibilityRole="alert" style={{ fontFamily: font.s, fontSize: 13, color: t.gink, marginTop: 8 }}>{err}</Text> : null}
+        <Button kind="ink" label={tr('bkKeep')} onPress={onClose} style={{ width: '100%', marginTop: 18 }} />
+        <Pressable onPress={confirm} disabled={busy} accessibilityRole="button" accessibilityLabel={tr('bkCancelConfirm')}
+          style={({ pressed }) => ({ height: 52, marginTop: 12, borderRadius: 999, alignItems: 'center', justifyContent: 'center', backgroundColor: t.surface, borderWidth: 1, borderColor: 'rgba(217,45,32,.4)', opacity: busy ? 0.5 : pressed ? 0.88 : 1 })}>
+          <Text style={{ fontFamily: font.b, fontSize: 16, color: '#b42318' }}>{tr('bkCancelConfirm')}</Text>
+        </Pressable>
+        <Text style={{ fontFamily: font.s, fontSize: 11.5, color: t.muted, textAlign: 'center', marginTop: 14 }}>
+          {tr('bkWantChange')} <Text onPress={() => { onClose(); onReschedule(); }} accessibilityRole="link" style={{ color: t.ink, textDecorationLine: 'underline' }}>{tr('bkRescheduleTitle')}</Text>
+        </Text>
       </View>
-      {err ? <Text accessibilityRole="alert" style={{ fontFamily: font.s, fontSize: 13, color: t.gink }}>{err}</Text> : null}
-      <Button kind="ink" label={tr('bkKeep')} onPress={onClose} style={{ width: '100%', marginTop: 6 }} />
-      <Button kind="outline" label={tr('bkCancelConfirm')} disabled={busy} onPress={confirm} style={{ width: '100%' }} />
-    </ActionSheet>
+    </Modal>
   );
 }
 
