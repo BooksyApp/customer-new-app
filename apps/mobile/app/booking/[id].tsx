@@ -22,7 +22,7 @@ export default function BookingDetail() {
   const [b, setB] = useState<Booking | null | 'error'>(null);
   const [late, setLate] = useState(sheet === 'late');
   const [resch, setResch] = useState(false);
-  const [cancelSheet, setCancelSheet] = useState(false);
+  const [cancelSheet, setCancelSheet] = useState(sheet === 'cancel');
   const [review, setReview] = useState(sheet === 'review');
   const [reviewed, setReviewed] = useState(false);
   useEffect(() => onSession(setSess), []);

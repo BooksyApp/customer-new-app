@@ -128,7 +128,7 @@ export default function Bookings() {
 function NextCard({ b, days }: { b: Booking; days: number }) {
   const { t } = useTheme(); const { t: tr } = useI18n();
   return (
-    <Pressable onPress={() => router.push(`/booking/${b.id}` as any)} accessibilityRole="button" style={{ borderRadius: 24, backgroundColor: t.ink, padding: 18, marginTop: 6 }}>
+    <View style={{ borderRadius: 24, backgroundColor: t.ink, padding: 18, marginTop: 6 }}>
       <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
         <Text style={{ fontFamily: font.x, fontSize: 40, color: '#fff', letterSpacing: -1 }}>{`${days} ${tr('bkDaysUnit')}`}</Text>
         <Text style={{ fontFamily: font.s, fontSize: 15, color: '#cfc7e6' }}>{tr('bkLeft')}</Text>
@@ -141,10 +141,9 @@ function NextCard({ b, days }: { b: Booking; days: number }) {
       </View>
       <View style={{ flexDirection: 'row', gap: 8, marginTop: 14 }}>
         <Button kind="white" size="md" label={tr('bkRoute')} onPress={() => Linking.openURL(`https://maps.google.com/?q=${encodeURIComponent(b.address ?? b.salonName)}`).catch(() => {})} style={{ flex: 1 }} />
-        <Button kind="outline" size="md" label={tr('bkCancel')} disabled style={{ flex: 1 }} />
+        <Button kind="outline" size="md" label={tr('bkCancel')} onPress={() => router.push(`/booking/${b.id}?sheet=cancel` as any)} style={{ flex: 1 }} />
       </View>
-      <Text style={{ fontFamily: font.s, fontSize: 12, color: '#cfc7e6', marginTop: 8 }}>{tr('bkNotYet')}</Text>
-    </Pressable>
+    </View>
   );
 }
 
