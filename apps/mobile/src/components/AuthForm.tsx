@@ -23,7 +23,9 @@ function Field({ icon, value, onChange, placeholder, secure, kb }: { icon: strin
   );
 }
 
-export function AuthForm({ mode }: { mode: 'signin' | 'signup' | 'forgot' }) {
+/** `onAuthed` / `onGuest` keep the user inside a flow (booking) instead of routing away. */
+export function AuthForm({ mode: initialMode, intro, onAuthed, onGuest }: { mode: 'signin' | 'signup' | 'forgot'; intro?: string; onAuthed?: () => void; onGuest?: () => void }) {
+  const [mode, setMode] = useState(initialMode);
   const { t } = useTheme(); const { t: tr } = useI18n(); const ins = useSafeAreaInsets();
   const [email, setEmail] = useState(''); const [pw, setPw] = useState(''); const [name, setName] = useState('');
   const [busy, setBusy] = useState(false); const [msg, setMsg] = useState<string | null>(null); const [err, setErr] = useState<string | null>(null);
@@ -35,7 +37,7 @@ export function AuthForm({ mode }: { mode: 'signin' | 'signup' | 'forgot' }) {
         const r = mode === 'signin' ? await api.login(email.trim(), pw) : await api.register(email.trim(), pw, name.trim() || undefined);
         await saveSession({ token: r.token, refresh: r.refreshToken, name: r.fullName, email: r.email });
         // Return to wherever the booking step sent us from.
-        router.canGoBack() ? router.dismissAll() : router.replace('/');
+        if (onAuthed) onAuthed(); else router.canGoBack() ? router.dismissAll() : router.replace('/');
       }
     } catch (e) { setErr(e instanceof ApiError && e.status === 401 ? e.message : tr('error')); } finally { setBusy(false); }
   };
@@ -45,6 +47,7 @@ export function AuthForm({ mode }: { mode: 'signin' | 'signup' | 'forgot' }) {
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, paddingTop: ins.top + 32, paddingBottom: ins.bottom + 24, gap: 14 }}>
         <Wordmark height={30} color={t.dark ? '#f5f2fa' : undefined} />
         <Text style={{ fontFamily: font.x, fontSize: 28, letterSpacing: -0.8, color: t.ink, marginTop: 20 }}>{title}</Text>
+        {intro ? <Text style={{ fontFamily: font.s, fontSize: 14.5, lineHeight: 20, color: t.muted }}>{intro}</Text> : null}
         {mode === 'signup' && <Field icon="user" value={name} onChange={setName} placeholder={tr('fullName')} />}
         <Field icon="mail" value={email} onChange={setEmail} placeholder={tr('email')} kb="email-address" />
         {mode !== 'forgot' && <Field icon="lock" value={pw} onChange={setPw} placeholder={tr('password')} secure />}
@@ -52,9 +55,9 @@ export function AuthForm({ mode }: { mode: 'signin' | 'signup' | 'forgot' }) {
         {msg && <Text style={{ fontFamily: font.s, fontSize: 13, color: t.ok }}>{msg}</Text>}
         <Button label={mode === 'forgot' ? tr('sendLink') : title} onPress={submit} disabled={busy || !email || (mode !== 'forgot' && pw.length < 6)} />
         {mode === 'signin' && <Text onPress={() => router.push('/auth/forgot')} style={{ fontFamily: font.s, fontSize: 14, color: t.vtext, textAlign: 'center' }}>{tr('forgot')}</Text>}
-        {mode !== 'forgot' && <Text onPress={() => router.replace(mode === 'signin' ? '/auth/signup' : '/auth')} style={{ fontFamily: font.s, fontSize: 14, color: t.muted, textAlign: 'center' }}>
+        {mode !== 'forgot' && <Text onPress={() => (onAuthed ? setMode(mode === 'signin' ? 'signup' : 'signin') : router.replace(mode === 'signin' ? '/auth/signup' : '/auth'))} style={{ fontFamily: font.s, fontSize: 14, color: t.muted, textAlign: 'center' }}>
           {mode === 'signin' ? tr('noAccount') : tr('haveAccount')} <Text style={{ color: t.vtext, fontFamily: font.b }}>{mode === 'signin' ? tr('signUp') : tr('signIn')}</Text></Text>}
-        <Text onPress={() => router.dismissAll()} style={{ fontFamily: font.s, fontSize: 14, color: t.muted, textAlign: 'center', marginTop: 8 }}>{tr('continueGuest')}</Text>
+        <Text onPress={() => (onGuest ? onGuest() : router.dismissAll())} style={{ fontFamily: font.s, fontSize: 14, color: t.muted, textAlign: 'center', marginTop: 8 }}>{tr('continueGuest')}</Text>
       </ScrollView>
     </KeyboardAvoidingView>
   );

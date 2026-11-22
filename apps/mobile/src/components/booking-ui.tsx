@@ -60,3 +60,8 @@ export function fmtDur(min: number) {
   return [h ? `${h} saat` : '', m ? `${m} dəq` : ''].filter(Boolean).join(' ') || '0 dəq';
 }
 export const fmtPrice = (n: number | null | undefined) => (n == null ? '' : `${Math.round(n)} ₼`);
+
+/** Replaces {key} placeholders in an i18n string. */
+export const fill = (s: string, v: Record<string, string>) => s.replace(/\{(\w+)\}/g, (_, k) => v[k] ?? '');
+/** Adds minutes to an HH:mm string. */
+export const addMin = (hm: string, m: number) => { const [h, mi] = hm.split(':').map(Number); const x = h * 60 + mi + m; return `${String(Math.floor(x / 60) % 24).padStart(2, '0')}:${String(x % 60).padStart(2, '0')}`; };

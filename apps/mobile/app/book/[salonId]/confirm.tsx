@@ -1,0 +1,145 @@
+import React, { useEffect, useState } from 'react';
+import { ScrollView, Text, TextInput, View } from 'react-native';
+import { router, useLocalSearchParams } from 'expo-router';
+import { Image } from 'expo-image';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useTheme } from '@/theme/ThemeContext';
+import { useI18n } from '@/i18n';
+import { Icon } from '@/components/Icon';
+import { AuthForm } from '@/components/AuthForm';
+import { Button, Photo, Ring } from '@/components/ui';
+import { BookNav, Steps, addMin, dateLabel, fill, fmtDur, fmtPrice } from '@/components/booking-ui';
+import { ApiError, basketSlots, createBooking, type BasketSlot } from '@/lib/api-booking';
+import { useBooking } from '@/lib/booking-state';
+import { getSession, onSession } from '@/lib/session';
+import { font } from '@/theme/tokens';
+
+/** F08 (sign-in inside the booking), F09 (ticket) and F21 (time taken meanwhile). */
+export default function Confirm() {
+  const { salonId = '' } = useLocalSearchParams<{ salonId: string }>();
+  const { t } = useTheme(); const { t: tr } = useI18n(); const ins = useSafeAreaInsets();
+  const bk = useBooking();
+  const [sess, setSess] = useState(getSession());
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const [held, setHeld] = useState<BasketSlot[] | null>(null);
+
+  useEffect(() => onSession(setSess), []);
+  useEffect(() => {
+    if (!bk.services.length) router.replace(`/book/${salonId}` as any);
+    else if (!bk.time) router.replace(`/book/${salonId}/time` as any);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const mins = bk.services.reduce((a, s) => a + s.durationMinutes, 0);
+  const price = bk.services.reduce((a, s) => a + (s.price ?? 0), 0);
+  const start = bk.time ?? '';
+  const end = addMin(start, mins);
+  const items = bk.services.map((s) => ({ serviceId: s.id, staffId: bk.staffId }));
+
+  if (!sess) {
+    return <AuthForm mode="signin" intro={tr('bkAuthIntro')} onAuthed={() => {}} onGuest={() => router.back()} />;
+  }
+
+  const submit = async () => {
+    if (busy || !bk.date || !bk.time) return;
+    setBusy(true); setErr(null);
+    try {
+      await createBooking(sess.token, { salonId, date: bk.date, time: bk.time, items, notes: note.trim() || undefined });
+      router.replace({ pathname: '/book/success', params: { salon: bk.salon?.name ?? '', date: bk.date, time: bk.time, staff: bk.staffName ?? '', total: String(price) } } as any);
+    } catch (e) {
+      if (e instanceof ApiError && (e.status === 409 || e.status === 422) && bk.date) {
+        setHeld(await basketSlots(salonId, bk.date, items));
+      } else setErr(tr('error'));
+    } finally { setBusy(false); }
+  };
+
+  const others = (held ?? []).filter((s) => s.startTime !== start).slice(0, 3);
+
+  return (
+    <View style={{ flex: 1, backgroundColor: t.canvas }}>
+      <ScrollView contentContainerStyle={{ paddingTop: ins.top + 10, paddingHorizontal: 16, paddingBottom: 130 }} showsVerticalScrollIndicator={false}>
+        <BookNav title={tr('bkConfirmTitle')} sub={tr('bkLastStep')} />
+        <Steps done={3} />
+        <View style={{ backgroundColor: t.surface, borderRadius: 28, overflow: 'hidden', borderWidth: 1, borderColor: t.line }}>
+          <View style={{ backgroundColor: t.violet, padding: 16, flexDirection: 'row', gap: 12, alignItems: 'center' }}>
+            <Photo uri={bk.salon?.logoUrl ?? bk.salon?.coverUrl} name={bk.salon?.name ?? ''} w={92} style={{ width: 46, height: 46, borderRadius: 23, borderWidth: 2, borderColor: '#fff' }} />
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontFamily: font.b, fontSize: 16, color: '#fff' }}>{bk.salon?.name ?? ''}</Text>
+              <Text style={{ fontFamily: font.s, fontSize: 12.5, color: '#fff', opacity: 0.95, marginTop: 2 }}>{[bk.salon?.rating != null ? String(bk.salon.rating).replace('.', ',') : null, bk.salon?.address].filter(Boolean).join(' · ')}</Text>
+            </View>
+          </View>
+          <View style={{ flexDirection: 'row', gap: 12, paddingHorizontal: 18, paddingTop: 16, paddingBottom: 6 }}>
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontFamily: font.s, fontSize: 11.5, color: t.muted, textTransform: 'uppercase', letterSpacing: 0.6 }}>{tr('bkDate')}</Text>
+              <Text style={{ fontFamily: font.b, fontSize: 18, color: t.ink, letterSpacing: -0.3 }}>{bk.date ? dateLabel(bk.date) : ''}</Text>
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontFamily: font.s, fontSize: 11.5, color: t.muted, textTransform: 'uppercase', letterSpacing: 0.6 }}>{tr('bkTime')}</Text>
+              <Text style={{ fontFamily: font.b, fontSize: 18, color: t.ink, letterSpacing: -0.3 }}>{`${start}–${end}`}</Text>
+            </View>
+          </View>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 18, paddingVertical: 10 }}>
+            <Ring uri={null} name={bk.staffName ?? ''} size={34} />
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontFamily: font.b, fontSize: 13.5, color: t.ink }}>{bk.staffName ?? tr('bkAnyStaff')}</Text>
+              <Text style={{ fontFamily: font.s, fontSize: 12, color: t.muted }}>{bk.services.map((s) => s.name).join(' · ')}</Text>
+            </View>
+          </View>
+          <View style={{ height: 1, borderTopWidth: 2, borderTopColor: t.line, borderStyle: 'dashed', marginVertical: 4 }} />
+          <View style={{ paddingHorizontal: 18, paddingVertical: 4 }}>
+            {bk.services.map((s) => (
+              <View key={s.id} style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 5 }}>
+                <Text style={{ fontFamily: font.s, fontSize: 14, color: t.ink }}>{s.name}</Text>
+                <Text style={{ fontFamily: font.s, fontSize: 14, color: t.ink }}>{fmtPrice(s.price)}</Text>
+              </View>
+            ))}
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', borderTopWidth: 1, borderTopColor: t.line, marginTop: 6, paddingTop: 10, paddingBottom: 6 }}>
+              <Text style={{ fontFamily: font.b, fontSize: 18, color: t.ink }}>{tr('bkTotal')}</Text>
+              <Text style={{ fontFamily: font.b, fontSize: 18, color: t.ink }}>{fmtPrice(price)}</Text>
+            </View>
+          </View>
+          <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center', margin: 8, marginHorizontal: 18, marginBottom: 18, padding: 12, borderRadius: 16, backgroundColor: t.oksoft }}>
+            <Icon name="wallet" size={20} color={t.ok} />
+            <Text style={{ flex: 1, fontFamily: font.s, fontSize: 13, lineHeight: 18, color: t.ok }}>{tr('bkPayAtSalon')}</Text>
+          </View>
+        </View>
+        <TextInput value={note} onChangeText={setNote} placeholder={tr('bkNote')} placeholderTextColor={t.muted} accessibilityLabel={tr('bkNote')} multiline
+          style={{ marginTop: 14, minHeight: 50, borderRadius: 16, backgroundColor: t.surface, borderWidth: 1, borderColor: t.line, paddingHorizontal: 16, paddingVertical: 14, fontFamily: font.s, fontSize: 14, color: t.ink }} />
+        <Text style={{ fontFamily: font.s, fontSize: 13, color: t.muted, marginTop: 12 }}>{`${sess.name} · ${sess.email}`}</Text>
+        <Text style={{ fontFamily: font.s, fontSize: 12.5, color: t.muted, marginTop: 4 }}>{fmtDur(mins)}</Text>
+      </ScrollView>
+
+      <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingTop: 12, paddingHorizontal: 16, paddingBottom: ins.bottom + 12, backgroundColor: t.surface, borderTopWidth: 1, borderTopColor: t.line }}>
+        {err ? <Text accessibilityRole="alert" style={{ fontFamily: font.s, fontSize: 13, color: t.gink, marginBottom: 8 }}>{err}</Text> : null}
+        <Button label={tr('bkBook')} onPress={submit} disabled={busy} style={{ width: '100%' }} />
+      </View>
+
+      {held && (
+        <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, top: 0, backgroundColor: 'rgba(20,14,36,.55)', justifyContent: 'flex-end' }}>
+          <View style={{ backgroundColor: t.canvas, borderTopLeftRadius: 32, borderTopRightRadius: 32, paddingHorizontal: 20, paddingTop: 10, paddingBottom: ins.bottom + 28 }}>
+            <View style={{ width: 40, height: 5, borderRadius: 3, backgroundColor: t.line, alignSelf: 'center', marginBottom: 16 }} />
+            <View style={{ width: 84, height: 84, borderRadius: 42, alignSelf: 'center', alignItems: 'center', justifyContent: 'center', backgroundColor: t.vsoft }}>
+              <Icon name="clock" size={38} color={t.vtext} />
+            </View>
+            <Text style={{ fontFamily: font.x, fontSize: 24, color: t.ink, textAlign: 'center', marginTop: 14 }}>{fill(tr('bkHeldTitle'), { t: start })}</Text>
+            <Text style={{ fontFamily: font.s, fontSize: 14.5, lineHeight: 20, color: t.muted, textAlign: 'center', marginTop: 8 }}>{tr('bkHeldText')}</Text>
+            {others.length > 0 && (
+              <View style={{ flexDirection: 'row', gap: 8, marginTop: 16 }}>
+                {others.map((s) => (
+                  <View key={s.startTime} style={{ flex: 1 }}>
+                    <Button kind="outline" size="md" label={s.startTime} onPress={() => { bk.patch({ time: s.startTime }); setHeld(null); }} style={{ width: '100%' }} />
+                  </View>
+                ))}
+              </View>
+            )}
+            <View style={{ marginTop: 14, gap: 10 }}>
+              {others[0] && <Button label={fill(tr('bkHeldCta'), { t: others[0].startTime })} onPress={() => { bk.patch({ time: others[0].startTime }); setHeld(null); }} style={{ width: '100%' }} />}
+              <Button kind="outline" label={tr('bkOtherDay')} onPress={() => router.replace(`/book/${salonId}/time` as any)} style={{ width: '100%' }} />
+            </View>
+          </View>
+        </View>
+      )}
+    </View>
+  );
+}

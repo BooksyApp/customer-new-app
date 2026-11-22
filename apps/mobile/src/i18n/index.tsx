@@ -53,6 +53,19 @@ const D: Record<string, Record<Lang, string>> = {
   bkPrevMonth: { az: 'Əvvəlki ay', en: 'Previous month', ru: 'Предыдущий месяц' },
   bkNextMonth: { az: 'Növbəti ay', en: 'Next month', ru: 'Следующий месяц' },
   bkClose: { az: 'Bağla', en: 'Close', ru: 'Закрыть' },
+  bkAuthIntro: { az: 'Rezerv üçün hesab lazımdır. Seçiminiz yadda qalır: daxil olduqdan sonra elə bu addıma qayıdırsınız.', en: 'An account is needed to book. Your choice is kept: you return to this step after signing in.', ru: 'Для записи нужен аккаунт. Выбор сохранится: после входа вы вернётесь на этот шаг.' },
+  bkConfirmTitle: { az: 'Təsdiq', en: 'Confirm', ru: 'Подтверждение' },
+  bkLastStep: { az: 'Son addım', en: 'Last step', ru: 'Последний шаг' },
+  bkDate: { az: 'Gün', en: 'Date', ru: 'Дата' },
+  bkTime: { az: 'Saat', en: 'Time', ru: 'Время' },
+  bkTotal: { az: 'Cəmi', en: 'Total', ru: 'Итого' },
+  bkPayAtSalon: { az: 'Ödəniş salonda, xidmətdən sonra. Tətbiqdə heç nə ödəmirsiniz.', en: 'Pay at the salon after the service. You pay nothing in the app.', ru: 'Оплата в салоне после услуги. В приложении ничего не платите.' },
+  bkNote: { az: 'Salona qeyd (istəyə görə)', en: 'Note for the salon (optional)', ru: 'Заметка для салона (необязательно)' },
+  bkBook: { az: 'Rezervi təsdiqlə', en: 'Confirm booking', ru: 'Подтвердить запись' },
+  bkHeldTitle: { az: '{t} az öncə tutuldu', en: '{t} was just taken', ru: '{t} только что заняли' },
+  bkHeldText: { az: 'Siz seçərkən başqası bu vaxta yazıldı. Xidmətlər və usta yadda qalıb, yalnız saatı dəyişin.', en: 'Someone booked this time while you were choosing. Your services and staff are kept; only the time changes.', ru: 'Пока вы выбирали, это время заняли. Услуги и мастер сохранены, поменяйте только время.' },
+  bkHeldCta: { az: '{t} ilə davam et', en: 'Continue with {t}', ru: 'Продолжить с {t}' },
+  bkOtherDay: { az: 'Başqa gün seç', en: 'Pick another day', ru: 'Выбрать другой день' },
 };
 const Ctx = createContext<{ lang: Lang; setLang: (l: Lang) => void; t: (k: string) => string }>({ lang: 'az', setLang: () => {}, t: (k) => k });
 export const useI18n = () => useContext(Ctx);

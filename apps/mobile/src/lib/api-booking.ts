@@ -47,11 +47,12 @@ export async function basketSlots(salonId: string, date: string, items: { servic
 }
 
 /** Books the visit. Guests never reach this: the confirm step needs a session. Pays at the salon. */
-export async function createBooking(token: string, p: { salonId: string; date: string; time: string; items: { serviceId: string; staffId: string | null }[] }) {
+export async function createBooking(token: string, p: { salonId: string; date: string; time: string; items: { serviceId: string; staffId: string | null }[]; notes?: string }) {
   if (MOCK) return { visitId: 'mock' };
   return request<{ visitId: string }>('/api/customer/bookings/basket', 'POST', {
     businessId: p.salonId, appointmentDate: p.date, startTime: p.time, paymentPreference: 'SALON',
     items: p.items.map((i) => (i.staffId ? { serviceId: i.serviceId, staffId: i.staffId } : { serviceId: i.serviceId })),
+    ...(p.notes ? { notes: p.notes } : {}),
   }, token);
 }
 
