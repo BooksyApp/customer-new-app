@@ -18,8 +18,19 @@ export const mockSalon: SalonBook = {
   ],
 };
 const TIMES = ['10:00', '11:15', '12:45', '13:30', '15:15', '16:00', '17:30', '19:00', '19:45'];
-export const mockSlots = (_date: string): BasketSlot[] => TIMES.map((startTime) => ({ startTime, endTime: startTime, items: [] }));
-export const mockBookings: Booking[] = [
+/** 'taken' mode offers only one slot, so the empty-slot path is reachable (F21). */
+export const mockSlots = (_date: string): BasketSlot[] => TIMES.filter((st) => mockMode() !== 'taken' || st === '15:15').map((startTime) => ({ startTime, endTime: startTime, items: [] }));
+/** Mock-only state switch for the web preview: localStorage 'booqi.mock' = today | empty | taken. Default is the frame data. */
+export const mockMode = (): string => { try { return (typeof localStorage !== 'undefined' && localStorage.getItem('booqi.mock')) || 'default'; } catch { return 'default'; } };
+export const mockBookings = (): Booking[] => {
+  const m = mockMode();
+  const all = mockBookingList;
+  if (m === 'empty') return [];
+  if (m === 'today') return [{ ...all[0], date: todayIso(), time: '15:15', endTime: '16:55' }, ...all.slice(1)];
+  return all;
+};
+const todayIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const mockBookingList: Booking[] = [
   { id: 'b0000000-0000-4000-8000-000000000001', serviceId: '0a1f0000-0000-4000-8000-000000000001', salonId: mockSalon.id, salonName: 'Mirvari Beauty Lounge', serviceName: 'Qıvrım kəsim + baxım', staffName: 'Nigar', date: '2026-11-25', time: '15:15', endTime: '16:55', status: 'BOOKED', price: 75, currency: 'AZN', coverUrl: null, address: 'Şərifzadə küç. 14', lateMinutes: null, cancelledBy: null },
   { id: 'b0000000-0000-4000-8000-000000000002', serviceId: '0a1f0000-0000-4000-8000-000000000001', salonId: 'c1d2e3f4-0000-4000-8000-000000000009', salonName: 'Lale Nail Bar', serviceName: 'Gel lak', staffName: null, date: '2026-12-01', time: '12:00', endTime: '13:00', status: 'BOOKED', price: 35, currency: 'AZN', coverUrl: null, address: null, lateMinutes: null, cancelledBy: null },
   { id: 'b0000000-0000-4000-8000-000000000003', serviceId: '0a1f0000-0000-4000-8000-000000000001', salonId: 'c1d2e3f4-0000-4000-8000-000000000010', salonName: 'Brow Studio Nur', serviceName: 'Qaş laminasiyası', staffName: 'Lamiyə', date: '2026-11-08', time: '11:00', endTime: '11:50', status: 'COMPLETED', price: 25, currency: 'AZN', coverUrl: null, address: null, lateMinutes: null, cancelledBy: null },

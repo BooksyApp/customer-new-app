@@ -141,6 +141,8 @@ function NextCard({ b, days }: { b: Booking; days: number }) {
       </View>
       <View style={{ flexDirection: 'row', gap: 8, marginTop: 14 }}>
         <Button kind="white" size="md" label={tr('bkRoute')} onPress={() => Linking.openURL(`https://maps.google.com/?q=${encodeURIComponent(b.address ?? b.salonName)}`).catch(() => {})} style={{ flex: 1 }} />
+        {/* Calendar write is not wired yet (expo-calendar is in deps, unused), so the action stays disabled as in F11. */}
+        <Button kind="outline" size="md" label="Təqvim" disabled onPress={() => {}} style={{ flex: 1 }} />
         <Button kind="outline" size="md" label={tr('bkCancel')} onPress={() => router.push(`/booking/${b.id}?sheet=cancel` as any)} style={{ flex: 1 }} />
       </View>
     </View>

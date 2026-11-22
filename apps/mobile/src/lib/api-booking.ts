@@ -70,7 +70,7 @@ const norm = (r: any): Booking => {
   };
 };
 export async function listBookings(token: string): Promise<Booking[]> {
-  if (MOCK) return mockBookings;
+  if (MOCK) return mockBookings();
   const rows = await request<any[]>('/api/customer/bookings', 'GET', undefined, token);
   return (Array.isArray(rows) ? rows : []).map(norm);
 }
