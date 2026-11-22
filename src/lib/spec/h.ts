@@ -12,6 +12,10 @@ export const chip = (t: string, href: string, icon?: string, on = "") => `<a cla
 export const stars = (n = 5, s = 14) => Array.from({ length: n }, () => `<svg class="ic icf star" style="width:${s}px;height:${s}px"><use href="#i-star"/></svg>`).join("");
 export const link = (href: string) => `<a href="${esc(href)}" aria-label="open"></a>`;
 
+/** Generators size cards like the frame being filled: set per root (mobile frames are smaller). */
+export let MOB = false;
+export const setMob = (b: boolean) => { MOB = b; };
+
 export type Card = { href: string; name: string; rating: number | null; count: number; meta: string; where: string; price: string; chips: string[]; photos: string[]; proof?: string | null; heart?: boolean; sponsored?: string; disc?: number | null; open?: string | null; closed?: string | null };
 
 const salonInfo = (c: Card) =>
@@ -32,18 +36,22 @@ export function salonCard(c: Card): string {
 
 /** spon_card(): one big photo + the only "Sponsorlu" badge on the site. */
 export function sponCard(c: Card, h = 210): string {
+  h = MOB ? 170 : h;
   return `<div class="sc"><div style="position:relative;height:${h}px">${c.photos[0] ? img(c.photos[0], c.name, "", "width:100%;height:100%;object-fit:cover") : `<div style="width:100%;height:100%;background:var(--mesh)"></div>`}` +
     `<span style="position:absolute;left:10px;top:10px"><span class="spb">${ic("info")}${esc(c.sponsored)}</span></span><span class="hrt" style="position:absolute;top:10px;right:10px;width:36px;height:36px;border-radius:50%;background:rgba(255,255,255,.92);color:#1d1730;display:flex;align-items:center;justify-content:center">${ic("heart")}</span></div>` +
     `<div class="bd"><div class="row sp gap8"><span class="nm ell">${esc(c.name)}</span>${c.rating ? `<span class="rt"><span class="star">★</span> ${c.rating.toFixed(1).replace(".", ",")} <small>(${c.count})</small></span>` : ""}</div>${salonInfo(c)}</div>${link(c.href)}</div>`;
 }
 
-export const campCard = (c: Card, h = 200) =>
+export const campCard = (c: Card, h = 200) => campHtml(c, MOB ? 150 : h);
+const campHtml = (c: Card, h: number) =>
   `<div class="sc"><div style="position:relative;height:${h}px">${c.photos[0] ? img(c.photos[0], c.name, "", "width:100%;height:100%;object-fit:cover") : `<div style="width:100%;height:100%;background:var(--mesh)"></div>`}<span class="dtag">−${c.disc}%</span>${c.proof ? `<span class="sticker" style="position:absolute;right:10px;bottom:10px;height:26px;font-size:12px">${ic("clock")}${esc(c.proof)}</span>` : ""}</div>` +
   `<div class="bd"><span class="nm">${esc(c.name)}</span><div class="sm t-m b7">${esc(c.meta)}</div>${c.price ? `<div class="row gap8" style="margin-top:8px"><b style="font-size:20px;color:var(--gink)">${esc(c.price)}</b></div>` : ""}</div>${link(c.href)}</div>`;
 
-export const topRow = (i: number, c: Card) =>
-  `<div class="card row gap16" style="padding:12px 16px 12px 12px;position:relative"><span class="rk">${i}</span>${c.photos[0] ? img(c.photos[0], "", "", "width:64px;height:64px;border-radius:16px;object-fit:cover") : `<span style="width:64px;height:64px;border-radius:16px;background:var(--mesh);display:block"></span>`}` +
-  `<div style="flex:1;min-width:0"><b class="ell" style="display:block;font-size:16px">${esc(c.name)}</b><div class="sm t-m b7">${esc(c.where)} · ${c.count}</div></div><span class="b8" style="font-size:18px"><span class="star">★</span> ${c.rating?.toFixed(1).replace(".", ",")}</span>${link(c.href)}</div>`;
+export const topRow = (i: number, c: Card) => {
+  const z = MOB ? 48 : 64;
+  return `<div class="card row gap16" style="padding:${MOB ? "10px" : "12px 16px 12px 12px"}"><span class="rk">${i}</span>${c.photos[0] ? img(c.photos[0], "", "", `width:${z}px;height:${z}px;border-radius:16px;object-fit:cover`) : `<span style="width:${z}px;height:${z}px;border-radius:16px;background:var(--mesh);display:block"></span>`}` +
+    `<div style="flex:1;min-width:0"><b class="ell" style="display:block;font-size:16px">${esc(c.name)}</b><div class="sm t-m b7">${esc(c.where)}</div></div><span class="b8" style="font-size:18px"><span class="star">★</span> ${c.rating?.toFixed(1).replace(".", ",")}</span></div>`;
+};
 
 export const recCard = (c: Card, why: string, h = 340) =>
   `<div class="look" style="height:${h}px">${img(c.photos[0] ?? "p7755209", c.name)}<span class="hrt">${ic("heart")}</span><span class="sticker" style="background:rgba(255,255,255,.92)">${ic("spark")}${esc(why)}</span>` +

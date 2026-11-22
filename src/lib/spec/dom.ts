@@ -1,3 +1,4 @@
+import { USE_MOCKS } from "@/lib/mocks";
 /** Small DOM helpers shared by the live-data modules. They only set text, images and data-go / data-act hooks; spec markup and classes stay. */
 export const own = (e: Element) => Array.from(e.childNodes).filter((n) => n.nodeType === 3).map((n) => n.textContent).join("").trim();
 export const txt = (e: Element) => (e.textContent ?? "").replace(/\s+/g, " ").trim();
@@ -31,6 +32,7 @@ export function fillCards(nodes: HTMLElement[], sel: string, html: string[]): HT
   const out: HTMLElement[] = [];
   cards.forEach((c, i) => {
     if (i < html.length) { const t = document.createElement("template"); t.innerHTML = html[i].trim(); const el = t.content.firstElementChild as HTMLElement; c.replaceWith(el); out.push(el); return; }
+    if (USE_MOCKS) return; // frame's own sample card stays so the section keeps its shape
     const w = c.parentElement;
     if (w && !nodes.includes(w) && w.querySelectorAll(sel).length === 1 && w.children.length === 1) w.remove(); else c.remove();
   });

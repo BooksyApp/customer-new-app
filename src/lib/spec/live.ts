@@ -7,7 +7,7 @@ import { api, assetUrl, salonPath, type Look, type PublicSalon } from "@/lib/api
 import { realCover } from "@/lib/format";
 import { USE_MOCKS } from "@/lib/mocks";
 import { act, cur, emptyCard, fanEmpty, fillBox, fillCards, fmt, go, hide, hideSec, km, own, section, txt } from "./dom";
-import { campCard, esc, ic, salonCard, sponCard, topRow, type Card } from "./h";
+import { campCard, esc, ic, salonCard, setMob, sponCard, topRow, type Card } from "./h";
 
 export type Ctx = {
   id: string;
@@ -111,6 +111,7 @@ async function home(ctx: Ctx) {
   const up = books.filter((b) => !["CANCELLED", "COMPLETED", "NO_SHOW"].includes(b.status) && new Date(b.endAt).getTime() > Date.now()).sort((a, b) => a.startAt.localeCompare(b.startAt));
   const past = books.filter((b) => b.status === "COMPLETED");
   for (const r of ctx.roots) {
+    setMob(!!r.closest(".mob"));
     // greeting
     r.querySelectorAll<HTMLElement>(".t-m.b7, .hello small").forEach((e) => { if (/^Salam/.test(txt(e))) e.textContent = ctx.name ? `Salam, ${ctx.name.split(" ")[0]}` : "Salam"; });
     // next visit + rebook
