@@ -1,0 +1,190 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
+import { router, useLocalSearchParams } from 'expo-router';
+import { Image } from 'expo-image';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useTheme } from '@/theme/ThemeContext';
+import { useI18n } from '@/i18n';
+import { Icon } from '@/components/Icon';
+import { Button, Ring } from '@/components/ui';
+import { BookNav, Steps, dateLabel, dayLong, dayShort, fmtDur, fmtPrice, isoDate, monthName, parseIso } from '@/components/booking-ui';
+import { basketSlots, type BasketSlot, type BookStaff } from '@/lib/api-booking';
+import { useBooking } from '@/lib/booking-state';
+import { font } from '@/theme/tokens';
+
+const DAYS = 6;
+const slotsKey = (s: BasketSlot) => s.startTime;
+const group = (time: string) => { const h = Number(time.slice(0, 2)); return h < 12 ? 'morning' : h < 17 ? 'day' : 'evening'; };
+
+/** F20: month view for a date outside the six-day strip. Past days are closed. */
+function CalendarSheet({ open, value, onPick, onClose }: { open: boolean; value: string; onPick: (iso: string) => void; onClose: () => void }) {
+  const { t } = useTheme(); const { t: tr } = useI18n(); const ins = useSafeAreaInsets();
+  const today = useMemo(() => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; }, []);
+  const [month, setMonth] = useState(() => parseIso(value));
+  const [sel, setSel] = useState(value);
+  useEffect(() => { if (open) { setSel(value); setMonth(parseIso(value)); } }, [open, value]);
+  const first = new Date(month.getFullYear(), month.getMonth(), 1);
+  const lead = (first.getDay() + 6) % 7; // Monday first
+  const count = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
+  const cells: (Date | null)[] = [...Array(lead).fill(null), ...Array.from({ length: count }, (_, i) => new Date(month.getFullYear(), month.getMonth(), i + 1))];
+  const dn = ['B.e.', 'Ç.a.', 'Ç.', 'C.a.', 'C.', 'Ş.', 'B.'];
+  return (
+    <Modal visible={open} transparent animationType="fade" onRequestClose={onClose}>
+      <Pressable onPress={onClose} style={{ flex: 1, backgroundColor: 'rgba(20,14,36,.55)' }} accessibilityLabel={tr('bkClose')} />
+      <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: t.canvas, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingTop: 10, paddingHorizontal: 18, paddingBottom: ins.bottom + 24 }}>
+        <View style={{ width: 40, height: 5, borderRadius: 3, backgroundColor: t.line, alignSelf: 'center', marginBottom: 16 }} />
+        <Text style={{ fontFamily: font.x, fontSize: 22, color: t.ink }}>{tr('bkPickDay')}</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 14, marginBottom: 8 }}>
+          <Pressable onPress={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))} accessibilityRole="button" accessibilityLabel={tr('bkPrevMonth')} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
+            <Icon name="back" size={16} color={t.ink} />
+          </Pressable>
+          <Text style={{ fontFamily: font.b, fontSize: 17, color: t.ink }}>{`${monthName(month)} ${month.getFullYear()}`}</Text>
+          <Pressable onPress={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))} accessibilityRole="button" accessibilityLabel={tr('bkNextMonth')} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
+            <Icon name="chev" size={16} color={t.ink} />
+          </Pressable>
+        </View>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
+          {dn.map((d) => <Text key={d} style={{ width: `${100 / 7}%`, textAlign: 'center', fontFamily: font.b, fontSize: 11.5, color: t.muted, paddingVertical: 4 }}>{d}</Text>)}
+          {cells.map((d, i) => {
+            if (!d) return <View key={`e${i}`} style={{ width: `${100 / 7}%`, height: 44 }} />;
+            const iso = isoDate(d); const past = d < today; const on = iso === sel;
+            return (
+              <Pressable key={iso} disabled={past} onPress={() => setSel(iso)} accessibilityRole="button" accessibilityState={{ selected: on, disabled: past }} accessibilityLabel={iso}
+                style={{ width: `${100 / 7}%`, height: 44, alignItems: 'center', justifyContent: 'center' }}>
+                <View style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? t.violet : 'transparent', borderWidth: on || past ? 0 : 0 }}>
+                  <Text style={{ fontFamily: on ? font.b : font.s, fontSize: 15, color: on ? '#fff' : past ? t.ink3 : t.ink, textDecorationLine: past ? 'line-through' : 'none' }}>{d.getDate()}</Text>
+                </View>
+              </Pressable>
+            );
+          })}
+        </View>
+        <View style={{ marginTop: 16 }}>
+          <Button label={`${dateLabel(sel)} · ${tr('bkSeeTimes')}`} onPress={() => { onPick(sel); onClose(); }} style={{ width: '100%' }} />
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+/** F07: master, day and time. */
+export default function TimeStep() {
+  const { salonId = '' } = useLocalSearchParams<{ salonId: string }>();
+  const { t } = useTheme(); const { t: tr } = useI18n(); const ins = useSafeAreaInsets();
+  const bk = useBooking();
+  const [slots, setSlots] = useState<BasketSlot[] | null>(null);
+  const [cal, setCal] = useState(false);
+  const today = useMemo(() => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; }, []);
+  const strip = useMemo(() => Array.from({ length: DAYS }, (_, i) => isoDate(new Date(today.getFullYear(), today.getMonth(), today.getDate() + i))), [today]);
+  const date = bk.date ?? strip[0];
+  const mins = bk.services.reduce((a, s) => a + s.durationMinutes, 0);
+  const staff = useMemo<BookStaff[]>(() => (bk.salon?.staff ?? []).filter((p) => !p.serviceIds.length || bk.services.every((s) => p.serviceIds.includes(s.id))), [bk.salon, bk.services]);
+
+  useEffect(() => { if (!bk.services.length) router.replace(`/book/${salonId}` as any); }, [bk.services.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!bk.date) bk.patch({ date: strip[0] }); }, [strip]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    let live = true; setSlots(null);
+    basketSlots(salonId, date, bk.services.map((s) => ({ serviceId: s.id, staffId: bk.staffId }))).then((r) => live && setSlots(r));
+    return () => { live = false; };
+  }, [salonId, date, bk.staffId, bk.services]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const groups = useMemo(() => {
+    const g: Record<string, BasketSlot[]> = { morning: [], day: [], evening: [] };
+    (slots ?? []).forEach((s) => g[group(s.startTime)].push(s));
+    return g;
+  }, [slots]);
+  const chosen = (slots ?? []).find((s) => s.startTime === bk.time) ?? null;
+  const pickTime = (s: BasketSlot) => bk.patch({ time: s.startTime, staffName: bk.staffId ? bk.staffName : (s.items[0]?.staffName ?? null) });
+  const pickStaff = (p: BookStaff | null) => bk.patch({ staffId: p?.id ?? null, staffName: p?.name ?? null, time: null });
+  const pickDate = (iso: string) => bk.patch({ date: iso, time: null });
+  const endOf = (s: BasketSlot) => s.endTime;
+
+  const renderGroup = (key: 'morning' | 'day' | 'evening', label: string) => groups[key].length === 0 ? null : (
+    <View key={key}>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 14, marginBottom: 8 }}>
+        <Text style={{ fontFamily: font.s, fontSize: 13, color: t.muted }}>{label}</Text>
+        <Text style={{ fontFamily: font.s, fontSize: 13, color: t.muted }}>{`${groups[key].length} ${tr('bkFreeTimes')}`}</Text>
+      </View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        {groups[key].map((s) => {
+          const on = chosen != null && slotsKey(chosen) === slotsKey(s);
+          return (
+            <Pressable key={s.startTime} onPress={() => pickTime(s)} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={s.startTime}
+              style={{ width: '23.5%', height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? t.violet : t.surface, borderWidth: on ? 0 : 1, borderColor: t.line }}>
+              <Text style={{ fontFamily: font.b, fontSize: 15, color: on ? '#fff' : t.ink }}>{s.startTime}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
+  );
+
+  return (
+    <View style={{ flex: 1, backgroundColor: t.canvas }}>
+      <ScrollView contentContainerStyle={{ paddingTop: ins.top + 10, paddingHorizontal: 16, paddingBottom: 150 }} showsVerticalScrollIndicator={false}>
+        <BookNav title={tr('bkTimeAndStaff')} sub={`${bk.services.length} ${tr('bkServicesCount')} · ${fmtDur(mins)}`} />
+        <Steps done={2} />
+        <Text style={{ fontFamily: font.b, fontSize: 16, color: t.ink, marginBottom: 10 }}>{tr('bkWho')}</Text>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -16 }} contentContainerStyle={{ paddingHorizontal: 16, gap: 10, paddingVertical: 4 }}>
+          <Pressable onPress={() => pickStaff(null)} accessibilityRole="button" accessibilityState={{ selected: bk.staffId == null }} style={{ width: 66, alignItems: 'center' }}>
+            <View style={{ width: 62, height: 62, borderRadius: 31, backgroundColor: t.vsoft, alignItems: 'center', justifyContent: 'center', marginBottom: 6, borderWidth: bk.staffId == null ? 2 : 0, borderColor: t.violet }}>
+              <Icon name="spark" size={24} color={t.violet} />
+            </View>
+            <Text style={{ fontFamily: font.b, fontSize: 12.5, color: t.ink }}>{tr('bkAnyStaff')}</Text>
+            <Text style={{ fontFamily: font.s, fontSize: 11, color: t.muted }}>{tr('bkFastest')}</Text>
+          </Pressable>
+          {staff.map((p) => {
+            const on = bk.staffId === p.id;
+            return (
+              <Pressable key={p.id} onPress={() => pickStaff(p)} accessibilityRole="button" accessibilityLabel={p.name} accessibilityState={{ selected: on }} style={{ width: 66, alignItems: 'center' }}>
+                <Ring uri={p.avatarUrl} name={p.name} size={56} seen={!on} />
+                <Text numberOfLines={1} style={{ fontFamily: font.b, fontSize: 12.5, color: t.ink, marginTop: 6 }}>{p.name}</Text>
+                {p.rating != null && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}><Icon name="star" size={11} color={t.star} filled /><Text style={{ fontFamily: font.s, fontSize: 11, color: t.muted }}>{String(p.rating).replace('.', ',')}</Text></View>}
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 16, marginBottom: 10 }}>
+          <Text style={{ fontFamily: font.b, fontSize: 16, color: t.ink }}>{tr('bkWhichDay')}</Text>
+          <Pressable onPress={() => setCal(true)} accessibilityRole="button" accessibilityLabel={tr('bkPickDay')} style={{ minHeight: 44, justifyContent: 'center' }}>
+            <Text style={{ fontFamily: font.s, fontSize: 13, color: t.muted }}>{monthName(parseIso(date))}</Text>
+          </Pressable>
+        </View>
+        <View style={{ flexDirection: 'row', gap: 7 }}>
+          {strip.map((iso) => {
+            const on = iso === date; const d = parseIso(iso);
+            return (
+              <Pressable key={iso} onPress={() => pickDate(iso)} accessibilityRole="button" accessibilityLabel={dayLong(iso)} accessibilityState={{ selected: on }}
+                style={{ flex: 1, height: 70, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? t.ink : t.surface, borderWidth: on ? 0 : 1, borderColor: t.line }}>
+                <Text style={{ fontFamily: font.s, fontSize: 11.5, color: on ? t.line : t.muted }}>{dayShort(iso)}</Text>
+                <Text style={{ fontFamily: font.x, fontSize: 18, color: on ? '#fff' : t.ink, lineHeight: 22 }}>{d.getDate()}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+
+        {slots === null ? (
+          <Text style={{ fontFamily: font.s, fontSize: 14, color: t.muted, marginTop: 20 }}>{tr('bkLoading')}</Text>
+        ) : slots.length === 0 ? (
+          <Text style={{ fontFamily: font.s, fontSize: 14, color: t.muted, marginTop: 20 }}>{tr('bkNoSlots')}</Text>
+        ) : (
+          <>
+            {renderGroup('morning', tr('bkMorning'))}
+            {renderGroup('day', tr('bkDay'))}
+            {renderGroup('evening', tr('bkEvening'))}
+          </>
+        )}
+      </ScrollView>
+
+      <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 112 + ins.bottom, paddingTop: 12, paddingHorizontal: 16, backgroundColor: t.surface, borderTopWidth: 1, borderTopColor: t.line, flexDirection: 'row', alignItems: 'flex-start', gap: 12 }}>
+        <View style={{ flex: 1 }}>
+          <Text style={{ fontFamily: font.b, fontSize: 15, color: t.ink }}>{chosen ? `${dateLabel(date)}, ${chosen.startTime}` : dateLabel(date)}</Text>
+          <Text style={{ fontFamily: font.s, fontSize: 12.5, color: t.muted, marginTop: 2 }}>{chosen ? [bk.staffName, `${chosen.startTime}–${endOf(chosen)}`, fmtPrice(bk.services.reduce((a, s) => a + (s.price ?? 0), 0))].filter(Boolean).join(' · ') : tr('bkPickTime')}</Text>
+        </View>
+        <Button label={tr('bkContinue')} disabled={!chosen} onPress={() => router.push(`/book/${salonId}/confirm` as any)} style={{ height: 52 }} />
+      </View>
+
+      <CalendarSheet open={cal} value={date} onPick={pickDate} onClose={() => setCal(false)} />
+    </View>
+  );
+}

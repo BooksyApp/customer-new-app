@@ -20,7 +20,7 @@ export default function Services() {
   const [cat, setCat] = useState<string | null>(null);
 
   useEffect(() => { bk.start(salonId); }, [salonId]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { let live = true; setSalon(undefined); salonProfile(salonId).then((s) => live && setSalon(s)); return () => { live = false; }; }, [salonId]);
+  useEffect(() => { let live = true; setSalon(undefined); salonProfile(salonId).then((s) => { if (live) { setSalon(s); bk.patch({ salon: s }); } }); return () => { live = false; }; }, [salonId]);
 
   const cats = useMemo(() => Array.from(new Set((salon?.services ?? []).map((s) => s.category).filter(Boolean) as string[])), [salon]);
   const active = cat ?? cats[0] ?? null;
