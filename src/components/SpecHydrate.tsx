@@ -14,13 +14,13 @@ const LIVE = new Set(["W01", "W24", "W02", "W03", "W04", "SAVED"]);
 const BOOK = new Set(["W12", "W13", "W19"]);
 const CHIPF: [RegExp, string][] = [[/Bu gün/, "today"], [/4,5/, "rating"], [/Yaxında/, "near"], [/^Qiymət/, "price"], [/İndi açıq/, "open"]];
 
-const NAV = ["/", "/search", "/looks", "/bookings", "/me"];
+const NAV = ["/", "/search", "/feed", "/bookings", "/me"];
 /** Visible label -> route. Only navigation is attached; markup and classes of the spec frame are never touched. */
 const TEXT: Record<string, string> = {
   "Daxil ol": "/signin", "Biznes üçün": "/for-business", "Hesab yarat": "/signin?mode=up", "Rezervlərimə bax": "/bookings", "Kəşfə qayıt": "/", "Hamısı": "/search", "Hamısına bax": "/search",
   "Şifrəni unutdum": "/forgot-password", "Bağla": "/", "Axtarışa qayıt": "/search", "Ana səhifə": "/", "Kəşfə başla": "/search",
   // footer + me + bookings
-  "Salon tap": "/search", "Görünüşlər": "/looks", "Rezervlərim": "/bookings", "Hədiyyə kartları": "/gift", "Hədiyyə kartlarım": "/gift", "Kart al": "/gift", "Kömək mərkəzi": "/help", "Dəstəyə yaz": "/help", "Dəstək": "/help", "Mesajlar": "/help",
+  "Salon tap": "/search", "Görünüşlər": "/feed", "Rezervlərim": "/bookings", "Hədiyyə kartları": "/gift", "Hədiyyə kartlarım": "/gift", "Kart al": "/gift", "Kömək mərkəzi": "/help", "Dəstəyə yaz": "/help", "Dəstək": "/help", "Mesajlar": "/help",
   "Saxlanılanlar": "/me/saved", "Sevimli salonlar": "/me/saved", "Hamısı · 5": "/me/saved", "Yenidən yazıl": "/search", "Foto ilə rəy": "/bookings", "Rezerv et": "/search", "Salon aç": "/for-business", "Qeydiyyat": "/for-business",
   "Gecikirəm": "/bookings/current", "Vaxtı dəyiş": "/bookings/current", "Ləğv et": "/bookings/current", "Təqvim": "/bookings", "Biznes girişi": "/for-business", "Salonunu əlavə et": "/for-business", "Salon əlavə et": "/for-business", "Şərtlər": "/legal/terms", "Məxfilik": "/legal/privacy", "Cookie-lər": "/legal/privacy", "← Kəşfə qayıt": "/", "Yenidən yoxla": "/",
 };

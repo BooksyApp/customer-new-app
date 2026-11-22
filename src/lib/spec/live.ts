@@ -5,6 +5,7 @@
  */
 import { api, assetUrl, salonPath, type Look, type PublicSalon } from "@/lib/api";
 import { realCover } from "@/lib/format";
+import { openStory } from "@/components/StoryViewer";
 import { USE_MOCKS } from "@/lib/mocks";
 import { act, azDate, cur, emptyCard, fanEmpty, fillBox, fillCards, fmt, go, hide, hideSec, km, own, section, txt } from "./dom";
 import { campCard, esc, ic, salonCard, searchCard, setMob, sponCard, topRow, type Card } from "./h";
@@ -86,8 +87,11 @@ async function stories(ctx: Ctx) {
         const im = realCover(s.coverUrl);
         const el = document.createElement("div"); el.className = "story";
         el.innerHTML = `<div class="ring${s.seenByMe ? " seen" : ""}">${im ? `<img src="${esc(im)}" alt="">` : `<span style="width:62px;height:62px">${esc(s.name.charAt(0))}</span>`}</div><span class="n ell">${esc(s.name)}</span>`;
-        go(el, `/salon/${encodeURIComponent(s.salonSlug || s.salonId)}`);
-        if (ctx.token) el.addEventListener("click", () => { el.querySelector(".ring")?.classList.add("seen"); void api.storySeen(ctx.token!, s.salonId); });
+        el.setAttribute("data-sid", s.salonId); el.setAttribute("tabindex", "0"); el.setAttribute("role", "button"); el.style.cursor = "pointer";
+        const idx = rows.indexOf(s);
+        el.addEventListener("click", () => openStory({ rings: rows.slice(0, max), index: idx }));
+        el.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openStory({ rings: rows.slice(0, max), index: idx }); } });
+        window.addEventListener("booqi:story-seen", (e) => { if ((e as CustomEvent<string>).detail === s.salonId) el.querySelector(".ring")?.classList.add("seen"); });
         box.append(el);
       });
       if (own0) go(own0, "/looks");
