@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ScrollView, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -32,6 +32,7 @@ export default function Confirm() {
   const [err, setErr] = useState<string | null>(null);
   const [held, setHeld] = useState<BasketSlot[] | null>(null);
   const [assigned, setAssigned] = useState<BasketSlot | null>(null);
+  const [heldPick, setHeldPick] = useState<string | null>(null);
 
   useEffect(() => onSession(setSess), []);
   useEffect(() => {
@@ -61,12 +62,14 @@ export default function Confirm() {
       router.replace({ pathname: '/book/success', params: { salon: bk.salon?.name ?? '', date: bk.date, time: bk.time, staff: bk.staffName ?? '', total: String(price), services: bk.services.map((x) => x.name).join(' · ') } } as any);
     } catch (e) {
       if (e instanceof ApiError && (e.status === 409 || e.status === 422) && bk.date) {
+        setHeldPick(null);
         setHeld(await basketSlots(salonId, bk.date, items));
       } else setErr(tr('error'));
     } finally { setBusy(false); }
   };
 
-  const others = (held ?? []).filter((s) => s.startTime !== start).slice(0, 3);
+  const others = (held ?? []).filter((s) => s.startTime > start).slice(0, 3);
+  const sel = heldPick ?? others[0]?.startTime ?? null;
 
   return (
     <View style={{ flex: 1, backgroundColor: t.canvas }}>
@@ -168,17 +171,35 @@ export default function Confirm() {
             </View>
             <Text style={{ fontFamily: font.x, fontSize: 24, color: t.ink, textAlign: 'center', marginTop: 14 }}>{fill(tr('bkHeldTitle'), { t: start })}</Text>
             <Text style={{ fontFamily: font.s, fontSize: 14.5, lineHeight: 20, color: t.muted, textAlign: 'center', marginTop: 8 }}>{tr('bkHeldText')}</Text>
-            {others.length > 0 && (
-              <View style={{ flexDirection: 'row', gap: 8, marginTop: 16 }}>
-                {others.map((s) => (
-                  <View key={s.startTime} style={{ flex: 1 }}>
-                    <Button kind="outline" size="md" label={s.startTime} onPress={() => { bk.patch({ time: s.startTime }); setHeld(null); }} style={{ width: '100%' }} />
-                  </View>
-                ))}
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, borderRadius: 16, backgroundColor: t.surface, marginTop: 16 }}>
+              <Ring uri={null} name={bk.staffName ?? bk.salon?.name ?? ''} size={52} />
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={{ fontFamily: font.b, fontSize: 14, color: t.ink }}>{`${bk.services.map((x) => x.name).join(' + ')} · ${fmtPrice(price)}`}</Text>
+                <Text style={{ fontFamily: font.s, fontSize: 12, lineHeight: 17, color: t.muted }}>{`${bk.staffName ?? tr('bkAnyStaff')} · ${bk.date ? dateLabel(bk.date) : ''}`}</Text>
               </View>
+              <View style={{ position: 'absolute', top: -11, right: 12, height: 24, paddingHorizontal: 10, borderRadius: 999, backgroundColor: '#1f9d5c', flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                <Icon name="check" size={12} color="#fff" />
+                <Text style={{ fontFamily: font.b, fontSize: 11.5, color: '#fff' }}>{FORM_SAVED}</Text>
+              </View>
+            </View>
+            {others.length > 0 && (
+              <>
+                <Text style={{ fontFamily: font.b, fontSize: 13, color: t.muted, marginTop: 16 }}>{tr('bkNearestFree')}</Text>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
+                  {others.map((s) => {
+                    const on = s.startTime === sel;
+                    return (
+                      <Pressable key={s.startTime} onPress={() => setHeldPick(s.startTime)} accessibilityRole="button" accessibilityState={{ selected: on }}
+                        style={{ width: '31.5%', height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 999, backgroundColor: on ? t.violet : t.surface, borderWidth: on ? 0 : 1, borderColor: t.line }}>
+                        <Text style={{ fontFamily: font.b, fontSize: 15, color: on ? '#fff' : t.ink }}>{s.startTime}</Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </>
             )}
             <View style={{ marginTop: 14, gap: 10 }}>
-              {others[0] && <Button label={fill(tr('bkHeldCta'), { t: others[0].startTime })} onPress={() => { bk.patch({ time: others[0].startTime }); setHeld(null); }} style={{ width: '100%' }} />}
+              {sel && <Button label={fill(tr('bkHeldCta'), { t: sel })} onPress={() => { bk.patch({ time: sel }); setHeld(null); }} style={{ width: '100%' }} />}
               <Button kind="outline" label={tr('bkOtherDay')} onPress={() => router.replace(`/book/${salonId}/time` as any)} style={{ width: '100%' }} />
             </View>
           </View>

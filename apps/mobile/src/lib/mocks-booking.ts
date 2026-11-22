@@ -1,3 +1,4 @@
+import { ApiError } from './api';
 import type { Booking, BasketSlot, BookingEta, SalonBook } from './api-booking';
 
 // Only used when EXPO_PUBLIC_USE_MOCKS=1.
@@ -18,8 +19,12 @@ export const mockSalon: SalonBook = {
   ],
 };
 const TIMES = ['10:00', '11:15', '12:45', '13:30', '15:15', '16:00', '17:30', '19:00', '19:45'];
-/** 'taken' mode offers only one slot, so the empty-slot path is reachable (F21). */
-export const mockSlots = (_date: string): BasketSlot[] => TIMES.filter((st) => mockMode() !== 'taken' || st === '15:15').map((startTime) => ({ startTime, endTime: startTime, items: [] }));
+/** 'taken' mode: 15:15 is offered until the first booking at it fails with 409 (F21), then it is gone. */
+let takenHit = false;
+export const mockSlots = (_date: string): BasketSlot[] => TIMES.filter((st) => mockMode() !== 'taken' || st !== '15:15' || !takenHit).map((startTime) => ({ startTime, endTime: startTime, items: [] }));
+export const mockCreate = (time: string) => {
+  if (mockMode() === 'taken' && time === '15:15' && !takenHit) { takenHit = true; throw new ApiError('Time taken', 409); }
+};
 /** Mock-only state switch for the web preview: localStorage 'booqi.mock' = today | empty | taken. Default is the frame data. */
 export const mockMode = (): string => { try { return (typeof localStorage !== 'undefined' && localStorage.getItem('booqi.mock')) || 'default'; } catch { return 'default'; } };
 export const mockBookings = (): Booking[] => {
