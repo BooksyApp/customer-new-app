@@ -1,0 +1,30 @@
+/** Azerbaijan has no DST since 2016: Asia/Baku is UTC+4 all year round. */
+const BAKU_OFFSET_MS = 4 * 3600_000;
+const bakuDay = (ms: number) => new Date(ms + BAKU_OFFSET_MS).toISOString().slice(0, 10);
+
+/** Salon-local today as YYYY-MM-DD. */
+export const bakuToday = () => bakuDay(Date.now());
+/** Salon-local tomorrow as YYYY-MM-DD. */
+export const bakuTomorrow = () => bakuDay(Date.now() + 86400_000);
+
+/** Money in the artifact style: `35 ₼`, decimal comma. */
+export const money = (v: number, currency?: string | null) => `${String(v).replace('.', ',')} ${!currency || currency === 'AZN' ? '₼' : currency}`;
+/** Distance in the artifact style: `0,8 km`. */
+export const km = (v: number) => `${v.toFixed(1).replace('.', ',')} km`;
+/** Duration in the artifact style: `1 saat 30 dəq`. */
+export function duration(min: number) {
+  const h = Math.floor(min / 60);
+  const m = min % 60;
+  if (h && m) return `${h} saat ${m} dəq`;
+  if (h) return `${h} saat`;
+  return `${m} dəq`;
+}
+/** `2026-11-23T14:30` -> `14:30`. */
+export const hhmm = (iso: string) => iso.slice(11, 16);
+/** Day label for a salon-local ISO time: `Bu gün`, `Sabah` or `DD.MM`. */
+export function dayLabel(iso: string) {
+  const d = iso.slice(0, 10);
+  if (d === bakuToday()) return 'Bu gün';
+  if (d === bakuTomorrow()) return 'Sabah';
+  return `${d.slice(8, 10)}.${d.slice(5, 7)}`;
+}
