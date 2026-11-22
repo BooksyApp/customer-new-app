@@ -1,8 +1,6 @@
-import { SpecPage } from "@/components/SpecPage";
-import desktop from "@/spec-html/W12.desktop.html";
-import mobile from "@/spec-html/W12.mobile.html";
+import { BookingsSwitch } from "@/components/BookingsSwitch";
 
-export const metadata = { title: "Rezervlər" };
+export const metadata = { title: "Rezervlər", robots: { index: false } };
 export default function Page() {
-  return <SpecPage id="W12" desktop={desktop} mobile={mobile} />;
+  return <BookingsSwitch />;
 }

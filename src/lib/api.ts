@@ -351,6 +351,17 @@ export type PublicSalon = {
   ratingScore?: number | null;
   /** The service matching the search text (`q`), with the price the customer pays. */
   matchedService?: { name: string; price: number; durationMinutes: number } | null;
+  /** Open right now (Asia/Baku hours, closures applied); null from an older server. */
+  openNow?: boolean | null;
+  /** "HH:mm": next opening when closed / closing time when open. */
+  opensAt?: string | null;
+  closesAt?: string | null;
+  /** Most booked services of the last 30 days (max 3). */
+  topServices?: string[];
+  /** Up to 3 photos: gallery, then approved looks (absolute URLs). */
+  photos?: string[];
+  /** Bookings of the last 7 days, not cancelled. */
+  weeklyBookings?: number;
 };
 
 export type PublicService = {
@@ -756,6 +767,12 @@ function normalizeSalon(raw: Record<string, unknown>): PublicSalon | null {
     timezone: str(raw?.timezone),
     ratingScore: num(raw?.ratingScore),
     matchedService: normalizeMatched(raw?.matchedService),
+    openNow: typeof raw?.openNow === "boolean" ? raw.openNow : null,
+    opensAt: str(raw?.opensAt),
+    closesAt: str(raw?.closesAt),
+    topServices: Array.isArray(raw?.topServices) ? (raw.topServices as unknown[]).map((x) => String(x)).filter(Boolean).slice(0, 3) : [],
+    photos: Array.isArray(raw?.photos) ? (raw.photos as unknown[]).map((x) => assetUrl(String(x))).filter((x): x is string => !!x).slice(0, 3) : [],
+    weeklyBookings: typeof raw?.weeklyBookings === "number" ? raw.weeklyBookings : 0,
   };
 }
 
@@ -1021,7 +1038,43 @@ export type BasketSlotsResult = {
   slots: { startTime: string; endTime: string; parallel: boolean; items: BasketSlotItem[] }[];
 };
 
+/** A real work a salon uploaded and booqi approved (GET /api/public/looks). */
+export type Look = {
+  id: string; salonId: string; salonName: string; salonSlug: string | null; salonCity: string | null; salonLogoUrl: string | null;
+  photoUrl: string; title: string | null; serviceId: string | null; serviceName: string | null; staffId: string | null; staffName: string | null; staffAvatarUrl: string | null;
+  priceFrom: number | null; currency: string | null; durationMinutes: number | null; tags: string[]; category: string | null;
+  weeklyBookings: number; saveCount: number; createdAt: string | null; distanceKm: number | null; savedByMe?: boolean;
+};
+export type StoryRing = { salonId: string; name: string; salonSlug: string | null; coverUrl: string | null; lookCount: number; seenByMe: boolean };
+const normLook = (r: Record<string, unknown>): Look => ({
+  id: String(r.id), salonId: String(r.salonId ?? ""), salonName: String(r.salonName ?? ""), salonSlug: str(r.salonSlug), salonCity: str(r.salonCity), salonLogoUrl: assetUrl(str(r.salonLogoUrl)),
+  photoUrl: assetUrl(str(r.photoUrl)) ?? "", title: str(r.title), serviceId: r.serviceId == null ? null : String(r.serviceId), serviceName: str(r.serviceName), staffId: r.staffId == null ? null : String(r.staffId),
+  staffName: str(r.staffName), staffAvatarUrl: assetUrl(str(r.staffAvatarUrl)), priceFrom: num(r.priceFrom), currency: str(r.currency), durationMinutes: num(r.durationMinutes),
+  tags: Array.isArray(r.tags) ? (r.tags as unknown[]).map(String) : [], category: str(r.category), weeklyBookings: num(r.weeklyBookings) ?? 0, saveCount: num(r.saveCount) ?? 0,
+  createdAt: str(r.createdAt), distanceKm: num(r.distanceKm), savedByMe: r.savedByMe === true,
+});
+const lookPage = (p: unknown) => {
+  const o = (p ?? {}) as { items?: Record<string, unknown>[]; nextCursor?: string | number | null };
+  return { items: (Array.isArray(o.items) ? o.items : []).filter((x) => x && x.photoUrl).map(normLook), nextCursor: o.nextCursor == null ? null : String(o.nextCursor) };
+};
+
 export const api = {
+  /** W02 feed. `mode` forYou | nearby | trend; nearby needs lat+lng. Empty until salons upload looks. */
+  looks: (p: { mode?: "forYou" | "nearby" | "trend"; category?: string; lat?: number; lng?: number; limit?: number; cursor?: string | null } = {}) => {
+    const q = new URLSearchParams({ mode: p.mode ?? "forYou", limit: String(p.limit ?? 24) });
+    if (p.category) q.set("category", p.category);
+    if (p.lat != null && p.lng != null) { q.set("lat", String(p.lat)); q.set("lng", String(p.lng)); }
+    if (p.cursor) q.set("cursor", p.cursor);
+    return request<unknown>(`/api/public/looks?${q}`).then(lookPage).catch(() => lookPage(null));
+  },
+  look: (id: string) => request<Record<string, unknown>>(`/api/public/looks/${encodeURIComponent(id)}`).then(normLook).catch(() => null),
+  weeklyTopLook: () => request<Record<string, unknown>>("/api/public/looks/weekly-top").then(normLook).catch(() => null),
+  stories: () => request<Record<string, unknown>[]>("/api/public/stories?limit=20").then((rows) => (Array.isArray(rows) ? rows : []).map((r): StoryRing => ({ salonId: String(r.salonId), name: String(r.name ?? ""), salonSlug: str(r.salonSlug), coverUrl: assetUrl(str(r.coverUrl)), lookCount: num(r.lookCount) ?? 0, seenByMe: r.seenByMe === true }))).catch(() => [] as StoryRing[]),
+  saveLook: (token: string, id: string, saved: boolean) => request<void>(`/api/customer/looks/${encodeURIComponent(id)}/save`, saved ? "DELETE" : "POST", undefined, token),
+  savedLooks: (token: string) => request<unknown>("/api/customer/saved-looks?limit=50", "GET", undefined, token).then(lookPage).catch(() => lookPage(null)),
+  /** Tells the salon the customer is running late (1..120 minutes, booking's own day). */
+  lateBooking: (token: string, id: string, minutes: number) => request<{ id: string; lateMinutes: number }>(`/api/customer/bookings/${encodeURIComponent(id)}/late`, "POST", { minutes }, token),
+
   salons: (params?: {
     query?: string;
     category?: string;

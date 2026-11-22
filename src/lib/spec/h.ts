@@ -12,10 +12,10 @@ export const chip = (t: string, href: string, icon?: string, on = "") => `<a cla
 export const stars = (n = 5, s = 14) => Array.from({ length: n }, () => `<svg class="ic icf star" style="width:${s}px;height:${s}px"><use href="#i-star"/></svg>`).join("");
 export const link = (href: string) => `<a href="${esc(href)}" aria-label="open"></a>`;
 
-export type Card = { href: string; name: string; rating: number | null; count: number; meta: string; where: string; price: string; chips: string[]; photos: string[]; proof?: string | null; heart?: boolean; sponsored?: string; disc?: number | null; open?: string | null };
+export type Card = { href: string; name: string; rating: number | null; count: number; meta: string; where: string; price: string; chips: string[]; photos: string[]; proof?: string | null; heart?: boolean; sponsored?: string; disc?: number | null; open?: string | null; closed?: string | null };
 
 const salonInfo = (c: Card) =>
-  `<div class="row gap8 sm b7" style="margin-top:6px;flex-wrap:wrap">${c.open ? `<span class="ok" style="height:24px;font-size:12px"><span class="dotg"></span>${esc(c.open)}</span>` : ""}${c.price ? `<span>${esc(c.price)}</span>` : ""}</div>` +
+  `<div class="row gap8 sm b7" style="margin-top:6px;flex-wrap:wrap">${c.open ? `<span class="ok" style="height:24px;font-size:12px"><span class="dotg"></span>${esc(c.open)}</span>` : c.closed ? `<span class="t-m">${esc(c.closed)}</span>` : ""}${c.price ? `<span>${esc(c.price)}</span>` : ""}</div>` +
   `<div class="sm t-m b7" style="margin-top:4px">${esc(c.where)}</div>` +
   (c.chips.length ? `<div class="row" style="gap:6px;margin-top:10px;flex-wrap:wrap">${c.chips.slice(0, 3).map((x) => `<span class="mchip">${esc(x)}</span>`).join("")}</div>` : "");
 

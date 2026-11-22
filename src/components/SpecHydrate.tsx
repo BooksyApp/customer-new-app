@@ -1,11 +1,18 @@
 "use client";
 
-import { useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect } from "react";
 
+import { hubHref } from "@/lib/hub";
 import { api, salonPath, type PublicSalon } from "@/lib/api";
 import { realCover } from "@/lib/format";
 import { useSession } from "@/lib/session";
+import { bookingAct, hydrateBookings } from "@/lib/spec/bookings";
+import { hydrateLive, liveAct, type Ctx } from "@/lib/spec/live";
+
+const LIVE = new Set(["W01", "W24", "W02", "W03", "W04", "SAVED"]);
+const BOOK = new Set(["W12", "W13", "W19"]);
+const CHIPF: [RegExp, string][] = [[/Bu gün/, "today"], [/4,5/, "rating"], [/Yaxında/, "near"], [/^Qiymət/, "price"], [/İndi açıq/, "open"]];
 
 const NAV = ["/", "/search", "/looks", "/bookings", "/me"];
 /** Visible label -> route. Only navigation is attached; markup and classes of the spec frame are never touched. */
@@ -15,7 +22,7 @@ const TEXT: Record<string, string> = {
   // footer + me + bookings
   "Salon tap": "/search", "Görünüşlər": "/looks", "Rezervlərim": "/bookings", "Hədiyyə kartları": "/gift", "Hədiyyə kartlarım": "/gift", "Kart al": "/gift", "Kömək mərkəzi": "/help", "Dəstəyə yaz": "/help", "Dəstək": "/help", "Mesajlar": "/help",
   "Saxlanılanlar": "/me/saved", "Sevimli salonlar": "/me/saved", "Hamısı · 5": "/me/saved", "Yenidən yazıl": "/search", "Foto ilə rəy": "/bookings", "Rezerv et": "/search", "Salon aç": "/for-business", "Qeydiyyat": "/for-business",
-  "Gecikirəm": "/bookings/current", "Vaxtı dəyiş": "/bookings/current", "Ləğv et": "/bookings/current", "Təqvim": "/bookings", "Biznes girişi": "/for-business", "Salonunu əlavə et": "/for-business",
+  "Gecikirəm": "/bookings/current", "Vaxtı dəyiş": "/bookings/current", "Ləğv et": "/bookings/current", "Təqvim": "/bookings", "Biznes girişi": "/for-business", "Salonunu əlavə et": "/for-business", "Salon əlavə et": "/for-business", "Şərtlər": "/legal/terms", "Məxfilik": "/legal/privacy", "Cookie-lər": "/legal/privacy", "← Kəşfə qayıt": "/", "Yenidən yoxla": "/",
 };
 const num = (v: number) => v.toFixed(1).replace(".", ",");
 const own = (e: Element) => Array.from(e.childNodes).filter((n) => n.nodeType === 3).map((n) => n.textContent).join("").trim();
@@ -26,7 +33,9 @@ function Inner({ id }: { id: string }) {
   const router = useRouter();
   const sp = useSearchParams();
   const { token, name, ready, signOut } = useSession();
+  const path = usePathname();
   const q = (sp.get("q") ?? "").trim();
+  const fkey = sp.get("f") ?? "";
   useEffect(() => {
     if (!ready) return;
     const roots = Array.from(document.querySelectorAll<HTMLElement>(`[data-spec="${id}"]`));
@@ -47,7 +56,7 @@ function Inner({ id }: { id: string }) {
       r.querySelectorAll(".mhd .circ").forEach((a) => go(a, "/bookings"));
       r.querySelectorAll(".cat").forEach((a) => go(a, `/search?q=${encodeURIComponent(txt(a).replace(/\d+\s*salon.*$/, "").trim())}`));
       r.querySelectorAll(".look").forEach((a) => go(a, "/looks"));
-      r.querySelectorAll<HTMLElement>(".chips .chip").forEach((a) => { if (!a.getAttribute("data-go")) go(a, `/search?${new URLSearchParams({ q: q || "", chip: txt(a) })}`); });
+      r.querySelectorAll<HTMLElement>(".chips .chip").forEach((a) => { if (!a.getAttribute("data-go")) { const k = CHIPF.find(([re]) => re.test(txt(a)))?.[1]; go(a, `/search?${new URLSearchParams(k ? { ...(q ? { q } : {}), f: k } : { q: q || txt(a) })}`); }; });
       // search bars: the placeholder text becomes a real input, submit / magnifier go to /search?q=
       r.querySelectorAll<HTMLElement>(".srch").forEach((bar) => {
         if (!bar.querySelector("input")) {
@@ -61,13 +70,13 @@ function Inner({ id }: { id: string }) {
       r.querySelectorAll<HTMLElement>("a, .btn, .vt, .chip, .row, li, h5 + ul li, .story .n").forEach((a) => {
         const t = own(a) || txt(a);
         if (TEXT[t] && !a.getAttribute("data-go")) go(a, TEXT[t]);
+        else if (!a.getAttribute("data-go") && a.matches(".ft li")) { if (t === "Salon panelinə giriş") act(a, "hub"); else if (a.closest("div")?.querySelector("h5")) go(a, `/search?q=${encodeURIComponent(t.includes(":") ? t.split(":")[1].trim() : t)}`); }
       });
       r.querySelectorAll<HTMLElement>(".btn").forEach((b) => {
         const t = txt(b);
         if (t === "Çıxış") act(b, "logout");
         if (/^Bu görünüşü|^Görünüşü istə/.test(t)) act(b, "wantlook");
         if (t === "Marşrut") act(b, "route");
-        if (/^Salona xəbər ver/.test(t)) act(b, "late");
       });
       r.querySelectorAll<HTMLElement>(".row, li").forEach((a) => { if (txt(a) === "Çıxış" || own(a) === "Çıxış") act(a, "logout"); });
       r.querySelectorAll<HTMLElement>(".look").forEach((a) => act(a, "wantlook"));
@@ -81,7 +90,9 @@ function Inner({ id }: { id: string }) {
       });
     }
     let live = true;
-    api.salons().then((all: PublicSalon[]) => {
+    const ctx: Ctx = { id, roots, token: token || null, name, q, f: fkey ? fkey.split(",") : [], param: path.split("/").filter(Boolean)[1] ?? null, router, here: here() };
+    if (LIVE.has(id)) void hydrateLive(ctx); else if (BOOK.has(id)) void hydrateBookings(ctx);
+    if (!LIVE.has(id) && !BOOK.has(id)) api.salons().then((all: PublicSalon[]) => {
       if (!live || !all.length) return;
       const hit = q ? all.filter((s) => `${s.name} ${s.category ?? ""} ${s.city ?? ""}`.toLowerCase().includes(q.toLowerCase())) : all;
       const list = id === "W04" && q ? hit : all;
@@ -110,7 +121,8 @@ function Inner({ id }: { id: string }) {
       const a = t?.closest<HTMLElement>("[data-act]");
       if (a && roots.some((r) => r.contains(a))) {
         e.preventDefault(); e.stopPropagation();
-        const [k, v] = a.dataset.act!.split(":");
+        const raw = a.dataset.act!; const ix = raw.indexOf(":"); const [k, v] = ix < 0 ? [raw, ""] : [raw.slice(0, ix), raw.slice(ix + 1)];
+        if (liveAct(k, v, a, ctx) || bookingAct(k, v, a, ctx)) return;
         const root = a.closest<HTMLElement>("[data-spec]")!;
         if (k === "search") { const inp = root.querySelector<HTMLInputElement>(".srch input[data-q]"); const qq = inp?.value.trim() ?? ""; router.push(qq ? `/search?q=${encodeURIComponent(qq)}` : "/search"); }
         else if (k === "heart") {
@@ -121,6 +133,7 @@ function Inner({ id }: { id: string }) {
         }
         else if (k === "wantlook") { const sid = a.getAttribute("data-sid") ?? a.closest("[data-sid]")?.getAttribute("data-sid"); router.push(sid ? `/booking/${sid}` : "/search"); }
         else if (k === "logout") { signOut(); router.push("/"); }
+        else if (k === "hub") window.open(hubHref("/login"), "_blank", "noopener");
         else if (k === "route") window.open(`${MAPS}${encodeURIComponent(txt(root.querySelector("b") ?? root).slice(0, 40))}`, "_blank", "noopener");
         else if (k === "late") { a.textContent = "Salona xəbər getdi ✓"; a.style.opacity = ".7"; }
         else if (k === "lang") { document.cookie = `NEXT_LOCALE=${v}; path=/; max-age=31536000`; location.reload(); }
@@ -139,7 +152,7 @@ function Inner({ id }: { id: string }) {
     };
     document.addEventListener("click", click, true); document.addEventListener("keydown", key);
     return () => { live = false; document.removeEventListener("click", click, true); document.removeEventListener("keydown", key); };
-  }, [id, router, token, name, ready, q, signOut]);
+  }, [id, router, token, name, ready, q, fkey, path, signOut]);
   return null;
 }
 

@@ -31,3 +31,13 @@ body.prod{font-family:var(--font-jakarta),"Plus Jakarta Sans",system-ui,sans-ser
 .site button,.mw button{font:inherit;color:inherit;background:none;border:0;padding:0;text-align:inherit}
 /* the spec annotates mocked data with .be "backend lazımdır" tags; they are not product UI */
 .site .be,.mw .be{display:none}
+
+/* W24 dark: the dark spec draws the on-dark wordmark; every wordmark swaps with the theme */
+.dk img[src$="/booqi-wordmark.svg"]{content:url(/img/booqi-wordmark-on-dark.svg)}
+/* W21: the frame draws its own header and tab bar, so it covers the global chrome */
+.spec-over{position:fixed;inset:0;z-index:60;overflow:auto;background:var(--canvas)}
+/* W23 footer: the mobile frame is a whole screen; as a footer it is only as tall as its content */
+.ftw .mb{min-height:0!important;padding-bottom:110px}
+.ftw .site{overflow:visible}
+/* W20 on narrow screens: the 520px card shrinks to the viewport */
+.mob div[style*="width:520px"]{width:auto!important;margin:40px 16px 0!important}

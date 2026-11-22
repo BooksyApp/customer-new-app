@@ -6,6 +6,9 @@ import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 
 import { hubHref } from "@/lib/hub";
+import ftDesktop from "@/spec-html/W23.desktop.html";
+import ftMobile from "@/spec-html/W23.mobile.html";
+import { SpecHydrate } from "./SpecHydrate";
 import { useSession } from "@/lib/session";
 
 /** Same 5 sections as the spec's NAV: (icon, label key, href, active test). */
@@ -13,7 +16,7 @@ const NAV = [["home", "discover", "/"], ["search", "search", "/search"], ["spark
 const on = (p: string, h: string) => (h === "/" ? p === "/" : p === h || p.startsWith(`${h}/`));
 const Ic = ({ n, c = "" }: { n: string; c?: string }) => <svg className={`ic ${c}`} aria-hidden="true"><use href={`#i-${n}`} /></svg>;
 /** Pages rendered from the spec HTML draw their own header, footer and tab bar. */
-export const SPEC_PAGES = /^\/(looks(\/.*)?|search|bookings(\/.*)?|me|gift|for-business|salon\/[^/]+|booking\/[^/]+|signin|forgot-password)?$/;
+export const SPEC_PAGES = /^\/(looks(\/.*)?|search|bookings(\/.*)?|me(\/saved)?|gift|for-business|salon\/[^/]+|booking\/[^/]+|signin|forgot-password)?$/;
 const FOCUSED = /^\/(booking\/|signin|forgot-password)/;
 const FOCUSED_M = /^\/(booking\/|signin|forgot-password|salon\/)/;
 
@@ -68,20 +71,17 @@ export function MobileHead() {
   );
 }
 
+const FT_D = (/<footer[\s\S]*<\/footer>/.exec(ftDesktop) ?? [""])[0];
+
+/** W23: the spec's footer (desktop columns, mobile accordion) for every page that does not draw its own. */
 export function SpecFooter() {
   const p = usePathname();
-  const t = useTranslations("n.footer");
-  const tn = useTranslations("n.nav");
   if (SPEC_PAGES.test(p)) return null;
   return (
-    <footer className="ft"><div className="ct" style={{ padding: 0 }}>
-      <div className="g12" style={{ gap: 32 }}>
-        <div style={{ gridColumn: "span 4" }}><img src="/img/booqi-wordmark-on-dark.svg" alt="booqi" style={{ height: 30, marginBottom: 14 }} /><p style={{ maxWidth: 300, color: "#d8d2e6" }}>{t("tagline")}</p></div>
-        <div style={{ gridColumn: "span 3" }}><h5>{t("customers")}</h5><ul><li><Link href="/search">{tn("search")}</Link></li><li><Link href="/looks">{tn("looks")}</Link></li><li><Link href="/bookings">{tn("bookings")}</Link></li><li><Link href="/gift">{t("gift")}</Link></li><li><Link href="/help">{t("helpCentre")}</Link></li></ul></div>
-        <div style={{ gridColumn: "span 3" }}><h5>{t("business")}</h5><ul><li><Link href="/for-business">{tn("forBusiness")}</Link></li><li><a href={hubHref("/login")}>{t("signInBiz")}</a></li></ul></div>
-        <div style={{ gridColumn: "span 2" }}><h5>{t("help")}</h5><ul><li><Link href="/legal/terms">{t("terms")}</Link></li><li><Link href="/legal/privacy">{t("privacy")}</Link></li></ul></div>
-      </div>
-      <div className="bt"><span>© {new Date().getFullYear()} booqi · {t("prices")}</span></div>
-    </div></footer>
+    <div className="ftw">
+      <div className="dsk"><div className="site" data-spec="W23" dangerouslySetInnerHTML={{ __html: FT_D }} /></div>
+      <div className="mob"><div className="mw prod lv" data-spec="W23" dangerouslySetInnerHTML={{ __html: ftMobile }} /></div>
+      <SpecHydrate id="W23" />
+    </div>
   );
 }
