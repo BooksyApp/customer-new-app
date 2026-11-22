@@ -6,7 +6,7 @@
 import { api, assetUrl, salonPath, type Look, type PublicSalon } from "@/lib/api";
 import { realCover } from "@/lib/format";
 import { USE_MOCKS } from "@/lib/mocks";
-import { act, cur, emptyCard, fillBox, fillCards, fmt, go, hide, hideSec, km, own, section, txt } from "./dom";
+import { act, cur, emptyCard, fanEmpty, fillBox, fillCards, fmt, go, hide, hideSec, km, own, section, txt } from "./dom";
 import { campCard, esc, ic, salonCard, sponCard, topRow, type Card } from "./h";
 
 export type Ctx = {
@@ -270,7 +270,7 @@ function renderLooks(ctx: Ctx) {
       const box = r.querySelector<HTMLElement>(".look")?.parentElement; if (!box) continue;
       if (!(box as HTMLElement & { _st?: string[] })._st) (box as HTMLElement & { _st?: string[] })._st = Array.from(box.querySelectorAll<HTMLElement>(".look")).slice(0, 6).map((e) => e.getAttribute("style") ?? "");
       const st = (box as HTMLElement & { _st?: string[] })._st!;
-      if (!items.length) { box.innerHTML = emptyCard(feed.note ? "Məkan lazımdır" : "Hələ görünüş yoxdur", feed.note || "Salonlar real işlərini yüklədikcə burada görünəcək. Bu arada salonlara baxın.", feed.note ? "" : `<span class="btn btn-v" data-go="/search" style="cursor:pointer">Salon tap</span>`); continue; }
+      if (!items.length) { box.innerHTML = fanEmpty(feed.note ? "Məkan lazımdır" : "Hələ görünüş yoxdur", feed.note || "Salonlar real işlərini yüklədikcə burada görünəcək. Gələnə qədər salonlara baxın və bəyəndiyinizi seçin.", feed.note ? "" : `<span class="btn btn-v" data-go="/search" style="cursor:pointer"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg>Salonları kəşf et</span><span class="btn btn-ol" data-go="/" style="cursor:pointer">Ana səhifə</span>`); continue; }
       const els = fillBox(box, items.map((l, i) => lookHtml(l, st[i % st.length])).join(""));
       els.forEach((el, i) => { go(el, `/looks/${items[i].id}`); act(el.querySelector(".hrt"), "savelook"); });
     } else {
@@ -278,7 +278,7 @@ function renderLooks(ctx: Ctx) {
       const [bg, tabs, side, info] = kids; if (!bg || !info) continue;
       tabs?.querySelectorAll<HTMLElement>(":scope > span").forEach((s, i) => { const m = (["forYou", "nearby", "trend"] as const)[i]; if (m) { act(s, `mode:${m}`); s.style.opacity = feed.mode === m ? "" : ".75"; s.style.borderBottom = feed.mode === m ? "2px solid #fff" : ""; } });
       mb.querySelectorAll("[data-empty]").forEach((e) => e.remove());
-      if (!cur0) { [bg, side, info].forEach((e) => hide(e)); mb.insertAdjacentHTML("beforeend", `<div data-empty style="position:relative;margin:120px 16px 0">${emptyCard(feed.note ? "Məkan lazımdır" : "Hələ görünüş yoxdur", feed.note || "Salonlar real işlərini yüklədikcə burada görünəcək.", `<span class="btn btn-v" data-go="/search" style="cursor:pointer">Salon tap</span>`, false)}</div>`); continue; }
+      if (!cur0) { [bg, side, info].forEach((e) => hide(e)); mb.insertAdjacentHTML("beforeend", `<div data-empty style="position:relative;margin:80px 16px 0;color:var(--ink,#fff)">${fanEmpty(feed.note ? "Məkan lazımdır" : "Hələ görünüş yoxdur", feed.note || "Salonlar real işlərini yüklədikcə burada görünəcək. Gələnə qədər salonlara baxın.", feed.note ? "" : `<span class="btn btn-v" data-go="/search" style="cursor:pointer"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg>Salonları kəşf et</span><span class="btn btn-ol" data-go="/" style="cursor:pointer">Ana səhifə</span>`, 260, false)}</div>`); continue; }
       [bg, side, info].forEach((e) => hide(e, false));
       const im = bg.querySelector("img"); if (im) { im.src = cur0.photoUrl; im.alt = cur0.title ?? ""; }
       const sd = Array.from(side?.children ?? []) as HTMLElement[];

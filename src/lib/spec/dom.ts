@@ -40,3 +40,10 @@ export function fillCards(nodes: HTMLElement[], sel: string, html: string[]): HT
 export function fillBox(box: HTMLElement, html: string): HTMLElement[] { box.innerHTML = html; return Array.from(box.children) as HTMLElement[]; }
 export const emptyCard = (title: string, body: string, btn = "", span = true) =>
   `<div class="card" style="${span ? "grid-column:1/-1;column-span:all;" : ""}padding:40px 24px;text-align:center;break-inside:avoid"><div class="h2">${title}</div><div class="t-m" style="margin:6px 0 ${btn ? 18 : 0}px">${body}</div>${btn}</div>`;
+
+/** W19-style empty state: fanned photo trio, headline, text, CTAs (same markup language as the W19 frame). */
+export const fanEmpty = (title: string, body: string, btn = "", w = 330, span = true) => {
+  const h = w * 0.7, pw = w * 0.36, ph = pw * 1.517, cw = w * 0.4, ch = cw * 1.575;
+  const im = (src: string, st: string) => `<img src="${src}" alt="" style="position:absolute;object-fit:cover;border:4px solid #fff;box-shadow:0 14px 28px -14px rgba(29,23,48,.55);border-radius:16px;${st}" loading="lazy">`;
+  return `<div style="${span ? "grid-column:1/-1;column-span:all;" : ""}text-align:center;padding:36px 0 10px;break-inside:avoid"><div style="position:relative;width:${w}px;height:${h}px;margin:0 auto">${im("/img/p7755209.jpg", `left:0;top:${h * 0.12}px;width:${pw}px;height:${ph}px;transform:rotate(-8deg)`)}${im("/img/f03.jpg", `right:0;top:${h * 0.12}px;width:${pw}px;height:${ph}px;transform:rotate(7deg)`)}${im("/img/p3997381.jpg", `left:${w * 0.3}px;top:0;width:${cw}px;height:${ch}px;z-index:1`)}</div><div class="h2" style="margin-top:20px">${title}</div><div class="t-m" style="margin:6px auto ${btn ? 18 : 0}px;max-width:420px">${body}</div>${btn ? `<div class="row gap12" style="justify-content:center">${btn}</div>` : ""}</div>`;
+};

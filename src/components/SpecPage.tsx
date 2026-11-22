@@ -1,7 +1,7 @@
 import { SpecHydrate } from "./SpecHydrate";
 
 /** Frames whose inner blocks size themselves with height:100% need the spec height itself. */
-const FIXED = new Set(["W04"]);
+const FIXED = new Set(["W04", "W16", "W17"]);
 
 /** Renders the spec's own frame HTML (src/spec-html) unchanged: desktop below 900px hidden, mobile above hidden (glue.css). */
 export function SpecPage({ desktop, mobile, id, plain }: { desktop: string; mobile: string; id?: string; plain?: boolean }) {
