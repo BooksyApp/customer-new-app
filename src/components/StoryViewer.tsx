@@ -73,7 +73,7 @@ export function StoryHost() {
   const it = items[i];
   const prev = st.rings[st.index - 1], next = st.rings[st.index + 1];
   const book = () => { close(); router.push(it?.look ? lookBookUrl(it.look) : `/booking/${encodeURIComponent(ring.salonSlug || ring.salonId)}`); };
-  const peek = (r: StoryRing | undefined, side: "l" | "r") => r && (
+  const peek = (r: StoryRing | undefined, side: "l" | "r") => !r ? <span aria-hidden className="hidden lg:block" style={{ width: 250, flex: "none", [side === "l" ? "marginRight" : "marginLeft"]: -40 }} /> : (
     <button type="button" aria-label={r.name} onClick={() => setSt({ ...st, index: st.index + (side === "l" ? -1 : 1) })} className="hidden lg:flex" style={{ width: 250, height: 445, borderRadius: 22, overflow: "hidden", position: "relative", opacity: .5, transform: "scale(.92)", flex: "none", [side === "l" ? "marginRight" : "marginLeft"]: -40, alignItems: "center", justifyContent: "center", flexDirection: "column", gap: 8, color: "#fff", background: "#2a2538" }}>
       {realCover(r.coverUrl) && <img src={realCover(r.coverUrl)!} alt="" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }} />}
       <span style={{ position: "absolute", inset: 0, background: "rgba(15,12,24,.45)" }} /><b style={{ position: "relative", fontSize: 14 }}>{r.name}</b>
