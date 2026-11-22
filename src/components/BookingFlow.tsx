@@ -146,7 +146,7 @@ export function BookingFlow({ profile: p }: { profile: PublicSalonProfile }) {
       // header / back / close
       r.querySelectorAll(".hd > div:nth-child(2) .t-m, .row.sp > div .xs.t-m, .row.sp > div > .xs").forEach((e) => { if (/Mirvari/.test(e.textContent ?? "") || /Son addım|Mirvari/.test(e.textContent ?? "")) e.textContent = p.name; });
       r.querySelectorAll<HTMLElement>(".sm, .xs, .t-m").forEach((e) => { if (!e.children.length && /^\d+ xidmət · /.test((e.textContent ?? "").trim()) && sel.length) e.textContent = `${sel.length} xidmət · ${dur(sumMin)}`; });
-      if (email || name) r.querySelectorAll<HTMLElement>(".row.sp.xs > span:first-child").forEach((e) => { if (/@mail\.az/.test(e.textContent ?? "")) e.textContent = [name, email].filter(Boolean).join(" · "); });
+      r.querySelectorAll<HTMLElement>(".row.sp.xs > span:first-child").forEach((e) => { if (/@mail\.az/.test(e.textContent ?? "")) e.textContent = email || name ? [name, email].filter(Boolean).join(" · ") : "Daxil olmamısınız"; });
       r.querySelectorAll(".circ").forEach((c) => { if (c.querySelector("use[href='#i-back']")) act(c, "back"); });
       r.querySelectorAll(".btn").forEach((b) => { if ((b.textContent ?? "").trim() === "Bağla") act(b, "close"); });
       // basket (.bsk with .li) — desktop right column
@@ -204,7 +204,7 @@ export function BookingFlow({ profile: p }: { profile: PublicSalonProfile }) {
         if (multi) { if (kim) kim.style.display = "none"; if (row) (row as HTMLElement).style.display = "none"; }
         if (row) row.innerHTML = sc("any", "İstənilən", "ən tez", null, staffId === "any") + staffList.map((m) => sc(String(m.id), m.name, m.rating != null ? `★ ${m.rating.toFixed(1).replace(".", ",")}${m.reviewCount ? ` (${m.reviewCount})` : ""}` : (m.role ?? ""), m.avatarUrl ? assetUrl(m.avatarUrl) : null, staffId === String(m.id))).join("");
         const gun = byText(r, "b, .h3", "Hansı gün?");
-        const dayRow = gun?.parentElement?.nextElementSibling;
+        const dayRow = gun?.parentElement?.nextElementSibling ?? (fid === "W09" ? Array.from(r.querySelectorAll<HTMLElement>(".row[style*=\"gap:8px\"]")).find((x) => /^\S+\s*\d{1,2}/.test((x.textContent ?? "").trim())) : null);
         if (dayRow) {
           dayRow.innerHTML = days.map((d) => { const on = iso(d) === day; return `<div data-act="day:${iso(d)}" style="flex:1;border-radius:16px;padding:10px 0;text-align:center;cursor:pointer;${on ? "background:var(--ink);color:var(--canvas)" : "background:var(--surface);box-shadow:inset 0 0 0 1px var(--line)"}"><div class="xs b7" style="opacity:.8">${esc(formatWith(d, locale, { weekday: "short" }))}</div><b style="font-size:20px">${d.getDate()}</b></div>`; }).join("");
           let n = dayRow.nextElementSibling; while (n) { const x = n.nextElementSibling; n.remove(); n = x; }
@@ -234,8 +234,7 @@ export function BookingFlow({ profile: p }: { profile: PublicSalonProfile }) {
         r.querySelectorAll<HTMLElement>(".btn").forEach((b) => { const t = (b.textContent ?? "").trim(); if (t === "Yenidən cəhd et") act(b, "retry"); if (t === "Salona zəng et") { if (p.phone) act(b, `call:${p.phone}`); else b.style.display = "none"; } });
       }
       if (fid === "W09") {
-        const card = r.querySelector<HTMLElement>(".card.row.gap12");
-        if (card) { const im = card.querySelector("img"); if (im && logo) im.src = logo; const bb = card.querySelector("b"); if (bb) bb.textContent = `${names} · ${total}`; const sm = card.querySelector(".sm"); if (sm) sm.textContent = [multi ? itemStaff : staff?.name, when && time ? `${when}, ${time}` : ""].filter(Boolean).join(" · "); }
+        r.querySelectorAll<HTMLElement>(".card.row.gap12").forEach((card) => { const im = card.querySelector("img"); if (im && logo) im.src = logo; const bb = card.querySelector("b"); if (bb) bb.textContent = `${names} · ${total}`; const sm = card.querySelector(".sm"); if (sm) sm.textContent = [multi ? itemStaff : staff?.name, when && time ? `${when}, ${time}` : ""].filter(Boolean).join(" · "); });
         const b = r.querySelector<HTMLElement>(".mdl label.fld b, .sheet label.fld b");
         if (b && !b.querySelector("input")) b.innerHTML = `<input data-mail type="email" autocomplete="email" value="${esc(mail)}" placeholder="name@mail.com" style="width:100%;background:transparent;font:inherit;color:inherit;border:0;outline:0">`;
         r.querySelectorAll(".mdl .btn, .sheet .btn").forEach((x) => { const t = (x.textContent ?? "").trim(); if (t === "Davam et") act(x, "signin"); if (t === "Hesab yarat") act(x, "signup"); });

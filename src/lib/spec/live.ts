@@ -350,6 +350,7 @@ function renderLooks(ctx: Ctx) {
       const box = r.querySelector<HTMLElement>(".look")?.parentElement; if (!box) continue;
       if (!(box as HTMLElement & { _st?: string[] })._st) (box as HTMLElement & { _st?: string[] })._st = Array.from(box.querySelectorAll<HTMLElement>(".look")).slice(0, 6).map((e) => e.getAttribute("style") ?? "");
       const st = (box as HTMLElement & { _st?: string[] })._st!;
+      const fade = Array.from(r.querySelectorAll<HTMLElement>("div[style*='linear-gradient(transparent,var(--canvas))']")); fade.forEach((f) => hide(f, !items.length));
       if (!items.length) { box.innerHTML = fanEmpty(feed.note ? "Məkan lazımdır" : "Hələ görünüş yoxdur", feed.note || "Salonlar real işlərini yüklədikcə burada görünəcək. Gələnə qədər salonlara baxın və bəyəndiyinizi seçin.", feed.note ? "" : `<span class="btn btn-v" data-go="/search" style="cursor:pointer"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg>Salonları kəşf et</span><span class="btn btn-ol" data-go="/" style="cursor:pointer">Ana səhifə</span>`); continue; }
       const els = fillBox(box, items.map((l, i) => lookHtml(l, st[i % st.length])).join(""));
       els.forEach((el, i) => { go(el, `/looks/${items[i].id}`); act(el.querySelector(".hrt"), "savelook"); });
