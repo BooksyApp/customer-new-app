@@ -39,13 +39,19 @@ export function Ring({ size = 62, uri, name, seen, children }: { size?: number; 
 }
 export const AuraBg = ({ style }: { style?: StyleProp<ViewStyle> }) => <LinearGradient colors={[...aura]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={style} />;
 
+/** CSS-style object-position ("40% 50%") to expo-image's object form; invalid values fall back to centre. */
+const toContentPosition = (pos: string) => {
+  const [x, y] = pos.split(' ');
+  return x && y ? { left: x, top: y } : 'center';
+};
+
 /** Photo with the name-seeded fallback when missing or broken. */
 export function Photo({ uri, name, category, w = 300, style, pos }: { uri?: string | null; name: string; category?: string | null; w?: number; style?: StyleProp<ViewStyle>; pos?: string }) {
   const [bad, setBad] = React.useState(false);
   const { t } = useTheme();
   return (
     <View style={[{ overflow: 'hidden', backgroundColor: t.fill }, style]}>
-      {!uri || bad ? <PhotoFallback name={name} category={category} /> : <Image source={{ uri: thumb(uri, w)! }} onError={() => setBad(true)} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition={pos as any} transition={150} />}
+      {!uri || bad ? <PhotoFallback name={name} category={category} /> : <Image source={{ uri: thumb(uri, w)! }} onError={() => setBad(true)} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition={pos ? toContentPosition(pos) : 'center'} transition={150} />}
     </View>
   );
 }
