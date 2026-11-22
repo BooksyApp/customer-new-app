@@ -230,6 +230,39 @@ function searchLine(s: PublicSalon, d: number | null | undefined, fm: Record<str
   const line = [s.city, d != null ? km(d) : null, top ? `${top}${s.minPrice != null ? ` ${fmt(s.minPrice)} ${cur(s.currency)}` : ""}` : null].filter(Boolean).join(" · ");
   return searchCard(c, line);
 }
+/** The spec map is an illustration: real salons with coordinates become its rating pins (cloned from the drawn ones), the drawn mini card shows the selected one. */
+function mapPins(r: HTMLElement, list: PublicSalon[]) {
+  const map = r.querySelector<HTMLElement>(".map"); if (!map) return;
+  const pins = Array.from(map.querySelectorAll<HTMLElement>(".pin")); const tpl = (pins.find((p) => !p.classList.contains("on")) ?? pins[0])?.cloneNode(true) as HTMLElement | undefined;
+  const mini = Array.from(map.querySelectorAll<HTMLElement>(".card")).find((c) => c.style.position === "absolute" && c.querySelector("img") && c.querySelector("b"));
+  pins.forEach((e) => e.remove());
+  const geo = list.filter((s) => s.latitude != null && s.longitude != null).slice(0, 12);
+  if (!tpl || !geo.length) { if (mini) hide(mini); return; }
+  const la = geo.map((s) => s.latitude as number), lo = geo.map((s) => s.longitude as number);
+  const [a0, a1, o0, o1] = [Math.min(...la), Math.max(...la), Math.min(...lo), Math.max(...lo)];
+  const at = (v: number, lo_: number, hi: number, from: number, to: number) => (hi - lo_ < 1e-6 ? (from + to) / 2 : from + ((v - lo_) / (hi - lo_)) * (to - from));
+  const show = (s: PublicSalon, pin: HTMLElement) => {
+    map.querySelectorAll(".pin.on").forEach((e) => e.classList.remove("on")); pin.classList.add("on");
+    if (!mini) return;
+    mini.style.display = ""; mini.style.left = `clamp(8px, calc(${pin.style.left} - 110px), calc(100% - 308px))`; mini.style.top = `max(8px, calc(${pin.style.top} - 236px))`;
+    const im = mini.querySelector("img"); const cv = realCover(s.coverImageUrl); if (im && cv) im.setAttribute("src", cv);
+    const nm = mini.querySelector("b"); if (nm) nm.textContent = s.name;
+    const rt = nm?.nextElementSibling; if (rt) rt.textContent = s.ratingAverage ? `★ ${rate(s.ratingAverage)}` : "";
+    const ok = mini.querySelector<HTMLElement>(".ok"); if (ok) ok.style.display = s.openNow ? "" : "none";
+    const pr = ok?.nextElementSibling; if (pr) pr.textContent = s.minPrice != null ? `${fmt(s.minPrice)} ${cur(s.currency)}-dan` : "";
+    const ct = mini.querySelectorAll<HTMLElement>(":scope > div > div")[2]; if (ct) ct.textContent = [s.city, s.businessAddress].filter(Boolean).join(" · ");
+    Array.from(mini.querySelectorAll<HTMLElement>(".mchip")).forEach((c, i) => { const t = s.topServices?.[i]; c.textContent = t ?? ""; c.style.display = t ? "" : "none"; });
+    mini.onclick = () => { location.href = salonPath(s); }; mini.style.cursor = "pointer";
+  };
+  const made = geo.map((s) => {
+    const pin = tpl.cloneNode(true) as HTMLElement; pin.classList.remove("on");
+    pin.style.left = `${at(s.longitude as number, o0, o1, 12, 84)}%`; pin.style.top = `${at(s.latitude as number, a0, a1, 84, 16)}%`; pin.style.cursor = "pointer";
+    if (pin.lastChild && pin.lastChild.nodeType === 3) pin.lastChild.textContent = s.ratingAverage ? rate(s.ratingAverage) : "—";
+    pin.addEventListener("click", (e) => { e.stopPropagation(); show(s, pin); });
+    map.appendChild(pin); return pin;
+  });
+  show(geo[0], made[0]);
+}
 export const PRICE_MAX = 50;
 async function search(ctx: Ctx) {
   const all = await loadSalons();
@@ -258,7 +291,7 @@ async function search(ctx: Ctx) {
       act(c, k === "more" ? "clearf" : `chip:${k}`);
     });
     r.querySelectorAll<HTMLElement>(".card").forEach((c) => { if (c.style.position === "absolute" && /^Qiymət/.test(txt(c))) hide(c); });
-    r.querySelectorAll(".pin").forEach((e) => e.remove());
+    mapPins(r, list);
     r.querySelectorAll<HTMLElement>(".btn-ink").forEach((x) => { if (/^Xəritə/.test(txt(x))) act(x, "openmap"); });
     const first = r.querySelector<HTMLElement>(".sc"); const box = first?.parentElement;
     const cnt = Array.from(r.querySelectorAll<HTMLElement>("b, div, span")).find((e) => /\d+ salon,/.test(own(e)) || /^\d+ salon/.test(own(e)));

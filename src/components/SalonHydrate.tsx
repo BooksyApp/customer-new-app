@@ -36,6 +36,9 @@ export function SalonHydrate({ profile: p, portfolio, hours }: { profile: Public
         const imgs = Array.from(r.querySelectorAll<HTMLImageElement>(desk ? 'div[style*="2fr 1fr 1fr"] img' : 'div[style*="height:290px"] img'));
         imgs.forEach((im, i) => { if (photos[i]) im.src = photos[i]; });
         const lg = r.querySelector<HTMLImageElement>(".ring img"); if (lg && logo) lg.src = logo;
+        // highlight row: the salon's own photos under the spec's labels (never other salons); hidden when it has none
+        const sts = Array.from(r.querySelectorAll<HTMLElement>(".stories .story")).slice(desk ? 0 : 0);
+        sts.forEach((st, i) => { const im = st.querySelector("img"); const ph = photos[(i + 1) % Math.max(photos.length, 1)]; if (im && ph) im.src = ph; else st.style.display = "none"; });
         // CTA
         r.querySelectorAll<HTMLElement>(".btn").forEach((b) => { if (/Vaxt seç/.test(b.textContent ?? "")) { b.setAttribute("data-go", bookHref()); b.style.cursor = "pointer"; } });
         if (!desk) { const t = r.querySelector('div[style*="bottom:0"] .xs'); if (t && sel) t.textContent = sel.name; const pr = r.querySelector('div[style*="bottom:0"] b'); if (pr && sel) pr.textContent = price(sel.price, true); }

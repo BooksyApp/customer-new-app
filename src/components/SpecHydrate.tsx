@@ -113,7 +113,7 @@ function Inner({ id }: { id: string }) {
           const cover = realCover(s.coverImageUrl);
           const im = card.querySelector<HTMLImageElement>("img"); if (cover && im) im.src = cover;
         });
-        r.querySelectorAll<HTMLElement>(".story").forEach((st, i) => { if (i === 0 && /Sizin/.test(txt(st))) { go(st, "/looks"); return; } const s = all[(i - 1 + all.length) % all.length]; if (s) { go(st, salonPath(s)); const n = st.querySelector(".n"); if (n) n.textContent = s.name; const cv = realCover(s.coverImageUrl); const im = st.querySelector("img"); if (cv && im) im.src = cv; } });
+        if (id !== "W05") r.querySelectorAll<HTMLElement>(".story").forEach((st, i) => { if (i === 0 && /Sizin/.test(txt(st))) { go(st, "/looks"); return; } const s = all[(i - 1 + all.length) % all.length]; if (s) { go(st, salonPath(s)); const n = st.querySelector(".n"); if (n) n.textContent = s.name; const cv = realCover(s.coverImageUrl); const im = st.querySelector("img"); if (cv && im) im.src = cv; } });
         r.querySelectorAll<HTMLElement>(".look").forEach((lk, i) => { lk.setAttribute("data-sid", String(all[i % all.length].id)); lk.setAttribute("data-slug", salonPath(all[i % all.length])); });
         r.querySelectorAll<HTMLElement>(".btn").forEach((b) => { if (b.getAttribute("data-act") === "wantlook") { const lk = b.closest(".look") ?? r.querySelector(".look"); b.setAttribute("data-sid", lk?.getAttribute("data-sid") ?? String(all[0].id)); } });
         if (id === "W04") { const cnt = Array.from(r.querySelectorAll<HTMLElement>("*")).find((e) => /\d+ salon,/.test(own(e))); if (cnt) cnt.textContent = `${list.length} salon${q ? `, «${q}»` : ""}`; }
