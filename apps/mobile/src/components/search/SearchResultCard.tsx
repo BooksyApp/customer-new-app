@@ -14,7 +14,7 @@ export const SearchResultCard = memo(function SearchResultCard({ s, slots, dista
   const { t } = useTheme();
   const photos = [0, 1, 2].map((i) => s.photos[i] ?? (i === 0 ? s.coverImageUrl : null));
   const price = s.matchedService ? money(s.matchedService.price, s.currency) : s.minPrice != null ? money(s.minPrice, s.currency) : null;
-  const line = [s.city, distanceKm != null ? km(distanceKm) : null, s.matchedService ? `${s.matchedService.name} ${price}` : price].filter(Boolean).join(' · ');
+  const meta =[s.city, distanceKm != null ? km(distanceKm) : null, s.matchedService?.name ?? null].filter(Boolean).join(' · ');
   const times = (slots ?? []).slice(0, 3);
   const more = (slots ?? []).length - times.length;
   return (
@@ -45,7 +45,12 @@ export const SearchResultCard = memo(function SearchResultCard({ s, slots, dista
               </View>
             )}
           </View>
-          {!!line && <Text numberOfLines={1} style={{ fontFamily: font.s, fontSize: 13, color: t.muted, marginTop: 2 }}>{line}</Text>}
+          {(!!meta || !!price) && (
+            <Text numberOfLines={1} style={{ fontFamily: font.s, fontSize: 13, color: t.muted, marginTop: 2 }}>
+              {meta}
+              {!!price && <Text style={{ fontFamily: font.x, color: t.ink }}>{meta ? ` · ${price}` : price}</Text>}
+            </Text>
+          )}
           {times.length > 0 && (
             <View style={{ flexDirection: 'row', gap: 6, marginTop: 10 }}>
               {times.map((x) => (
@@ -63,7 +68,7 @@ export const SearchResultCard = memo(function SearchResultCard({ s, slots, dista
         </View>
       </Pressable>
       <Pressable onPress={onToggleLike} accessibilityRole="button" accessibilityLabel="Sevimli" accessibilityState={{ selected: liked }}
-        style={{ position: 'absolute', top: 8, right: 8, width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' }}>
+        style={{ position: 'absolute', top: 5, right: 5, width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' }}>
         <View style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: t.surface, alignItems: 'center', justifyContent: 'center', shadowColor: '#1d1730', shadowOpacity: 0.16, shadowRadius: 5, shadowOffset: { width: 0, height: 2 }, elevation: 2 }}>
           <Icon name="heart" size={18} color={liked ? t.guava : t.ink} filled={liked} />
         </View>

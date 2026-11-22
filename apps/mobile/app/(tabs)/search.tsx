@@ -151,7 +151,7 @@ export default function Search() {
       <View style={{ flex: 1, backgroundColor: t.canvas, paddingHorizontal: 16 }}>
         {header}
         <MapPanel style={{ flex: 1, marginBottom: 110 }} center={center} onMarkerPress={open}
-          markers={pts.map((s) => ({ id: s.id, latitude: s.latitude!, longitude: s.longitude!, title: s.name }))} />
+          markers={pts.map((s) => ({ id: s.id, latitude: s.latitude!, longitude: s.longitude!, title: s.name, image: s.coverImageUrl ?? s.photos[0] ?? null }))} />
       </View>
     );
   }

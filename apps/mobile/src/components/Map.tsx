@@ -2,7 +2,7 @@ import React from 'react';
 import { StyleProp, View, ViewStyle } from 'react-native';
 import { useTheme } from '@/theme/ThemeContext';
 
-export type MapMarker = { id: string; latitude: number; longitude: number; title: string };
+export type MapMarker = { id: string; latitude: number; longitude: number; title: string; image?: string | null };
 
 /** Web fallback: react-native-maps does not run on web, so this is a styled panel (see Map.native.tsx). */
 export function MapPanel({ style }: { markers?: MapMarker[]; center: { latitude: number; longitude: number }; onMarkerPress?: (id: string) => void; style?: StyleProp<ViewStyle> }) {
