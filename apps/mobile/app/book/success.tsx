@@ -15,7 +15,7 @@ import { aura, font } from '@/theme/tokens';
 const CONFETTI = [
   { l: 40, t: 96, w: 10, h: 18, c: '#6f52ed', r: '25deg', round: false },
   { l: 92, t: 160, w: 8, h: 8, c: '#e83e63', r: '0deg', round: true },
-  { l: 300, t: 110, w: 12, h: 12, c: '#ffc2cf', r: '-20deg', round: false },
+  { l: 300, t: 110, w: 12, h: 12, c: '#ffc2cf', r: '-20deg', round: false, bd: '#e83e63' },
   { l: 330, t: 200, w: 9, h: 18, c: '#6f52ed', r: '-35deg', round: false },
   { l: 60, t: 250, w: 14, h: 6, c: '#f2a516', r: '15deg', round: false },
   { l: 270, t: 262, w: 8, h: 8, c: '#1d1730', r: '0deg', round: true },
@@ -35,7 +35,7 @@ export default function Success() {
     <View style={{ flex: 1, backgroundColor: t.canvas }}>
       <LinearGradient colors={[...aura]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 520 }} />
       {CONFETTI.map((c, i) => (
-        <View key={i} style={{ position: 'absolute', left: c.l, top: c.t + ins.top, width: c.w, height: c.h, borderRadius: c.round ? c.w / 2 : 3, backgroundColor: c.c, transform: [{ rotate: c.r }] }} />
+        <View key={i} style={{ position: 'absolute', left: c.l, top: c.t + ins.top, width: c.w, height: c.h, borderRadius: c.round ? c.w / 2 : 3, backgroundColor: c.c, transform: [{ rotate: c.r }], ...(c.bd ? { borderWidth: 2, borderColor: c.bd } : null) }} />
       ))}
       <View style={{ flex: 1, paddingTop: ins.top + 120, paddingHorizontal: 16, paddingBottom: ins.bottom + 16 }}>
         <View style={{ width: 118, height: 118, borderRadius: 59, alignSelf: 'center', alignItems: 'center', justifyContent: 'center', backgroundColor: t.violet }}>
@@ -66,7 +66,9 @@ export default function Success() {
             <Text style={{ fontFamily: font.b, fontSize: 14, color: t.ink }}>{tr('bkRemindQ')}</Text>
             <Text style={{ fontFamily: font.s, fontSize: 12.5, color: t.muted, marginTop: 2 }}>{tr('bkRemindText')}</Text>
           </View>
-          <Text style={{ fontFamily: font.s, fontSize: 12, color: t.muted }}>{tr('bkSoon')}</Text>
+          <View style={{ width: 50, height: 30, borderRadius: 15, backgroundColor: t.violet }}>
+            <View style={{ position: 'absolute', top: 3, right: 3, width: 24, height: 24, borderRadius: 12, backgroundColor: '#fff' }} />
+          </View>
         </View>
 
         <View style={{ flex: 1 }} />
