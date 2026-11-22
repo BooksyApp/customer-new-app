@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Linking, Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Linking, Modal, Pressable, ScrollView, Share, Text, TextInput, View } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@/theme/ThemeContext';
@@ -62,18 +63,19 @@ export default function BookingDetail() {
 
   return (
     <View style={{ flex: 1, backgroundColor: t.canvas }}>
-      <View style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 300 }}>
+      <View style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 260 }}>
         <Photo uri={b.coverUrl} name={b.salonName} w={390} style={{ flex: 1 }} />
+        <LinearGradient colors={['rgba(0,0,0,.35)', 'rgba(0,0,0,0)']} locations={[0, 0.4]} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }} />
       </View>
       <View style={{ position: 'absolute', top: ins.top + 6, left: 16, right: 16, flexDirection: 'row', justifyContent: 'space-between', zIndex: 2 }}>
         <BackCircle />
-        <Pressable accessibilityRole="button" accessibilityLabel={tr('bkShare')} onPress={() => {}} disabled
-          style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: t.surface, alignItems: 'center', justifyContent: 'center', opacity: 0.5 }}>
+        <Pressable accessibilityRole="button" accessibilityLabel={tr('bkShare')} onPress={() => Share.share({ message: `${b.salonName} · ${dateLabel(b.date)} ${b.time}` }).catch(() => {})}
+          style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: t.surface, alignItems: 'center', justifyContent: 'center' }}>
           <Icon name="share" size={18} color={t.ink} />
         </Pressable>
       </View>
 
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingTop: 236, paddingHorizontal: 16, paddingBottom: ins.bottom + 150 }} showsVerticalScrollIndicator={false}>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingTop: 228, paddingHorizontal: 16, paddingBottom: ins.bottom + 150 }} showsVerticalScrollIndicator={false}>
         <View style={{ backgroundColor: t.canvas, borderRadius: 28, padding: 18, gap: 10 }}>
           <View style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 5, height: 24, paddingHorizontal: 9, borderRadius: 999, backgroundColor: cancelled ? t.fill2 : t.oksoft }}>
             <Icon name={cancelled ? 'x' : 'check'} size={13} color={cancelled ? t.muted : t.ok} />
@@ -107,9 +109,8 @@ export default function BookingDetail() {
           {b.lateMinutes != null && <Text style={{ fontFamily: font.s, fontSize: 13, color: t.vtext }}>{fill(tr('bkLateSentNote'), { n: String(b.lateMinutes) })}</Text>}
           <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>
             <Button kind="soft" size="md" label={tr('bkRoute')} onPress={() => Linking.openURL(`https://maps.google.com/?q=${encodeURIComponent(b.address ?? b.salonName)}`).catch(() => {})} style={{ flex: 1 }} />
-            {!cancelled && <Button kind="hot" size="md" label={tr('bkLate')} disabled={!isToday} onPress={() => setLate(true)} style={{ flex: 1 }} />}
+            {!cancelled && isToday && <Button kind="hot" size="md" label={tr('bkLate')} onPress={() => setLate(true)} style={{ flex: 1 }} />}
           </View>
-          {!cancelled && !isToday && <Text style={{ fontFamily: font.s, fontSize: 12, color: t.muted }}>{tr('bkLateOnlyToday')}</Text>}
         </View>
       </ScrollView>
 
