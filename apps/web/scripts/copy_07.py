@@ -1,0 +1,10 @@
+AZ = {"bookings": {"title":"Rezervlər","gateTitle":"Rezervlərini gör","gateBody":"Rezervlərə baxmaq üçün daxil ol.","upcoming":"Gələcək","past":"Keçmiş","cancelled":"Ləğv edilib","find":"Salon tap","notFound":"Rezerv tapılmadı",
+ "empty":{"upcoming":"Gələcək rezerv yoxdur","past":"Keçmiş rezerv yoxdur","cancelled":"Ləğv edilmiş rezerv yoxdur"},
+ "status":{"CONFIRMED":"Təsdiqlənib","PENDING":"Təsdiq gözləyir","COMPLETED":"Tamamlanıb","CANCELLED":"Ləğv edilib","NO_SHOW":"Gəlmədi","REJECTED":"Rədd edilib"},
+ "service":"Xidmət","specialist":"Usta","address":"Ünvan","price":"Qiymət","payment":"Ödəniş","atSalon":"Salonda","late":"Gecikirəm","lateBody":"{salon} salonuna neçə dəqiqə gecikəcəyinizi bildirin.","lateSend":"Salona bildir","lateSent":"Salona xəbər verildi: {n} dəq gecikirsiniz.","lateCall":"Bu funksiya tezliklə. Hələlik salona zəng edin.",
+ "directions":"Marşrut","rebook":"Yenidən yazıl","cancel":"Rezervi ləğv et","cancelBody":"Rezervi ləğv etmək istədiyinizə əminsiniz?","cancelYes":"Bəli, ləğv et","cancelNo":"Saxla","cancelFailed":"Ləğv alınmadı."}}
+EN = {"bookings": {"title":"Bookings","gateTitle":"See your bookings","gateBody":"Sign in to see your bookings.","upcoming":"Upcoming","past":"Past","cancelled":"Cancelled","find":"Find a salon","notFound":"Booking not found",
+ "empty":{"upcoming":"No upcoming bookings","past":"No past bookings","cancelled":"No cancelled bookings"},
+ "status":{"CONFIRMED":"Confirmed","PENDING":"Awaiting confirmation","COMPLETED":"Completed","CANCELLED":"Cancelled","NO_SHOW":"No-show","REJECTED":"Rejected"},
+ "service":"Service","specialist":"Specialist","address":"Address","price":"Price","payment":"Payment","atSalon":"At the salon","late":"I'm running late","lateBody":"Tell {salon} how many minutes late you will be.","lateSend":"Tell the salon","lateSent":"The salon knows: you are {n} min late.","lateCall":"Coming soon. For now, call the salon.",
+ "directions":"Directions","rebook":"Book again","cancel":"Cancel booking","cancelBody":"Are you sure you want to cancel?","cancelYes":"Yes, cancel","cancelNo":"Keep it","cancelFailed":"Could not cancel."}}

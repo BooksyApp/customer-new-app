@@ -1,0 +1,29 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+/* Layout and component CSS come from src/styles/spec.css (copied from the web-redesign spec). Tailwind is glue only. */
+@layer components {
+  .wrap { @apply mx-auto w-full max-w-page px-4 md:px-6 lg:px-8 xl:px-20; }
+  .h1 { @apply text-[28px] font-extrabold leading-[1.1] tracking-tight md:text-[44px]; }
+  .h2 { @apply text-[20px] font-extrabold leading-tight tracking-tight md:text-[26px]; }
+  .sub { @apply text-[14px] text-muted md:text-[15px]; }
+  .no-bar { scrollbar-width: none; } .no-bar::-webkit-scrollbar { display: none; }
+}
+
+/* live map (MapLibre) inside the spec .map frame: the drawn illustration steps aside once the real map is ready */
+.map.live::before,.map.live::after{display:none}
+.map[data-map-loading]::before{animation:mapPulse 1.4s ease-in-out infinite}
+@keyframes mapPulse{50%{opacity:.55}}
+.map .maplibregl-canvas{outline:0}
+.map .maplibregl-ctrl-attrib{font:500 10px "Plus Jakarta Sans",sans-serif}
+.map .pin:focus-visible{outline:2px solid #6f52ed;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){.map[data-map-loading]::before{animation:none}}
+.heart-on svg{animation:heartPop .35s cubic-bezier(.3,1.6,.5,1)}
+@keyframes heartPop{0%{transform:scale(.6)}60%{transform:scale(1.35)}100%{transform:scale(1)}}
+@media (prefers-reduced-motion:reduce){.heart-on svg{animation:none}}
+/* Critical maplibre positioning, so the lazily loaded stylesheet can never shift the page (CLS 0.31 on /search). */
+.maplibregl-map{position:relative;overflow:hidden}
+.maplibregl-canvas{position:absolute;left:0;top:0}
+.maplibregl-cooperative-gesture-screen{position:absolute;inset:0;opacity:0;pointer-events:none;z-index:99999;display:flex;align-items:center;justify-content:center}
+/* W04: the drawn price popover of the spec frame is an illustration; the real filter panel is built on demand (no open-then-close flash) */
+[data-spec="W04"] > .card[style*="z-index:25"]{display:none!important}

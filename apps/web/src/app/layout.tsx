@@ -1,0 +1,45 @@
+import type { Metadata, Viewport } from "next";
+import { Plus_Jakarta_Sans } from "next/font/google";
+import { NextIntlClientProvider } from "next-intl";
+import { getLocale, getMessages } from "next-intl/server";
+
+import { DesktopHeader, MobileChrome, SpecFooter } from "@/components/Spec";
+import { Sprite } from "@/components/Sprite";
+import { ImgSrcset } from "@/components/ImgSrcset";
+import { StoryHost } from "@/components/StoryViewer";
+import "./globals.css";
+import "@/styles/spec.css";
+import "@/styles/glue.css";
+
+const jakarta = Plus_Jakarta_Sans({ subsets: ["latin", "latin-ext"], weight: ["400", "500", "600", "700", "800"], variable: "--font-jakarta", display: "swap" });
+const SITE = process.env.NEXT_PUBLIC_SITE_URL || "https://new-app.getbooqi.tech";
+
+export const metadata: Metadata = {
+  metadataBase: new URL(SITE),
+  title: { default: "booqi", template: "%s · booqi" },
+  description: "Salon, barber, nail, brow and spa bookings in one place.",
+  openGraph: { siteName: "booqi", type: "website", images: ["/og/og-image.png"] },
+};
+export const viewport: Viewport = { themeColor: "#6f52ed", width: "device-width", initialScale: 1 };
+
+const THEME = `try{var t=localStorage.getItem('booqi.theme');if(!t&&matchMedia('(prefers-color-scheme: dark)').matches)t='dark';if(t==='dark')document.body.classList.add('dk')}catch(e){}`;
+
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const [locale, messages] = [await getLocale(), await getMessages()];
+  return (
+    <html lang={locale} className={jakarta.variable} suppressHydrationWarning>
+      <body className="prod">
+        <script dangerouslySetInnerHTML={{ __html: THEME }} />
+        <Sprite />
+        <NextIntlClientProvider locale={locale} messages={messages}>
+          <DesktopHeader />
+          <main>{children}</main>
+          <SpecFooter />
+          <MobileChrome />
+          <StoryHost />
+          <ImgSrcset />
+        </NextIntlClientProvider>
+      </body>
+    </html>
+  );
+}

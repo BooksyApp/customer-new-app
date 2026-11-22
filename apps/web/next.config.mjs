@@ -1,0 +1,29 @@
+import createNextIntlPlugin from "next-intl/plugin";
+
+import { uploadRemotePatterns } from "./src/lib/image-hosts.mjs";
+
+const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
+
+/** @type {import('next').NextConfig} */
+const nextConfig = {
+  reactStrictMode: true,
+  // Spec frames (src/spec-html/*.html) are imported as raw strings.
+  webpack(config) { config.module.rules.push({ test: /\.html$/, type: "asset/source" }); return config; },
+  // The floating dev badge overlapped the bottom tab bar in screenshots.
+  devIndicators: false,
+  // A self-contained server bundle: the runtime image copies .next/standalone and needs
+  // no node_modules, which keeps it small enough to sit on the same 8 GB box as the API.
+  output: "standalone",
+  images: {
+    // SEC-25: only booqi's own uploads on the API origin (from NEXT_PUBLIC_API_BASE, so
+    // staging and production each allow themselves). Anything else is rendered unoptimised
+    // by the components (see src/lib/image-hosts.mjs) — never proxied through this server.
+    remotePatterns: uploadRemotePatterns(),
+    dangerouslyAllowSVG: false,
+    contentDispositionType: "attachment",
+    // A cover is displayed at card and hero sizes; there is no reason to generate more.
+    deviceSizes: [640, 828, 1080, 1200, 1920],
+  },
+};
+
+export default withNextIntl(nextConfig);

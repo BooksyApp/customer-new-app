@@ -1,0 +1,2 @@
+AZ = {"search": {"ph":"Xidmət, salon və ya görünüş","go":"Axtar","openNow":"İndi açıq","deals":"Endirimli","count":"{n} nəticə","list":"Siyahı","map":"Xəritə","emptyTitle":"Heç nə tapılmadı","emptyBody":"Başqa söz yoxlayın və ya filtrləri silin."}}
+EN = {"search": {"ph":"Service, salon or look","go":"Search","openNow":"Open now","deals":"Offers","count":"{n} results","list":"List","map":"Map","emptyTitle":"Nothing found","emptyBody":"Try another word or clear the filters."}}

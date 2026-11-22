@@ -1,0 +1,6 @@
+AZ = {"salon": {"yourBooking":"Rezerviniz","todayFree":"Bu xidmət üçün bu gün boşdur","noToday":"Bu gün boş vaxt yoxdur","pickService":"Xidmət seçin","call":"Salona zəng et","payAtSalon":"Ödəniş salonda, xidmətdən sonra. Saytda heç nə ödəmirsiniz.","giftCard":"Bu salonun hədiyyə kartı",
+ "crumbHome":"Kəşf","allPhotos":"Bütün fotolar · {n}","reviews":"rəy","openUntil":"Açıqdır, {time}-dək","opensAt":"Bağlıdır, {time}-da açılır","closed":"Bağlıdır","weekBooked":"Bu həftə {n} nəfər yazılıb","all":"Hamısı","noReviews":"Hələ rəy yoxdur.","guest":"Müştəri",
+ "tabs":{"services":"Xidmətlər","team":"Komanda","works":"İşlər","reviews":"Rəylər","about":"Haqqında"}}}
+EN = {"salon": {"yourBooking":"Your booking","todayFree":"Free today for this service","noToday":"No free times today","pickService":"Pick a service","call":"Call the salon","payAtSalon":"Pay at the salon, after the service. Nothing is charged on the site.","giftCard":"This salon's gift card",
+ "crumbHome":"Discover","allPhotos":"All photos · {n}","reviews":"reviews","openUntil":"Open until {time}","opensAt":"Closed, opens {time}","closed":"Closed","weekBooked":"{n} people booked this week","all":"All","noReviews":"No reviews yet.","guest":"Customer",
+ "tabs":{"services":"Services","team":"Team","works":"Works","reviews":"Reviews","about":"About"}}}
