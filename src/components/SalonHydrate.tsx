@@ -45,7 +45,7 @@ export function SalonHydrate({ profile: p, portfolio, hours }: { profile: Public
       if (dsk) {
         const first = dsk.querySelector(".svc");
         const box = first?.parentElement;
-        if (box && p.services.length) box.innerHTML = p.services.map((s, i) => `<div class="svc" data-i="${i}" style="cursor:pointer"><div class="tx"><b>${esc(s.name)}</b><span>${esc(dur(s.durationMinutes))}${s.description ? ` · ${esc(s.description)}` : ""}</span></div><span class="pr">${esc(price(s.price, s.priceFrom || s.priceType === "FROM"))}</span><span class="add${sel?.id === s.id ? " on" : ""}">${ic(sel?.id === s.id ? "check" : "plus")}</span></div>`).join("");
+        if (box && p.services.length) box.innerHTML = p.services.map((s, i) => `<div class="svc" data-i="${i}" style="cursor:pointer">${s.photoUrl ? `<img class="th" src="${esc(s.photoUrl)}" alt="">` : ""}<div class="tx"><b>${esc(s.name)}</b><span>${esc(dur(s.durationMinutes))}${s.description ? ` · ${esc(s.description)}` : ""}</span></div><span class="pr">${esc(price(s.price, s.priceFrom || s.priceType === "FROM"))}</span><span class="add${sel?.id === s.id ? " on" : ""}">${ic(sel?.id === s.id ? "check" : "plus")}</span></div>`).join("");
         const card = dsk.querySelector(".card[style*='sticky']");
         if (card && sel) {
           const rows = card.querySelectorAll(".row.sp");
@@ -63,7 +63,7 @@ export function SalonHydrate({ profile: p, portfolio, hours }: { profile: Public
         // team
         const teamHead = Array.from(dsk.querySelectorAll(".h-sec")).find((h) => /Komanda/.test(h.textContent ?? ""));
         const team = teamHead?.nextElementSibling;
-        if (team && p.staff.length) team.innerHTML = p.staff.map((m) => `<div style="text-align:center"><div class="ring">${m.avatarUrl ? `<img src="${esc(assetUrl(m.avatarUrl) ?? "")}" alt="" style="width:84px;height:84px">` : `<span style="width:84px;height:84px"><b>${esc(m.name.charAt(0))}</b></span>`}</div><b style="display:block;margin-top:8px">${esc(m.name)}</b><span class="sm t-m b7">${esc(m.role ?? "")}</span></div>`).join("");
+        if (team && p.staff.length) team.innerHTML = p.staff.map((m) => `<div style="text-align:center"><div class="ring">${m.avatarUrl ? `<img src="${esc(assetUrl(m.avatarUrl) ?? "")}" alt="" style="width:84px;height:84px">` : `<span style="width:84px;height:84px"><b>${esc(m.name.charAt(0))}</b></span>`}</div><b style="display:block;margin-top:8px">${esc(m.name)}</b><span class="sm t-m b7">${m.rating != null ? `★ ${String(m.rating.toFixed(1)).replace(".", ",")}${m.reviewCount ? ` · ${m.reviewCount} rəy` : ""}` : esc(m.role ?? "")}</span></div>`).join("");
         // reviews
         const revHead = Array.from(dsk.querySelectorAll(".h-sec")).find((h) => /Rəylər/.test(h.textContent ?? ""));
         const revs = revHead?.nextElementSibling;

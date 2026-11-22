@@ -371,6 +371,8 @@ export type PublicService = {
   price?: number | null;
   durationMinutes?: number | null;
   category?: string | null;
+  /** Service photo (else newest approved look of it); null when none. */
+  photoUrl?: string | null;
   /** What the price was before the offer. Null when there is no offer. */
   originalPrice?: number | null;
   discountPercent?: number | null;
@@ -416,6 +418,9 @@ export type PublicStaff = {
   name: string;
   role?: string | null;
   avatarUrl?: string | null;
+  /** 1-decimal average of reviews; null when unrated. */
+  rating?: number | null;
+  reviewCount?: number | null;
   /** Services this person can be booked for; absent from an older server. */
   serviceIds?: Id[];
   /** Earliest free start in the next two weeks, salon-local ISO datetime; null when none. */
@@ -445,6 +450,8 @@ function normalizeStaff(raw: unknown): PublicStaff[] {
         name: name || "Team member",
         role: str(r.role) ?? str(r.position),
         avatarUrl: assetUrl(str(r.avatarUrl)),
+        rating: num(r.rating),
+        reviewCount: num(r.reviewCount),
         serviceIds: Array.isArray(r.serviceIds) ? r.serviceIds.map(idOf).filter((x): x is Id => x !== null) : undefined,
         nextFree: str(r.nextFree),
         serviceTerms: Array.isArray(r.serviceTerms)
@@ -471,6 +478,7 @@ function normalizeServices(raw: unknown): PublicService[] {
         priceFrom: str(r.priceType)?.toUpperCase() === "FROM",
         durationMinutes: num(r.durationMinutes) ?? num(r.duration),
         category: str(r.category) ?? str(r.categoryName),
+        photoUrl: assetUrl(str(r.photoUrl)),
         originalPrice: num(r.originalPrice),
         discountPercent: num(r.discountPercent),
         discountLabel: str(r.discountLabel),
