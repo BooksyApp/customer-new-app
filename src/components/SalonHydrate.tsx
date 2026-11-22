@@ -1,0 +1,86 @@
+"use client";
+
+import { useEffect } from "react";
+
+import { api, assetUrl, type BusinessHoursItem, type PublicSalonProfile, type StaffWorkPhoto } from "@/lib/api";
+import { formatWith } from "@/lib/dates";
+import { money, realCover } from "@/lib/format";
+import { esc, ic } from "@/lib/spec/h";
+
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+const dur = (m?: number | null) => (m ? (m >= 60 ? `${Math.floor(m / 60)} saat${m % 60 ? ` ${m % 60} dəq` : ""}` : `${m} dəq`) : "");
+const rate = (n: number) => n.toFixed(1).replace(".", ",");
+
+/** W05: the spec frame is rendered as-is; this swaps text and photos for the live salon and wires service choice and "Vaxt seç". */
+export function SalonHydrate({ profile: p, portfolio, hours }: { profile: PublicSalonProfile; portfolio: StaffWorkPhoto[]; hours: BusinessHoursItem[] }) {
+  useEffect(() => {
+    const roots = Array.from(document.querySelectorAll<HTMLElement>('[data-spec="W05"]'));
+    const cur = !p.currency || p.currency === "AZN" ? "₼" : p.currency;
+    const price = (v?: number | null, from?: boolean) => (v == null ? "" : `${money(v, "az")} ${cur}${from ? "-dan" : ""}`);
+    const photos = [realCover(p.coverImageUrl), ...p.photos.map((u) => realCover(assetUrl(u))), ...portfolio.map((w) => realCover(assetUrl(w.url)))].filter((u, i, a): u is string => !!u && a.indexOf(u) === i);
+    const logo = realCover(assetUrl(p.logoUrl)) ?? photos[0];
+    const avg = p.reviews.length ? p.reviews.reduce((a, r) => a + (r.rating ?? 0), 0) / p.reviews.length : null;
+    const where = p.city ?? p.businessAddress ?? "";
+    let sel = p.services[0] ?? null;
+    let slots: string[] = [];
+    const bookHref = (extra = "") => `/booking/${p.id}${sel ? `?service=${sel.id}${extra}` : ""}`;
+    let live = true;
+
+    const paint = () => {
+      for (const r of roots) {
+        const desk = !!r.closest(".dsk");
+        // name, rating, photos, logo
+        r.querySelectorAll(".h1, .ttl").forEach((e) => (e.textContent = p.name));
+        const meta = desk ? r.querySelector(".g12 .row.gap12 > span:has(> b)") : r.querySelector(".ttl + div");
+        if (meta) meta.innerHTML = `${avg ? `<span class="star">★</span> ${desk ? `<b>${rate(avg)}</b>` : rate(avg)} · ${p.reviews.length} rəy · ` : ""}${esc(where)}`;
+        const imgs = Array.from(r.querySelectorAll<HTMLImageElement>(desk ? 'div[style*="2fr 1fr 1fr"] img' : 'div[style*="height:290px"] img'));
+        imgs.forEach((im, i) => { if (photos[i]) im.src = photos[i]; });
+        const lg = r.querySelector<HTMLImageElement>(".ring img"); if (lg && logo) lg.src = logo;
+        // CTA
+        r.querySelectorAll<HTMLElement>(".btn").forEach((b) => { if (/Vaxt seç/.test(b.textContent ?? "")) { b.setAttribute("data-go", bookHref()); b.style.cursor = "pointer"; } });
+        if (!desk) { const t = r.querySelector('div[style*="bottom:0"] .xs'); if (t && sel) t.textContent = sel.name; const pr = r.querySelector('div[style*="bottom:0"] b'); if (pr && sel) pr.textContent = price(sel.price, true); }
+      }
+      // services (desktop list)
+      const dsk = document.querySelector<HTMLElement>('.dsk [data-spec="W05"]');
+      if (dsk) {
+        const first = dsk.querySelector(".svc");
+        const box = first?.parentElement;
+        if (box && p.services.length) box.innerHTML = p.services.map((s, i) => `<div class="svc" data-i="${i}" style="cursor:pointer"><div class="tx"><b>${esc(s.name)}</b><span>${esc(dur(s.durationMinutes))}${s.description ? ` · ${esc(s.description)}` : ""}</span></div><span class="pr">${esc(price(s.price, s.priceFrom || s.priceType === "FROM"))}</span><span class="add${sel?.id === s.id ? " on" : ""}">${ic(sel?.id === s.id ? "check" : "plus")}</span></div>`).join("");
+        const card = dsk.querySelector(".card[style*='sticky']");
+        if (card && sel) {
+          const rows = card.querySelectorAll(".row.sp");
+          const line = rows[1]; if (line) line.innerHTML = `<div><b>${esc(sel.name)}</b><div class="sm t-m">${esc(dur(sel.durationMinutes))}</div></div><b>${esc(price(sel.price, sel.priceFrom || sel.priceType === "FROM"))}</b>`;
+          const lbl = card.querySelector(".b7.sm"); if (lbl) lbl.textContent = slots.length ? `${sel.name} üçün bu gün boş` : "Bu gün boş vaxt yoxdur";
+          const sl = card.querySelector(".slots"); if (sl) sl.innerHTML = slots.slice(0, 3).map((s) => `<span class="slot" data-go="${bookHref(`&date=${today()}&time=${s}`)}" style="cursor:pointer">${s}</span>`).join("") + (slots.length > 3 ? `<span class="slot more" data-go="${bookHref()}" style="cursor:pointer">+${slots.length - 3}</span>` : "");
+        }
+        // team
+        const teamHead = Array.from(dsk.querySelectorAll(".h-sec")).find((h) => /Komanda/.test(h.textContent ?? ""));
+        const team = teamHead?.nextElementSibling;
+        if (team && p.staff.length) team.innerHTML = p.staff.map((m) => `<div style="text-align:center"><div class="ring">${m.avatarUrl ? `<img src="${esc(assetUrl(m.avatarUrl) ?? "")}" alt="" style="width:84px;height:84px">` : `<span style="width:84px;height:84px"><b>${esc(m.name.charAt(0))}</b></span>`}</div><b style="display:block;margin-top:8px">${esc(m.name)}</b><span class="sm t-m b7">${esc(m.role ?? "")}</span></div>`).join("");
+        // reviews
+        const revHead = Array.from(dsk.querySelectorAll(".h-sec")).find((h) => /Rəylər/.test(h.textContent ?? ""));
+        const revs = revHead?.nextElementSibling;
+        if (revHead) { const b = revHead.querySelector("b"); if (b && avg) b.innerHTML = `Rəylər <span class="t-m" style="font-size:18px">★ ${rate(avg)} · ${p.reviews.length}</span>`; }
+        if (revs && p.reviews.length) revs.innerHTML = p.reviews.slice(0, 3).map((r) => `<div class="card" style="overflow:hidden"><div style="padding:12px 14px"><div class="row gap8 sm b7">${Array.from({ length: Math.round(r.rating ?? 5) }, () => '<svg class="ic icf star" style="width:13px;height:13px"><use href="#i-star"/></svg>').join("")} ${esc(r.authorName ?? "Müştəri")}</div><div class="sm" style="margin-top:4px">${esc(r.comment ?? "")}</div></div></div>`).join("");
+        else if (revs) revs.innerHTML = '<div class="t-m">Hələ rəy yoxdur.</div>';
+        // hours + address
+        const hc = Array.from(dsk.querySelectorAll(".card")).find((c) => /İş saatları/.test(c.textContent ?? ""));
+        if (hc) {
+          const day = (d: string) => formatWith(new Date(2024, 0, ["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY"].indexOf(d.toUpperCase()) + 1), "az", { weekday: "long" });
+          hc.innerHTML = `<div class="b8" style="margin-bottom:6px">İş saatları</div>${hours.map((h) => `<div class="row sp sm" style="padding:5px 0"><span class="t-m b7">${esc(day(h.dayOfWeek))}</span><b>${h.isOpen ? `${esc(h.openTime?.slice(0, 5) ?? "")}–${esc(h.closeTime?.slice(0, 5) ?? "")}` : "Bağlıdır"}</b></div>`).join("")}<div class="hr" style="margin:10px 0"></div><div class="sm b7 row gap8">${ic("pin")}${esc(p.businessAddress ?? where)}</div>`;
+        }
+      }
+    };
+    paint();
+    if (sel && p.onlineBookingEnabled) {
+      api.slots(null, p.id, sel.id, today()).then((s) => { if (live) { slots = s; paint(); } }).catch(() => {});
+    }
+    const click = (e: Event) => {
+      const row = (e.target as Element).closest<HTMLElement>(".dsk .svc[data-i]");
+      if (row) { sel = p.services[Number(row.dataset.i)] ?? sel; slots = []; paint(); if (sel && p.onlineBookingEnabled) api.slots(null, p.id, sel.id, today()).then((s) => { if (live) { slots = s; paint(); } }).catch(() => {}); }
+    };
+    document.addEventListener("click", click);
+    return () => { live = false; document.removeEventListener("click", click); };
+  }, [p, portfolio, hours]);
+  return null;
+}

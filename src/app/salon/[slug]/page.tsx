@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
-import { SalonView } from "@/components/SalonView";
+import { SalonHydrate } from "@/components/SalonHydrate";
+import { SpecPage } from "@/components/SpecPage";
+import desktop from "@/spec-html/W05.desktop.html";
+import mobile from "@/spec-html/W05.mobile.html";
 import { api, ApiError } from "@/lib/api";
 import { realCover } from "@/lib/format";
 
@@ -31,5 +34,10 @@ export default async function SalonPage({ params }: { params: Promise<{ slug: st
   const profile = await load(slug);
   if (!profile) notFound();
   const [portfolio, hours] = await Promise.all([api.salonPortfolio(profile.id), api.businessHours(profile.id)]);
-  return <SalonView profile={profile} portfolio={portfolio} hours={hours} />;
+  return (
+    <>
+      <SpecPage id="W05" desktop={desktop} mobile={mobile} />
+      <SalonHydrate profile={profile} portfolio={portfolio} hours={hours} />
+    </>
+  );
 }
