@@ -147,7 +147,7 @@ function Inner({ id }: { id: string }) {
       }
     }).catch(() => {}));
     }
-    if (!again) void Promise.allSettled(jobs).then(() => window.dispatchEvent(new Event("booqi:ready")));
+    if (!again) void Promise.race([Promise.allSettled(jobs), new Promise((r) => window.setTimeout(r, 1800))]).then(() => window.dispatchEvent(new Event("booqi:ready"))); // slow secondary calls patch in later instead of holding the page
 
     const click = (e: Event) => {
       const t = e.target as Element | null;

@@ -17,7 +17,7 @@ export function SpecReady({ wait }: { wait: boolean }) {
     const lift = () => document.querySelectorAll<HTMLElement>("[data-pending]").forEach((r) => r.removeAttribute("data-pending"));
     const h = () => window.setTimeout(lift, 60);
     window.addEventListener("booqi:ready", h);
-    const t = window.setTimeout(lift, wait ? 4500 : 150);
+    const t = window.setTimeout(lift, wait ? 2500 : 150);
     return () => { window.removeEventListener("booqi:ready", h); window.clearTimeout(t); };
   }, [wait]);
   return null;
