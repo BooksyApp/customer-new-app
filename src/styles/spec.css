@@ -358,3 +358,6 @@ body.prod{font-family:var(--font-jakarta),"Plus Jakarta Sans",system-ui,sans-ser
 .site button,.mw button{font:inherit;color:inherit;background:none;border:0;padding:0;text-align:inherit}
 /* the spec annotates mocked data with .be "backend lazımdır" tags; they are not product UI */
 .site .be,.mw .be{display:none}
+.ftw{overflow-x:clip}
+/* W04 mobile: the spec's floating "Xəritə" pill (dropped by the frame extraction) floats over the viewport */
+.mw.lv > .btn-ink{position:fixed!important}
