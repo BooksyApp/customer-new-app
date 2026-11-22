@@ -84,7 +84,7 @@ export async function mountMap(host: HTMLElement, o: Opts): Promise<MapCtl> {
   let pts = pts0; let sel: string | null = null; let hov: string | null = null; let moved = false; let programmatic = true; let me: Marker | null = null;
   const markers: { m: Marker; el: HTMLElement; ids: string[] }[] = [];
   const paint = () => {
-    markers.forEach((k) => { const on = k.ids.length === 1 && k.ids[0] === sel; const h = k.ids.length === 1 && k.ids[0] === hov; k.el.classList.toggle("on", on || h); k.el.style.zIndex = on || h ? "5" : ""; });
+    markers.forEach((k) => { const on = k.ids.length === 1 && k.ids[0] === sel; const h = k.ids.length === 1 && k.ids[0] === hov; k.el.classList.toggle("on", on || h); (k.el.parentElement as HTMLElement).style.zIndex = on || h ? "5" : ""; });
   };
   const render = () => {
     markers.splice(0).forEach((k) => k.m.remove());
@@ -109,7 +109,9 @@ export async function mountMap(host: HTMLElement, o: Opts): Promise<MapCtl> {
         const lng = g.items.reduce((a, b) => a + b.lng, 0) / g.items.length, lat = g.items.reduce((a, b) => a + b.lat, 0) / g.items.length; lngLat = [lng, lat];
         el.addEventListener("click", (e) => { e.stopPropagation(); programmatic = true; map.easeTo({ center: lngLat, zoom: Math.min(map.getZoom() + 2, 17), duration: 400 }); });
       }
-      const m = new ml.Marker({ element: el, anchor: "center" }).setLngLat(lngLat).addTo(map);
+      // outer node is MapLibre's (it owns transform); the spec pin lives inside with no outer transform/transition
+      const wrap = document.createElement("div"); wrap.style.cssText = "line-height:0;cursor:pointer"; wrap.appendChild(el);
+      const m = new ml.Marker({ element: wrap, anchor: "bottom" }).setLngLat(lngLat).addTo(map);
       markers.push({ m, el, ids: g.items.map((i) => i.id) });
     }
     paint();
@@ -146,7 +148,7 @@ export async function mountMap(host: HTMLElement, o: Opts): Promise<MapCtl> {
         if (i === 0) map.zoomIn(); else if (i === 1) map.zoomOut();
         else if (i === 2 && navigator.geolocation) navigator.geolocation.getCurrentPosition((g) => {
           const pos = { lat: g.coords.latitude, lng: g.coords.longitude };
-          const d = document.createElement("span"); d.className = "me-dot"; d.style.cssText = "position:relative;left:auto;top:auto;display:block";
+          const d = document.createElement("div"); const dot = document.createElement("span"); dot.className = "me-dot"; dot.style.cssText = "position:relative;left:auto;top:auto;display:block"; d.appendChild(dot);
           me?.remove(); me = new ml.Marker({ element: d }).setLngLat([pos.lng, pos.lat]).addTo(map);
           programmatic = true; map.flyTo({ center: [pos.lng, pos.lat], zoom: 14 }); o.onLocate?.(pos);
         }, () => { /* permission denied: nothing moves */ }, { timeout: 8000 });
