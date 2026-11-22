@@ -4,7 +4,7 @@ import { useEffect } from "react";
 
 import { restore } from "@/lib/spec/skeleton";
 
-/** Fills the empty twin frame from /api/frame when (and only when) the viewport is on its side of 900px. */
+/** Fills the empty twin frame from /spec-frame when (and only when) the viewport is on its side of 900px. */
 export function FrameLazy({ id }: { id: string }) {
   useEffect(() => {
     const mq = window.matchMedia("(max-width:899px)"); let ac: AbortController | null = null;
@@ -13,7 +13,7 @@ export function FrameLazy({ id }: { id: string }) {
       const root = document.querySelector<HTMLElement>(`[data-spec="${id}"][data-lazy="${side}"]`);
       if (!root) return;
       ac?.abort(); ac = new AbortController();
-      fetch(`/api/frame?id=${id}&v=${side}`, { signal: ac.signal }).then((r) => (r.ok ? r.text() : Promise.reject())).then((t) => {
+      fetch(`/spec-frame?id=${id}&v=${side}`, { signal: ac.signal }).then((r) => (r.ok ? r.text() : Promise.reject())).then((t) => {
         root.innerHTML = t; root.removeAttribute("data-lazy"); restore(root);
         window.dispatchEvent(new Event("booqi:frame"));
       }).catch(() => {});

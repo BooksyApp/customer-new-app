@@ -1,7 +1,7 @@
 import { FRAMES } from "@/lib/spec/frames";
 import { skeletonize } from "@/lib/spec/skeleton";
 
-/** The frame the server did not send (viewport crossed 900px): GET /api/frame?id=W01&v=m|d -> the frame's inner HTML. */
+/** The frame the server did not send (viewport crossed 900px): GET /spec-frame?id=W01&v=m|d -> the frame's inner HTML. */
 export function GET(req: Request) {
   const u = new URL(req.url); const id = u.searchParams.get("id") ?? ""; const m = u.searchParams.get("v") === "m";
   const f = FRAMES[id];
