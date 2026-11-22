@@ -37,14 +37,13 @@ function fillLive(live: HTMLElement, b: B | null) {
   const k = live.querySelector(".k"); if (k) k.textContent = d === 0 ? "BU GÜN" : d === 1 ? "SABAH" : `${dayShort(b.startAt).toLocaleUpperCase("az")}`;
   if (d === 0 && ctxRef?.token && canCancel(b)) {
     const tok = ctxRef.token; const id = (b.visitItems?.[0] ?? b).id;
-    const run = (pos: { lat: number; lng: number } | null) => void api.bookingEta(tok, id, pos).then((e) => { if (!e || !k0) return; k0.textContent = e.leaveBy ? `BU GÜN · ÇIXMAQ VAXTI ${e.leaveBy.slice(11, 16)}` : e.minutesUntilStart > 0 ? `BU GÜN · ${e.minutesUntilStart} DƏQ QALIB` : "BU GÜN"; });
+    const run = (pos: { lat: number; lng: number } | null) => void api.bookingEta(tok, id, pos).then((e) => { if (!e || !k0) return; const pin = live.parentElement?.querySelector<HTMLElement>(".map .pin:not(.ph)"); if (pin) { if (e.travelMinutes != null) pin.lastChild && (pin.lastChild.textContent = `${e.travelMinutes} dəq`); else pin.style.display = "none"; } k0.textContent = e.leaveBy ? `BU GÜN · ÇIXMAQ VAXTI ${e.leaveBy.slice(11, 16)}` : e.minutesUntilStart > 0 ? `BU GÜN · ${e.minutesUntilStart} DƏQ QALIB` : "BU GÜN"; });
     const k0 = live.querySelector(".k");
     if (typeof navigator !== "undefined" && navigator.geolocation) navigator.geolocation.getCurrentPosition((p) => run({ lat: p.coords.latitude, lng: p.coords.longitude }), () => run(null), { timeout: 4000, maximumAge: 300000 }); else run(null);
   }
   const t = live.querySelector(".t"); if (t) t.textContent = `${hm(b.startAt)} · ${b.companyName}`;
   const sm = live.querySelector(".row.sp .sm"); if (sm) sm.textContent = [names(b), b.staffName].filter(Boolean).join(" · ");
   setImg(live, b.coverImageUrl);
-  live.querySelectorAll(".trk").forEach((e) => hide(e));
   live.querySelectorAll<HTMLElement>(".btn").forEach((x) => {
     const s = txt(x);
     if (/Marşrut/.test(s)) act(x, `route:${b.addressFull ?? b.companyName}`);
@@ -105,7 +104,6 @@ function renderList(ctx: Ctx) {
       }
     }
     // map is decorative sample data
-    r.querySelectorAll<HTMLElement>(".map").forEach((m) => hide(m));
     r.querySelectorAll<HTMLElement>(".be").forEach((m) => hide(m));
     void mob;
   }
@@ -140,16 +138,15 @@ function renderDetail(ctx: Ctx) {
       if (card) {
         const today = dayDiff(b.startAt) === 0 && canCancel(b), can = canCancel(b);
         card.querySelectorAll<HTMLElement>(".btn").forEach((x) => { const s = txt(x); if (/Marşrut/.test(s)) act(x, `route:${b.addressFull ?? b.companyName}`); else if (/Gecikirəm/.test(s)) { if (today) act(x, "openlate"); else hide(x); } else if (/Vaxtı dəyiş/.test(s)) { if (can) act(x, "openresched"); else hide(x); } else if (/Ləğv et|Əminsiniz/.test(s)) { if (can) { x.textContent = st.armed ? "Əminsiniz? Bəli, ləğv et" : "Ləğv et"; act(x, "cancel"); } else hide(x); } });
-        card.querySelectorAll<HTMLElement>(".map").forEach((m) => hide(m));
         const ad = Array.from(card.querySelectorAll<HTMLElement>(".sm.b7.row")).find((e) => e.querySelector("svg")); if (ad) { const sv = ad.querySelector("svg"); ad.textContent = b.addressFull ?? ""; if (sv) ad.prepend(sv); hide(ad, !b.addressFull); }
         card.querySelectorAll<HTMLElement>(".hr").forEach((h) => hide(h, !can));
       }
     } else {
       const live = r.querySelector<HTMLElement>(".live"); if (live) { fillLive(live, b); live.querySelectorAll<HTMLElement>(".btn").forEach((x) => { if (/Gecikirəm|Dəyiş \/ ləğv et/.test(txt(x))) { if (dayDiff(b.startAt) === 0 && canCancel(b)) act(x, "openlate"); else if (canCancel(b)) { x.textContent = "Dəyiş / ləğv et"; hide(x, false); act(x, "openresched"); } else hide(x); } }); }
-      r.querySelectorAll<HTMLElement>(".segc").forEach((e) => hide(e));
+      r.querySelectorAll<HTMLElement>(".segc > span").forEach((e, i) => go(e, i === 0 ? "/bookings" : "/bookings?tab=past"));
       const t = r.querySelector(".ttl"); if (t) t.textContent = STATUS[b.status] ? `${STATUS[b.status]}` : "Rezerv";
     }
-    r.querySelectorAll<HTMLElement>(".be, .map").forEach((e) => hide(e));
+    r.querySelectorAll<HTMLElement>(".be").forEach((e) => hide(e));
     renderPanel(r);
   }
 }
@@ -196,7 +193,7 @@ export async function hydrateBookings(ctx: Ctx) {
   ctxRef = ctx;
   if (!ctx.token) { ctx.router.replace(`/signin?next=${encodeURIComponent(ctx.here)}`); return; }
   try { st.list = await api.myBookings(ctx.token); } catch { st.list = []; }
-  st.panel = null; st.msg = ""; st.late = ""; st.armed = false; st.tab = "up";
+  st.panel = null; st.msg = ""; st.late = ""; st.armed = false; st.tab = new URLSearchParams(ctx.here.split("?")[1] ?? "").get("tab") === "past" ? "past" : "up";
   if (ctx.id === "W13") {
     const id = ctx.param;
     st.cur = id && id !== "current" ? (st.list.find((b) => b.id === id || b.visitItems?.some((i) => i.id === id)) ?? null) : (upcoming().find((b) => dayDiff(b.startAt) === 0) ?? upcoming()[0] ?? null);
