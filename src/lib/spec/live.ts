@@ -11,6 +11,7 @@ import { brandFallback, initialsFallback } from "@/lib/brandFallback";
 import { USE_MOCKS } from "@/lib/mocks";
 import { purgeSamples, act, azDate, cur, emptyCard, fanEmpty, fillBox, fillCards, morph, fmt, go, hide, hideSec, km, own, section, txt } from "./dom";
 import { giftTile } from "./account";
+import { messagingApi } from "@/lib/api-messaging";
 import { campCard, esc, ic, salonCard, searchCard, setMob, sponCard, topRow, type Card } from "./h";
 
 export type Ctx = {
@@ -704,7 +705,7 @@ export async function hydrateMe(ctx: Ctx) {
       nums.forEach((b) => { const k = txt(b.parentElement ?? b); if (/görüş/.test(k)) b.textContent = String(books.length); else if (/salon/.test(k)) b.textContent = String(salons); else hide(b.parentElement); });
       // row counters
       r.querySelectorAll<HTMLElement>(".row.gap12").forEach((row) => { const l = txt(row.children[1] ?? row); const c = row.querySelector<HTMLElement>(":scope > .sm.t-m"); if (!c) return;
-        if (/^Saxlanılanlar/.test(l)) c.textContent = String(saved.length); else if (/^Hədiyyə/.test(l)) c.textContent = gifts.length ? String(gifts.length) : ""; else if (/^Mesajlar/.test(l)) c.textContent = ""; else if (/^Ödəniş/.test(l)) c.textContent = "";
+        if (/^Saxlanılanlar/.test(l)) c.textContent = String(saved.length); else if (/^Hədiyyə/.test(l)) c.textContent = gifts.length ? String(gifts.length) : ""; else if (/^Mesajlar/.test(l)) { c.textContent = ""; if (ctx.token) void messagingApi.unread(ctx.token).then((u) => { if (u.unread > 0) c.textContent = String(u.unread); }).catch(() => undefined); } else if (/^Ödəniş/.test(l)) c.textContent = "";
         const dest: Record<string, string> = { "Saxlanılanlar": "/me/saved", "Hədiyyə kartlarım": "/me/gift-cards", "Sadiqlik": "/me/loyalty", "Dəvət et": "/me/invite", "Mesajlar": "/me/messages", "Şəxsi məlumatlar": "/me/profile", "Ayarlar": "/me/settings", "Ödənişlər": "/me/payments", "Dəstək": "/me/support" };
         const key = Object.keys(dest).find((k) => l.startsWith(k)); if (key) go(row, dest[key]);
         });

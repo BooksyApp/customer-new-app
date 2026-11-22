@@ -6,7 +6,24 @@ export type Profile = {
   lastName: string | null;
   fullName: string;
   phone: string | null;
+  /** The customer's own photo (an /api/public/uploads URL; add ?w=320 for a small one), or null. */
+  photoUrl?: string | null;
 };
+
+export type Payment = {
+  id: string;
+  bookingId: string | null;
+  salonName: string;
+  serviceName: string | null;
+  amount: number;
+  currency: string | null;
+  method: "SALON" | "CARD_DEPOSIT" | "GIFT_CARD" | "POINTS";
+  paidAt: string;
+  receiptUrl: string;
+};
+
+export type NotifChannels = { email: boolean; sms: boolean; push: boolean };
+export type NotifPrefs = Record<"BOOKING_REMINDER" | "BOOKING_CHANGE" | "SALON_NEWS" | "LOOKS_STORIES" | "MESSAGES" | "SUPPORT_REPLY", NotifChannels>;
 
 /** FG-W6-03: a card saved with Stripe. Only the brand and last four are known here. */
 export type SavedCard = {
@@ -19,6 +36,33 @@ export type SavedCard = {
 };
 
 export const accountApi = {
+  /** JPEG or PNG, up to 5 MB. */
+  async setPhoto(token: string, file: File): Promise<{ photoUrl: string }> {
+    const fd = new FormData();
+    fd.append("file", file);
+    const res = await fetch(`${apiBase()}/api/auth/me/photo`, { method: "POST", headers: { Authorization: `Bearer ${token}` }, body: fd });
+    if (!res.ok) throw new Error(`photo ${res.status}`);
+    return res.json();
+  },
+
+  removePhoto: (token: string) => request<void>("/api/auth/me/photo", "DELETE", undefined, token),
+
+  payments: (token: string, page = 0) =>
+    request<{ items: Payment[]; hasMore: boolean }>(`/api/customer/payments?page=${page}`, "GET", undefined, token),
+
+  /** The receipt needs the bearer token, so it is fetched and shown in a tab the click already opened. */
+  async openReceipt(token: string, url: string, tab: Window | null): Promise<void> {
+    const res = await fetch(`${apiBase()}${url}`, { headers: { Authorization: `Bearer ${token}` } });
+    if (!res.ok) { tab?.close(); throw new Error(`receipt ${res.status}`); }
+    const href = URL.createObjectURL(new Blob([await res.text()], { type: "text/html" }));
+    if (tab) tab.location.href = href; else window.open(href, "_blank");
+  },
+
+  notificationPrefs: (token: string) => request<NotifPrefs>("/api/customer/notification-preferences", "GET", undefined, token),
+
+  updateNotificationPrefs: (token: string, body: Partial<Record<keyof NotifPrefs, Partial<NotifChannels>>>) =>
+    request<NotifPrefs>("/api/customer/notification-preferences", "PUT", body, token),
+
   cards: (token: string) => request<SavedCard[]>("/api/customer/payment-methods", "GET", undefined, token),
 
   /** Stripe-hosted page that saves a card; the card number never touches booqi. */

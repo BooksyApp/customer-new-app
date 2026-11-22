@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 
 import { hubHref } from "@/lib/hub";
 import { useSession } from "@/lib/session";
+import { useUnread } from "@/lib/unread";
 import { Icon } from "./Icon";
 import { ThemeToggle } from "./ThemeToggle";
 
@@ -24,6 +25,7 @@ export function Header() {
   const t = useTranslations("n");
   const path = usePathname();
   const { token, name, ready } = useSession();
+  const unread = useUnread();
   return (
     <header className="sticky top-0 z-40 border-b border-line/60 backdrop-blur-xl" style={{ background: "var(--hdr)" }}>
       <div className="wrap flex h-14 items-center gap-6 md:h-[68px]">
@@ -42,7 +44,7 @@ export function Header() {
           {ready && !token ? (
             <Link href="/signin" className="inline-flex h-10 items-center rounded-full bg-ink px-5 text-[14px] font-bold text-canvas">{t("nav.signIn")}</Link>
           ) : ready ? (
-            <Link href="/me" aria-label={t("nav.me")} className="flex h-10 w-10 items-center justify-center rounded-full bg-violet text-[15px] font-extrabold text-white">{(name || "?").trim().charAt(0).toUpperCase()}</Link>
+            <Link href="/me" aria-label={t("nav.me")} className="relative flex h-10 w-10 items-center justify-center rounded-full bg-violet text-[15px] font-extrabold text-white">{(name || "?").trim().charAt(0).toUpperCase()}{unread > 0 && <span data-unread className="absolute -right-1 -top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-ink px-1 text-[11px] font-extrabold text-canvas">{unread > 9 ? "9+" : unread}</span>}</Link>
           ) : <span className="h-10 w-10" />}
         </div>
       </div>
