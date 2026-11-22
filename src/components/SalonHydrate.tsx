@@ -58,6 +58,8 @@ export function SalonHydrate({ profile: p, portfolio, hours }: { profile: Public
         if (crumb) crumb.innerHTML = `Kəşf / ${p.category ? `${esc(p.category)} / ` : ""}${p.city ? `${esc(p.city)} / ` : ""}<span style="color:var(--ink)">${esc(p.name)}</span>`;
         const all = Array.from(dsk.querySelectorAll<HTMLElement>(".btn")).find((e) => /Bütün fotolar/.test(e.textContent ?? ""));
         if (all) { all.lastChild!.textContent = `Bütün fotolar · ${photos.length}`; if (photos.length < 2) all.style.display = "none"; }
+        // "Bu həftə N nəfər yazılıb": real weekBookings fills the frame's own proof chip
+        dsk.querySelectorAll<HTMLElement>(".proof").forEach((e) => { if (!/nəfər yazılıb/.test(e.textContent ?? "")) return; if (p.weekBookings) e.lastChild && (e.lastChild.textContent = `Bu həftə ${p.weekBookings} nəfər yazılıb`); else e.style.display = "none"; });
         // team
         const teamHead = Array.from(dsk.querySelectorAll(".h-sec")).find((h) => /Komanda/.test(h.textContent ?? ""));
         const team = teamHead?.nextElementSibling;

@@ -32,11 +32,13 @@ export const loadSalons = () => {
   return salonCache.v;
 };
 const photoOf = (u: string | null | undefined) => realCover(assetUrl(u ?? null));
+const STOCK = ["f01", "f02", "f03", "f04", "f05", "p7755183", "p7755211", "p7755215", "p7755235", "p7755458", "p7755520", "p3997381"];
 export function toCard(s: PublicSalon, dist?: number | null): Card {
   const c = cur(s.currency);
   const photos = (s.photos ?? []).map(photoOf).filter((x): x is string => !!x);
   const cover = realCover(s.coverImageUrl);
   if (!photos.length && cover) photos.push(cover);
+  if (!photos.length && USE_MOCKS) { const h = Array.from(String(s.id)).reduce((x, ch) => (x * 31 + ch.charCodeAt(0)) >>> 0, 7); for (let k = 0; k < 3; k++) photos.push(`/img/${STOCK[(h + k * 5) % STOCK.length]}.jpg`); } // frame photo instead of an empty mesh (mock flag only)
   return {
     href: salonPath(s), name: s.name, rating: s.ratingAverage, count: s.reviewCount,
     meta: [s.category, dist != null ? km(dist) : null].filter(Boolean).join(" · "),
@@ -72,7 +74,7 @@ const dist = (a: { lat: number; lng: number }, s: PublicSalon) => {
 
 // ---- stories ------------------------------------------------------------------------------------------------------
 async function stories(ctx: Ctx) {
-  const rows = await api.stories();
+  const rows = await api.stories(ctx.token);
   for (const r of ctx.roots) {
     r.querySelectorAll<HTMLElement>(".stories").forEach((box) => {
       const holder = box.closest<HTMLElement>(".card") ?? box.parentElement ?? box;
@@ -85,6 +87,7 @@ async function stories(ctx: Ctx) {
         const el = document.createElement("div"); el.className = "story";
         el.innerHTML = `<div class="ring${s.seenByMe ? " seen" : ""}">${im ? `<img src="${esc(im)}" alt="">` : `<span style="width:62px;height:62px">${esc(s.name.charAt(0))}</span>`}</div><span class="n ell">${esc(s.name)}</span>`;
         go(el, `/salon/${encodeURIComponent(s.salonSlug || s.salonId)}`);
+        if (ctx.token) el.addEventListener("click", () => { el.querySelector(".ring")?.classList.add("seen"); void api.storySeen(ctx.token!, s.salonId); });
         box.append(el);
       });
       if (own0) go(own0, "/looks");
@@ -256,6 +259,7 @@ async function search(ctx: Ctx) {
     });
     r.querySelectorAll<HTMLElement>(".card").forEach((c) => { if (c.style.position === "absolute" && /^Qiymət/.test(txt(c))) hide(c); });
     r.querySelectorAll(".pin").forEach((e) => e.remove());
+    r.querySelectorAll<HTMLElement>(".btn-ink").forEach((x) => { if (/^Xəritə/.test(txt(x))) act(x, "openmap"); });
     const first = r.querySelector<HTMLElement>(".sc"); const box = first?.parentElement;
     const cnt = Array.from(r.querySelectorAll<HTMLElement>("b, div, span")).find((e) => /\d+ salon,/.test(own(e)) || /^\d+ salon/.test(own(e)));
     if (cnt) cnt.textContent = `${list.length} salon${ctx.q ? `, «${ctx.q}»` : ""}${note ? ` · ${note}` : ""}`;
@@ -266,8 +270,8 @@ async function search(ctx: Ctx) {
 
 // ---- looks (W02 / W03 / saved) ------------------------------------------------------------------------------------
 const KW: Record<string, string[]> = { "saç": ["saç", "hair"], "dırnaq": ["dırnaq", "nail", "manik", "gel"], "kirpik": ["kirpik", "lash"], "qaş": ["qaş", "brow"], "barber": ["barber", "bərbər", "saqqal", "fade", "beard"], "makiyaj": ["makiyaj", "makeup", "make-up"], "baxım": ["baxım", "spa", "care", "masaj", "massage", "facial"] };
-type Feed = { mode: "forYou" | "nearby" | "trend"; cat: string; items: Look[]; idx: number; note: string; saved: Set<string>; tab: "salons" | "looks" };
-export const feed: Feed = { mode: "forYou", cat: "Hamısı", items: [], idx: 0, note: "", saved: new Set(), tab: "salons" };
+type Feed = { mode: "forYou" | "nearby" | "trend"; cat: string; items: Look[]; idx: number; note: string; saved: Set<string>; liked: Set<string>; tab: "salons" | "looks" };
+export const feed: Feed = { mode: "forYou", cat: "Hamısı", items: [], idx: 0, note: "", saved: new Set(), liked: new Set(), tab: "salons" };
 const lookText = (l: Look) => `${l.category ?? ""} ${l.tags.join(" ")} ${l.title ?? ""} ${l.serviceName ?? ""}`.toLowerCase();
 const catOf = (items: Look[]) => (feed.cat === "Hamısı" ? items : items.filter((l) => (KW[feed.cat.toLowerCase()] ?? [feed.cat.toLowerCase()]).some((w) => lookText(l).includes(w))));
 const lookMt = (l: Look) => [l.salonName, l.priceFrom != null ? `${fmt(l.priceFrom)} ${cur(l.currency)}-dan` : null].filter(Boolean).join(" · ");
@@ -307,7 +311,8 @@ function renderLooks(ctx: Ctx) {
       const sd = Array.from(side?.children ?? []) as HTMLElement[];
       const ring = sd[0]; const lg = ring?.querySelector("img"); if (lg) { if (cur0.salonLogoUrl) lg.src = cur0.salonLogoUrl; else hide(ring); }
       sd.slice(1).forEach((d) => { const t = txt(d); const ico = d.querySelector("use")?.getAttribute("href") ?? "";
-        if (/heart|chat/.test(ico)) hide(d);
+        if (/chat/.test(ico)) hide(d); // comments: no backend (commentCount not built)
+        else if (/heart/.test(ico)) { act(d, "likelook"); const n = d.lastChild; if (n && n.nodeType === 3) n.textContent = String(cur0.likeCount); d.querySelector("svg")?.classList.toggle("icf", feed.liked.has(cur0.id)); }
         else if (/bookmark/.test(ico)) { act(d, "savelook"); d.lastChild && (d.lastChild.textContent = feed.saved.has(cur0.id) ? "Saxlanıb" : "Saxla"); d.querySelector("svg")?.classList.toggle("icf", feed.saved.has(cur0.id)); }
         else if (/send/.test(ico)) act(d, "share"); void t; });
       const chips = info.querySelector<HTMLElement>(".row.gap8"); if (chips && chips.querySelector(".chip")) chips.innerHTML = [cur0.category, cur0.serviceName, cur0.staffName].filter(Boolean).map((c) => `<span class="chip">${esc(String(c))}</span>`).join("");
@@ -433,12 +438,21 @@ export function liveAct(k: string, v: string, a: HTMLElement, ctx: Ctx): boolean
   const goF = (nf: string[]) => { if (nf.length) sp.set("f", nf.join(",")); else sp.delete("f"); const s = sp.toString(); ctx.router.replace(`/search${s ? `?${s}` : ""}`); };
   if (k === "chip") { goF(ctx.f.includes(v) ? ctx.f.filter((x) => x !== v) : [...ctx.f, v]); return true; }
   if (k === "clearf") { goF([]); return true; }
+  if (k === "openmap") { window.open(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${ctx.q || "salon"} Bakı`)}`, "_blank", "noopener"); return true; }
   const items = catOf(feed.items);
   if (k === "mode") { feed.mode = v as Feed["mode"]; feed.idx = 0; void loadFeed(ctx).then(() => renderLooks(ctx)); return true; }
   if (k === "cat") { feed.cat = v; feed.idx = 0; renderLooks(ctx); return true; }
   if (k === "nextlook") { feed.idx = (feed.idx + 1) % Math.max(items.length, 1); renderLooks(ctx); return true; }
   if (k === "stab") { feed.tab = v as Feed["tab"]; void saved(ctx); return true; }
   if (k === "share") { void share(ld.look ?? items[feed.idx]); return true; }
+  if (k === "likelook") {
+    if (!ctx.token) { ctx.router.push(`/signin?next=${encodeURIComponent(ctx.here)}`); return true; }
+    const it = items[feed.idx]; if (!it) return true;
+    const on = feed.liked.has(it.id);
+    const mark = (s: boolean) => { if (s) feed.liked.add(it.id); else feed.liked.delete(it.id); it.likeCount = Math.max(0, it.likeCount + (s ? 1 : -1)); a.querySelector("svg")?.classList.toggle("icf", s); const n = a.lastChild; if (n && n.nodeType === 3) n.textContent = String(it.likeCount); };
+    mark(!on); void api.likeLook(ctx.token, it.id, on).catch(() => mark(on));
+    return true;
+  }
   if (k === "savelook") {
     if (!ctx.token) { ctx.router.push(`/signin?next=${encodeURIComponent(ctx.here)}`); return true; }
     const id = a.closest("[data-lid]")?.getAttribute("data-lid") ?? ld.look?.id ?? items[feed.idx]?.id; if (!id) return true;

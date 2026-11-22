@@ -42,3 +42,5 @@ body.prod{font-family:var(--font-jakarta),"Plus Jakarta Sans",system-ui,sans-ser
 /* W20 on narrow screens: the 520px card shrinks to the viewport */
 .mob div[style*="width:520px"]{width:auto!important;margin:40px 16px 0!important}
 .ftw{overflow-x:clip}
+/* W04 mobile: the spec's floating "Xəritə" pill (dropped by the frame extraction) floats over the viewport */
+.mw.lv .mb > .btn-ink[style*="bottom:90px"]{position:fixed}

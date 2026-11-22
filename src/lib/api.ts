@@ -605,6 +605,8 @@ export type PublicSalonProfile = {
   services: PublicService[];
   staff: PublicStaff[];
   reviews: PublicReview[];
+  /** Bookings in the last 7 days (profile field `weekBookings`); null on an older server. */
+  weekBookings?: number | null;
 };
 
 /** A row of GET /api/customer/waitlist. Ids may be legacy numbers or public UUIDs. */
@@ -826,6 +828,7 @@ function normalizeProfile(raw: Record<string, unknown>, id: Id): PublicSalonProf
     ilk100Member: ilk100Member({ id: raw?.id, slug: raw?.slug, ilk100: raw?.ilk100, ilk100Status: raw?.ilk100Status }),
     services: normalizeServices(raw?.services),
     staff: normalizeStaff(raw?.staff),
+    weekBookings: typeof raw?.weekBookings === "number" ? (raw.weekBookings as number) : null,
     reviews: normalizeReviews(raw?.reviews),
     photos: Array.isArray(raw?.photos)
       ? (raw.photos as unknown[]).map((p) => assetUrl(String(p))).filter((p): p is string => !!p)
@@ -1043,14 +1046,14 @@ export type Look = {
   id: string; salonId: string; salonName: string; salonSlug: string | null; salonCity: string | null; salonLogoUrl: string | null;
   photoUrl: string; title: string | null; serviceId: string | null; serviceName: string | null; staffId: string | null; staffName: string | null; staffAvatarUrl: string | null;
   priceFrom: number | null; currency: string | null; durationMinutes: number | null; tags: string[]; category: string | null;
-  weeklyBookings: number; saveCount: number; createdAt: string | null; distanceKm: number | null; savedByMe?: boolean;
+  weeklyBookings: number; saveCount: number; createdAt: string | null; distanceKm: number | null; savedByMe?: boolean; likeCount: number;
 };
 export type StoryRing = { salonId: string; name: string; salonSlug: string | null; coverUrl: string | null; lookCount: number; seenByMe: boolean };
 const normLook = (r: Record<string, unknown>): Look => ({
   id: String(r.id), salonId: String(r.salonId ?? ""), salonName: String(r.salonName ?? ""), salonSlug: str(r.salonSlug), salonCity: str(r.salonCity), salonLogoUrl: assetUrl(str(r.salonLogoUrl)),
   photoUrl: assetUrl(str(r.photoUrl)) ?? "", title: str(r.title), serviceId: r.serviceId == null ? null : String(r.serviceId), serviceName: str(r.serviceName), staffId: r.staffId == null ? null : String(r.staffId),
   staffName: str(r.staffName), staffAvatarUrl: assetUrl(str(r.staffAvatarUrl)), priceFrom: num(r.priceFrom), currency: str(r.currency), durationMinutes: num(r.durationMinutes),
-  tags: Array.isArray(r.tags) ? (r.tags as unknown[]).map(String) : [], category: str(r.category), weeklyBookings: num(r.weeklyBookings) ?? 0, saveCount: num(r.saveCount) ?? 0,
+  tags: Array.isArray(r.tags) ? (r.tags as unknown[]).map(String) : [], category: str(r.category), weeklyBookings: num(r.weeklyBookings) ?? 0, saveCount: num(r.saveCount) ?? 0, likeCount: num(r.likeCount) ?? 0,
   createdAt: str(r.createdAt), distanceKm: num(r.distanceKm), savedByMe: r.savedByMe === true,
 });
 const lookPage = (p: unknown) => {
@@ -1077,10 +1080,16 @@ export const api = {
   nextFreeSlots: (ids: string[], limit = 3) =>
     ids.length ? request<Record<string, string[]>>(`/api/public/salons/next-free-slots?ids=${ids.slice(0, 12).map(encodeURIComponent).join(",")}&limit=${limit}`).catch(() => ({} as Record<string, string[]>)) : Promise.resolve({} as Record<string, string[]>),
   weeklyTopLook: () => request<Record<string, unknown>>("/api/public/looks/weekly-top").then(normLook).catch(() => null),
-  stories: () => request<Record<string, unknown>[]>("/api/public/stories?limit=20").then((rows) => (Array.isArray(rows) ? rows : []).map((r): StoryRing => ({ salonId: String(r.salonId), name: String(r.name ?? ""), salonSlug: str(r.salonSlug), coverUrl: assetUrl(str(r.coverUrl)), lookCount: num(r.lookCount) ?? 0, seenByMe: r.seenByMe === true }))).catch(() => [] as StoryRing[]),
+  stories: (token?: string | null) => request<Record<string, unknown>[]>(token ? "/api/customer/stories?limit=20" : "/api/public/stories?limit=20", "GET", undefined, token ?? undefined).then((rows) => (Array.isArray(rows) ? rows : []).map((r): StoryRing => ({ salonId: String(r.salonId), name: String(r.name ?? ""), salonSlug: str(r.salonSlug), coverUrl: assetUrl(str(r.coverUrl)), lookCount: num(r.lookCount) ?? 0, seenByMe: r.seenByMe === true }))).catch(() => [] as StoryRing[]),
+  /** Signed-in: marks a salon's stories seen (ring turns grey until the salon posts a newer look). */
+  storySeen: (token: string, salonId: string) => request<void>(`/api/customer/stories/${encodeURIComponent(salonId)}/seen`, "POST", undefined, token).catch(() => undefined),
+  likeLook: (token: string, id: string, liked: boolean) => request<void>(`/api/customer/looks/${encodeURIComponent(id)}/like`, liked ? "DELETE" : "POST", undefined, token),
   saveLook: (token: string, id: string, saved: boolean) => request<void>(`/api/customer/looks/${encodeURIComponent(id)}/save`, saved ? "DELETE" : "POST", undefined, token),
   savedLooks: (token: string) => request<unknown>("/api/customer/saved-looks?limit=50", "GET", undefined, token).then(lookPage).catch(() => lookPage(null)),
   /** Tells the salon the customer is running late (1..120 minutes, booking's own day). */
+  /** When to leave (straight-line hint). lat/lng optional: without them leaveBy and travelMinutes are null. */
+  bookingEta: (token: string, id: string, pos?: { lat: number; lng: number } | null) =>
+    request<{ minutesUntilStart: number; leaveBy: string | null; travelMinutes: number | null; distanceKm: number | null }>(`/api/customer/bookings/${encodeURIComponent(id)}/eta${pos ? `?lat=${pos.lat}&lng=${pos.lng}` : ""}`, "GET", undefined, token).catch(() => null),
   lateBooking: (token: string, id: string, minutes: number) => request<{ id: string; lateMinutes: number }>(`/api/customer/bookings/${encodeURIComponent(id)}/late`, "POST", { minutes }, token),
 
   salons: (params?: {
@@ -1186,6 +1195,12 @@ export const api = {
           })
           .filter((p): p is StaffWorkPhoto => p !== null),
       )
+      .catch(() => [] as StaffWorkPhoto[]),
+
+  /** Salon gallery photos first, then approved looks (GET /public/salons/{id}/gallery). [] on failure. */
+  salonGallery: (id: Id): Promise<StaffWorkPhoto[]> =>
+    request<unknown>(`/api/public/salons/${id}/gallery`)
+      .then((raw) => (Array.isArray(raw) ? raw : []).map((r): StaffWorkPhoto | null => { const o = r as Record<string, unknown>; const url = assetUrl(typeof o.url === "string" ? o.url : null); return url ? { id: String(o.id) as Id, staffId: "" as Id, url, caption: typeof o.title === "string" ? o.title : null } : null; }).filter((p): p is StaffWorkPhoto => p !== null))
       .catch(() => [] as StaffWorkPhoto[]),
 
   /** Read separately so reviews show whichever profile path answered. */

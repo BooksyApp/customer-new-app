@@ -33,7 +33,8 @@ export default async function SalonPage({ params }: { params: Promise<{ slug: st
   const { slug } = await params;
   const profile = await load(slug);
   if (!profile) notFound();
-  const [portfolio, hours] = await Promise.all([api.salonPortfolio(profile.id), api.businessHours(profile.id)]);
+  const [portfolio0, hours, gallery] = await Promise.all([api.salonPortfolio(profile.id), api.businessHours(profile.id), api.salonGallery(profile.id)]);
+  const portfolio = [...gallery, ...portfolio0];
   return (
     <>
       <SpecPage id="W05" desktop={desktop} mobile={mobile} />

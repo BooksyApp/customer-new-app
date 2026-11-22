@@ -35,6 +35,12 @@ function fillLive(live: HTMLElement, b: B | null) {
   hide(live, false);
   const d = dayDiff(b.startAt);
   const k = live.querySelector(".k"); if (k) k.textContent = d === 0 ? "BU GÜN" : d === 1 ? "SABAH" : `${dayShort(b.startAt).toLocaleUpperCase("az")}`;
+  if (d === 0 && ctxRef?.token && canCancel(b)) {
+    const tok = ctxRef.token; const id = (b.visitItems?.[0] ?? b).id;
+    const run = (pos: { lat: number; lng: number } | null) => void api.bookingEta(tok, id, pos).then((e) => { if (!e || !k0) return; k0.textContent = e.leaveBy ? `BU GÜN · ÇIXMAQ VAXTI ${e.leaveBy.slice(11, 16)}` : e.minutesUntilStart > 0 ? `BU GÜN · ${e.minutesUntilStart} DƏQ QALIB` : "BU GÜN"; });
+    const k0 = live.querySelector(".k");
+    if (typeof navigator !== "undefined" && navigator.geolocation) navigator.geolocation.getCurrentPosition((p) => run({ lat: p.coords.latitude, lng: p.coords.longitude }), () => run(null), { timeout: 4000, maximumAge: 300000 }); else run(null);
+  }
   const t = live.querySelector(".t"); if (t) t.textContent = `${hm(b.startAt)} · ${b.companyName}`;
   const sm = live.querySelector(".row.sp .sm"); if (sm) sm.textContent = [names(b), b.staffName].filter(Boolean).join(" · ");
   setImg(live, b.coverImageUrl);
@@ -139,7 +145,7 @@ function renderDetail(ctx: Ctx) {
         card.querySelectorAll<HTMLElement>(".hr").forEach((h) => hide(h, !can));
       }
     } else {
-      const live = r.querySelector<HTMLElement>(".live"); if (live) { fillLive(live, b); live.querySelectorAll<HTMLElement>(".btn").forEach((x) => { if (/Gecikirəm/.test(txt(x))) { if (dayDiff(b.startAt) === 0 && canCancel(b)) act(x, "openlate"); else if (canCancel(b)) { x.textContent = "Dəyiş / ləğv et"; hide(x, false); act(x, "openresched"); } else hide(x); } }); }
+      const live = r.querySelector<HTMLElement>(".live"); if (live) { fillLive(live, b); live.querySelectorAll<HTMLElement>(".btn").forEach((x) => { if (/Gecikirəm|Dəyiş \/ ləğv et/.test(txt(x))) { if (dayDiff(b.startAt) === 0 && canCancel(b)) act(x, "openlate"); else if (canCancel(b)) { x.textContent = "Dəyiş / ləğv et"; hide(x, false); act(x, "openresched"); } else hide(x); } }); }
       r.querySelectorAll<HTMLElement>(".segc").forEach((e) => hide(e));
       const t = r.querySelector(".ttl"); if (t) t.textContent = STATUS[b.status] ? `${STATUS[b.status]}` : "Rezerv";
     }
