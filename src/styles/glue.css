@@ -72,7 +72,6 @@ body.prod{font-family:var(--font-jakarta),"Plus Jakarta Sans",system-ui,sans-ser
 [data-pending] :is(.hd,.mhd,.tabs,.ft,.nav) :is(b,span,small,div,a,p,u,li):not(.me *):not(.me){color:inherit!important;background:none;animation:none}
 [data-pending] *:not(.hd):not(.hd *):not(.mhd):not(.mhd *):not(.tabs):not(.tabs *):not(.ft):not(.ft *):not(.nav):not(.nav *),[data-pending] .hd .me *{color:transparent!important}
 [data-pending] input::placeholder,[data-pending] textarea::placeholder{color:transparent!important}
-[data-pending] .ic,[data-pending] svg{color:transparent!important}
 [data-pending] img{visibility:hidden}
 [data-pending] :has(> img){background-color:var(--fill)}
 [data-spec]:not([data-pending]){animation:specin .3s ease}
