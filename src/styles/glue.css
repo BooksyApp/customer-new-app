@@ -60,3 +60,18 @@ body.prod{font-family:var(--font-jakarta),"Plus Jakarta Sans",system-ui,sans-ser
   --sh:0 1px 2px rgba(0,0,0,.3),0 10px 28px -10px rgba(0,0,0,.6); --sh-photo:0 20px 40px -22px rgba(0,0,0,.8);
   background:var(--canvas);color:var(--ink);
 }
+
+/* skeleton first paint: sample text/photos are stripped server-side (lib/spec/skeleton.ts); data-pending paints the gaps in spec colours */
+@keyframes skel{to{background-position:-200% 0}}
+@keyframes specin{from{opacity:.35}to{opacity:1}}
+[data-pending] :is(b,span,small,div,a,p,u,h1,h2,h3,h4,h5,label,em,li):not(svg *):not(:has(*)):not(:empty),
+[data-pending] :is(b,span,small,div,a,p,u,h1,h2,h3,h4,h5,label,em,li):not(svg *):has(> i[data-o]):not(:has(> :not(i))){
+  color:transparent!important;background-color:var(--fill);
+  background-image:linear-gradient(90deg,transparent 0,rgba(255,255,255,.4) 50%,transparent 100%);background-size:200% 100%;animation:skel 1.3s linear infinite;border-radius:6px}
+[data-pending] i[data-o]{color:transparent!important;font-style:normal}
+[data-pending] :is(.hd,.mhd,.tabs,.ft,.nav) :is(b,span,small,div,a,p,u,li):not(.me *):not(.me){color:inherit!important;background:none;animation:none}
+[data-pending] .btn,[data-pending] .chip,[data-pending] .slot{color:transparent!important}
+[data-pending] img{visibility:hidden}
+[data-pending] :has(> img){background-color:var(--fill)}
+[data-spec]:not([data-pending]){animation:specin .3s ease}
+@media (prefers-reduced-motion:reduce){[data-pending] *{animation:none!important}[data-spec]{animation:none!important}}

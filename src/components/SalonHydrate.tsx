@@ -15,6 +15,7 @@ const rate = (n: number) => n.toFixed(1).replace(".", ",");
 /** W05: the spec frame is rendered as-is; this swaps text and photos for the live salon and wires service choice and "Vaxt seç". */
 export function SalonHydrate({ profile: p, portfolio, hours }: { profile: PublicSalonProfile; portfolio: StaffWorkPhoto[]; hours: BusinessHoursItem[] }) {
   useEffect(() => {
+    window.setTimeout(() => window.dispatchEvent(new Event("booqi:ready")), 0);
     const roots = Array.from(document.querySelectorAll<HTMLElement>('[data-spec="W05"]'));
     const cur = !p.currency || p.currency === "AZN" ? "₼" : p.currency;
     const price = (v?: number | null, from?: boolean) => (v == null ? "" : `${money(v, "az")} ${cur}${from ? "-dan" : ""}`);

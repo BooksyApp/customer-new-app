@@ -104,10 +104,11 @@ function Inner({ id }: { id: string }) {
     }
     let live = true;
     const ctx: Ctx = { id, roots, token: token || null, name, q, f: fkey ? fkey.split(",") : [], param: path.split("/").filter(Boolean)[1] ?? null, router, here: here() };
-    if (id === "W14") void hydrateMe(ctx);
-    if (id === "W15") void hydrateGift(ctx);
-    if (LIVE.has(id)) void hydrateLive(ctx); else if (BOOK.has(id) && id !== "W15") void hydrateBookings(ctx);
-    if (!LIVE.has(id) && !BOOK.has(id)) loadSalons().then((all: PublicSalon[]) => {
+    const jobs: Promise<unknown>[] = [];
+    if (id === "W14") jobs.push(hydrateMe(ctx));
+    if (id === "W15") jobs.push(hydrateGift(ctx));
+    if (LIVE.has(id)) jobs.push(hydrateLive(ctx)); else if (BOOK.has(id) && id !== "W15") jobs.push(hydrateBookings(ctx));
+    if (!LIVE.has(id) && !BOOK.has(id)) jobs.push(loadSalons().then((all: PublicSalon[]) => {
       if (!live || !all.length) return;
       const hit = q ? all.filter((s) => `${s.name} ${s.category ?? ""} ${s.city ?? ""}`.toLowerCase().includes(q.toLowerCase())) : all;
       const list = id === "W04" && q ? hit : all;
@@ -129,7 +130,8 @@ function Inner({ id }: { id: string }) {
         r.querySelectorAll<HTMLElement>(".btn").forEach((b) => { if (b.getAttribute("data-act") === "wantlook") { const lk = b.closest(".look") ?? r.querySelector(".look"); b.setAttribute("data-sid", lk?.getAttribute("data-sid") ?? String(all[0].id)); } });
         if (id === "W04") { const cnt = Array.from(r.querySelectorAll<HTMLElement>("*")).find((e) => /\d+ salon,/.test(own(e))); if (cnt) cnt.textContent = `${list.length} salon${q ? `, «${q}»` : ""}`; }
       }
-    }).catch(() => {});
+    }).catch(() => {}));
+    void Promise.allSettled(jobs).then(() => window.dispatchEvent(new Event("booqi:ready")));
 
     const click = (e: Event) => {
       const t = e.target as Element | null;
