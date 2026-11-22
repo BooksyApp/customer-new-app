@@ -277,7 +277,7 @@ async function liveMap(host: HTMLElement, mini: HTMLElement | null, chip: HTMLEl
     ctx.roots.forEach((r) => { r.querySelectorAll<HTMLElement>(".sc[data-sid]").forEach((c) => { const on = !!id && c.getAttribute("data-sid") === id; c.style.boxShadow = on ? "0 0 0 2px #6f52ed" : ""; c.style.borderRadius = on ? "20px" : c.style.borderRadius; if (on) c.scrollIntoView({ block: "nearest", behavior: "smooth" }); }); });
     if (!mini) return;
     if (!s) { hide(mini); return; }
-    mini.innerHTML = miniHtml(s); mini.style.display = ""; mini.style.cursor = "pointer"; mini.onclick = () => { location.href = salonPath(s); }; place();
+    mini.innerHTML = miniHtml(s); mini.style.display = ""; mini.style.cursor = "pointer"; mini.removeAttribute("data-go"); mini.onclick = (e) => { e.stopPropagation(); location.href = salonPath(s); }; place();
   };
   host.setAttribute("data-map-loading", "1");
   let ctl!: Awaited<ReturnType<typeof mountMap>>;
@@ -290,7 +290,7 @@ async function liveMap(host: HTMLElement, mini: HTMLElement | null, chip: HTMLEl
   host.removeAttribute("data-map-loading"); host.classList.add("live");
   if (chip) { hide(chip); chip.setAttribute("role", "button"); chip.setAttribute("tabindex", "0"); chip.style.cursor = "pointer";
     const run = () => { const b = ctl.getBounds(); if (!b) return; if (area && area.key === lastKey && chip.textContent?.includes("sil")) { area = null; hide(chip); rerun(); return; } area = { key: lastKey, w: b.getWest(), s: b.getSouth(), e: b.getEast(), n: b.getNorth() }; showChip("Ərazi filtrini sil"); rerun(); };
-    chip.onclick = run; chip.onkeydown = (e) => { if (e.key === "Enter") run(); }; }
+    chip.removeAttribute("data-go"); chip.onclick = (e) => { e.stopPropagation(); e.preventDefault(); chip.removeAttribute("data-go"); run(); }; chip.onkeydown = (e) => { if (e.key === "Enter") { e.stopPropagation(); run(); } }; }
   const own_ = host as HTMLElement & { _ctl?: typeof ctl; _sel?: (id: string | null) => void; _pts?: () => ReturnType<typeof toPts> };
   own_._ctl = ctl; own_._sel = sel; own_._pts = toPts;
   return ctl;
