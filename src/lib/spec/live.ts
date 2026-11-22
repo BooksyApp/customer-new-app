@@ -269,8 +269,8 @@ async function liveMap(host: HTMLElement, mini: HTMLElement | null, chip: HTMLEl
   let cur_: string | null = null;
   const place = () => {
     if (!mini || !cur_) return; const p = ctl.px(cur_); if (!p) return; const W = host.clientWidth;
-    const up = p.y - 250 >= 8;
-    mini.style.left = `${Math.max(8, Math.min(W - 308, p.x - 150))}px`; mini.style.top = `${up ? p.y - 250 : p.y + 26}px`;
+    const up = p.y - 292 >= 8;
+    mini.style.left = `${Math.max(8, Math.min(W - 308, p.x - 150))}px`; mini.style.top = `${up ? p.y - 292 : p.y + 14}px`;
   };
   const sel = (id: string | null) => {
     cur_ = id; const s = id ? sal().find((x) => String(x.id) === id) : null;
