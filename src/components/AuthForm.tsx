@@ -1,48 +1,78 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { api, ApiError, wrongAccount } from "@/lib/api";
 import { safeNext } from "@/lib/safe-next";
 import { useSession } from "@/lib/session";
+import { esc } from "@/lib/spec/h";
+import d16 from "@/spec-html/W16.desktop.html";
+import m16 from "@/spec-html/W16.mobile.html";
+import d17 from "@/spec-html/W17.desktop.html";
+import m17 from "@/spec-html/W17.mobile.html";
+import { SpecPage } from "./SpecPage";
 
-/** Email sign-in / sign-up. Returns to ?next= (same-site paths only), e.g. the booking the guest left. */
+const own = (el: Element) => (el.textContent ?? "").trim();
+
+/**
+ * W16 sign-in / W17 sign-up of the spec (exact frame HTML). The `.fld b` placeholders become real inputs, buttons submit.
+ * Email login; returns to ?next= (same-site paths only), e.g. the booking the guest left.
+ */
 export function AuthForm() {
-  const t = useTranslations("n.auth");
   const sp = useSearchParams();
   const router = useRouter();
   const { signIn } = useSession();
   const [mode, setMode] = useState<"in" | "up">(sp.get("mode") === "up" ? "up" : "in");
-  const [email, setEmail] = useState(""), [pw, setPw] = useState(""), [err, setErr] = useState(""), [busy, setBusy] = useState(false);
+  const [v, setV] = useState({ email: sp.get("email") ?? "", pw: "", first: "", last: "", phone: "" });
+  const [err, setErr] = useState(""), [busy, setBusy] = useState(false), [show, setShow] = useState(false);
   const next = safeNext(sp.get("next"), "/");
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
+
+  const submit = async () => {
+    if (busy) return;
     setBusy(true); setErr("");
     try {
-      const r = mode === "in" ? await api.login({ email: email.trim(), password: pw }) : await api.register({ email: email.trim(), password: pw });
+      const r = mode === "in" ? await api.login({ email: v.email.trim(), password: v.pw }) : await api.register({ email: v.email.trim(), password: v.pw });
       signIn(r);
       router.replace(next);
     } catch (x) {
-      setErr(wrongAccount(x) ? t("wrongAccount") : x instanceof ApiError && x.status === 401 ? t("badLogin") : x instanceof ApiError && x.message ? x.message : t("failed"));
+      setErr(wrongAccount(x) ? "Bu e-poçt biznes hesabıdır. Müştəri hesabı ilə daxil olun." : x instanceof ApiError && x.status === 401 ? "E-poçt və ya şifrə yanlışdır." : x instanceof ApiError && x.message ? x.message : "Alınmadı, yenidən cəhd edin.");
     } finally { setBusy(false); }
   };
-  const field = "h-[52px] w-full rounded-2xl bg-surface px-4 text-[16px] shadow-[inset_0_0_0_1px_var(--line)] outline-none focus:shadow-[inset_0_0_0_2px_var(--violet)]";
-  return (
-    <div className="wrap flex min-h-[70dvh] max-w-md flex-col justify-center py-10">
-      <h1 className="h1 !text-[30px]">{mode === "in" ? t("inTitle") : t("upTitle")}</h1>
-      <p className="sub mt-1">{next.startsWith("/booking") ? t("keepBooking") : t("sub")}</p>
-      <form onSubmit={submit} className="mt-6 space-y-3">
-        <label className="block"><span className="mb-1 block text-[13px] font-bold text-muted">{t("email")}</span><input type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} className={field} /></label>
-        <label className="block"><span className="mb-1 block text-[13px] font-bold text-muted">{t("password")}</span><input type="password" required minLength={mode === "up" ? 8 : 1} autoComplete={mode === "in" ? "current-password" : "new-password"} value={pw} onChange={(e) => setPw(e.target.value)} className={field} /></label>
-        {err && <p role="alert" className="rounded-2xl bg-gsoft p-3.5 text-[14px] font-bold text-gink">{err}</p>}
-        <button disabled={busy} className="h-[52px] w-full rounded-full bg-violet text-[16px] font-bold text-white shadow-cta disabled:opacity-60">{mode === "in" ? t("inCta") : t("upCta")}</button>
-      </form>
-      {mode === "in" && <Link href="/forgot-password" className="mt-4 text-center text-[14px] font-bold text-vtext">{t("forgot")}</Link>}
-      <p className="mt-6 text-center text-[14px] text-muted">{mode === "in" ? t("noAccount") : t("haveAccount")} <button type="button" onClick={() => { setMode(mode === "in" ? "up" : "in"); setErr(""); }} className="font-bold text-vtext">{mode === "in" ? t("upLink") : t("inLink")}</button></p>
-      {mode === "up" && <p className="mt-3 text-center text-[12px] text-muted">{t("terms")}</p>}
-    </div>
-  );
+
+  useEffect(() => {
+    const keys = mode === "in" ? ["email", "pw"] : ["first", "last", "email", "pw", "phone"] as const;
+    for (const r of Array.from(document.querySelectorAll<HTMLElement>(`[data-spec="${mode === "in" ? "W16" : "W17"}"]`))) {
+      r.querySelectorAll<HTMLElement>("label.fld").forEach((l, i) => {
+        const b = l.querySelector("b"); const k = keys[i] as keyof typeof v | undefined; if (!b || !k) return;
+        let inp = b.querySelector("input");
+        if (!inp) { const ph = b.classList.contains("ph") ? own(b) : ""; b.classList.remove("ph"); b.innerHTML = `<input data-k="${k}" value="" placeholder="${esc(ph)}" style="width:100%;background:transparent;font:inherit;color:inherit;border:0;outline:0">`; inp = b.querySelector("input"); }
+        if (inp) { inp.type = k === "pw" && !show ? "password" : k === "email" ? "email" : "text"; inp.autocomplete = k === "pw" ? (mode === "in" ? "current-password" : "new-password") : k === "email" ? "email" : "off"; if (document.activeElement !== inp && inp.value !== v[k]) inp.value = v[k]; }
+      });
+      r.querySelectorAll<HTMLElement>(".fld > span").forEach((e) => { e.setAttribute("data-act", "eye"); e.style.cursor = "pointer"; });
+      r.querySelectorAll<HTMLElement>(".btn, .vt").forEach((b) => {
+        const t = own(b);
+        const set = (a: string) => { b.setAttribute("data-act", a); b.style.cursor = "pointer"; };
+        if (t === "Daxil ol") set("submit"); else if (t === "Hesab yarat və rezervə qayıt") set("submit"); else if (t === "Hesab yarat") set(mode === "in" ? "toup" : "submit");
+        else if (t === "Şifrəni unutmusunuz?") set("forgot"); else if (t.startsWith("Qonaq")) set("guest");
+        if (b.getAttribute("data-act") === "submit") { b.style.opacity = busy ? ".6" : ""; }
+      });
+      // sign-up frame shows the booking summary only when we came from a booking
+      const card = r.querySelector<HTMLElement>(".card.row.gap12"); if (card && mode === "up" && !next.startsWith("/booking")) { (card.parentElement as HTMLElement).style.display = "none"; }
+      const old = r.querySelector("[data-err]"); old?.remove();
+      if (err) r.querySelector(".btn-v.w")?.insertAdjacentHTML("beforebegin", `<div data-err class="sm" style="color:#e83e63;font-weight:700;margin-bottom:10px">${esc(err)}</div>`);
+    }
+  });
+  useEffect(() => {
+    const click = (e: Event) => {
+      const el = (e.target as Element | null)?.closest<HTMLElement>("[data-act]"); if (!el) return;
+      const a = el.dataset.act;
+      if (a === "submit") void submit(); else if (a === "toup") setMode("up"); else if (a === "forgot") router.push("/forgot-password"); else if (a === "guest") router.push(next === "/" || next.startsWith("/booking") ? "/" : next); else if (a === "eye") setShow((s) => !s);
+    };
+    const input = (e: Event) => { const t = e.target as HTMLInputElement; const k = t.dataset?.k; if (k) setV((x) => ({ ...x, [k]: t.value })); };
+    const key = (e: KeyboardEvent) => { if (e.key === "Enter" && (e.target as HTMLElement).tagName === "INPUT") void submit(); };
+    document.addEventListener("click", click); document.addEventListener("input", input); document.addEventListener("keydown", key);
+    return () => { document.removeEventListener("click", click); document.removeEventListener("input", input); document.removeEventListener("keydown", key); };
+  });
+  return mode === "in" ? <SpecPage plain key="in" id="W16" desktop={d16} mobile={m16} /> : <SpecPage plain key="up" id="W17" desktop={d17} mobile={m17} />;
 }

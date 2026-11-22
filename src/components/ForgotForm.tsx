@@ -1,33 +1,48 @@
 "use client";
 
-import Link from "next/link";
-import { useTranslations } from "next-intl";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { api } from "@/lib/api";
+import { esc } from "@/lib/spec/h";
+import d18 from "@/spec-html/W18.desktop.html";
+import m18 from "@/spec-html/W18.mobile.html";
+import m18b from "@/spec-html/W18.mobile2.html";
+import { SpecPage } from "./SpecPage";
 
-/** W18: one field, one button; after sending it says what to do and when you can resend. */
+/** W18 password recovery (exact frame HTML); the "sent" state is the spec's second 390 frame (W18.mobile2). */
 export function ForgotForm() {
-  const t = useTranslations("n.auth");
-  const [email, setEmail] = useState(""), [sent, setSent] = useState(false), [wait, setWait] = useState(0), [busy, setBusy] = useState(false);
-  useEffect(() => { if (wait <= 0) return; const i = setTimeout(() => setWait(wait - 1), 1000); return () => clearTimeout(i); }, [wait]);
-  const send = async (e?: React.FormEvent) => {
-    e?.preventDefault(); setBusy(true);
+  const router = useRouter();
+  const [email, setEmail] = useState(""), [sent, setSent] = useState(false), [busy, setBusy] = useState(false), [wait, setWait] = useState(0);
+  useEffect(() => { if (wait <= 0) return; const t = setTimeout(() => setWait(wait - 1), 1000); return () => clearTimeout(t); }, [wait]);
+  const send = async () => {
+    if (busy || !email.trim() || wait > 0) return;
+    setBusy(true);
     await api.forgotPassword(email.trim()).catch(() => undefined); // never reveal whether the address exists
-    setSent(true); setWait(60); setBusy(false);
+    setBusy(false); setSent(true); setWait(45);
   };
-  return (
-    <div className="wrap flex min-h-[65dvh] max-w-md flex-col justify-center py-10">
-      <h1 className="h1 !text-[30px]">{t("forgotTitle")}</h1>
-      {sent ? (
-        <div role="status" className="mt-5"><p className="rounded-2xl bg-oksoft p-4 font-bold text-ok">{t("forgotSent", { email })}</p><p className="sub mt-3">{t("forgotHint")}</p>
-          <button disabled={wait > 0 || busy} onClick={() => send()} className="mt-4 h-12 w-full rounded-full bg-surface font-bold shadow-[inset_0_0_0_1px_var(--line)] disabled:opacity-50">{wait > 0 ? t("resendIn", { n: wait }) : t("resend")}</button></div>
-      ) : (
-        <form onSubmit={send} className="mt-5 space-y-3"><p className="sub">{t("forgotSub")}</p>
-          <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} aria-label={t("email")} placeholder={t("email")} autoComplete="email" className="h-[52px] w-full rounded-2xl bg-surface px-4 text-[16px] shadow-[inset_0_0_0_1px_var(--line)] outline-none focus:shadow-[inset_0_0_0_2px_var(--violet)]" />
-          <button disabled={busy} className="h-[52px] w-full rounded-full bg-violet text-[16px] font-bold text-white shadow-cta">{t("forgotCta")}</button></form>
-      )}
-      <Link href="/signin" className="mt-6 text-center text-[14px] font-bold text-vtext">{t("inCta")}</Link>
-    </div>
-  );
+  useEffect(() => {
+    for (const r of Array.from(document.querySelectorAll<HTMLElement>('[data-spec="W18"]'))) {
+      const act = (b: Element, a: string) => { b.setAttribute("data-act", a); (b as HTMLElement).style.cursor = "pointer"; };
+      r.querySelectorAll<HTMLElement>(".btn, .vt, .circ").forEach((b) => {
+        const t = (b.textContent ?? "").trim();
+        if (t === "Link göndər") act(b, "send"); else if (t.startsWith("Yenidən göndər")) { act(b, "send"); b.textContent = wait > 0 ? `Yenidən göndər · 0:${String(wait).padStart(2, "0")}` : "Yenidən göndər"; b.style.opacity = wait > 0 ? ".55" : ""; } else if (t === "Daxil olmağa qayıt") act(b, "back"); else if (b.querySelector("use[href='#i-back']")) act(b, "back");
+      });
+      const b = r.querySelector<HTMLElement>("label.fld b");
+      if (b && !b.querySelector("input")) { b.innerHTML = `<input type="email" autocomplete="email" data-k="email" value="" style="width:100%;background:transparent;font:inherit;color:inherit;border:0;outline:0">`; }
+      if (sent) {
+        r.querySelectorAll(".t-m").forEach((e) => { if (/bərpa linki göndərək|ünvanına bərpa/.test(e.textContent ?? "")) e.textContent = `${email} ünvanına bərpa linki göndərdik. Gəlməyibsə, «Spam» qovluğuna baxın.`; });
+        const h = r.querySelector(".h1, .ttl"); if (h) h.textContent = "E-poçtunuzu yoxlayın";
+        r.querySelector("label.fld")?.setAttribute("style", "display:none");
+      }
+    }
+  });
+  useEffect(() => {
+    const click = (e: Event) => { const el = (e.target as Element | null)?.closest<HTMLElement>("[data-act]"); if (!el) return; if (el.dataset.act === "send") void send(); else router.push("/signin"); };
+    const input = (e: Event) => { const t = e.target as HTMLInputElement; if (t.dataset?.k === "email") setEmail(t.value); };
+    document.addEventListener("click", click); document.addEventListener("input", input);
+    return () => { document.removeEventListener("click", click); document.removeEventListener("input", input); };
+  });
+  void esc;
+  return <SpecPage plain key={sent ? "s" : "f"} id="W18" desktop={d18} mobile={sent ? m18b : m18} />;
 }

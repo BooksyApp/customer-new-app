@@ -1,40 +1,58 @@
 "use client";
 
-import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useLocale, useTranslations } from "next-intl";
+import { useLocale } from "next-intl";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-import { api, ApiError, type PublicSalonProfile } from "@/lib/api";
+import { api, ApiError, assetUrl, type PublicSalonProfile } from "@/lib/api";
 import { bookingSource } from "@/lib/bookingSource";
 import { formatWith } from "@/lib/dates";
-import { money } from "@/lib/format";
+import { money, realCover } from "@/lib/format";
 import { useSession } from "@/lib/session";
-import { Icon } from "./Icon";
+import { esc, ic } from "@/lib/spec/h";
+import { SpecPage } from "./SpecPage";
+import d06 from "@/spec-html/W06.desktop.html";
+import m06 from "@/spec-html/W06.mobile.html";
+import d08 from "@/spec-html/W08.desktop.html";
+import m08 from "@/spec-html/W08.mobile.html";
+import d09 from "@/spec-html/W09.desktop.html";
+import m09 from "@/spec-html/W09.mobile.html";
+import d10 from "@/spec-html/W10.desktop.html";
+import m10 from "@/spec-html/W10.mobile.html";
+import d11 from "@/spec-html/W11.desktop.html";
+import m11 from "@/spec-html/W11.mobile.html";
 
-type Step = "service" | "staff" | "time" | "review" | "done";
-const STEPS: Step[] = ["service", "staff", "time", "review"];
+type Step = "service" | "time" | "review" | "done";
+const FR = { service: ["W06", d06, m06], time: ["W08", d08, m08], review: ["W10", d10, m10], done: ["W11", d11, m11], gate: ["W09", d09, m09] } as const;
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const dur = (m?: number | null) => (m ? (m >= 60 ? `${Math.floor(m / 60)} saat${m % 60 ? ` ${m % 60} dəq` : ""}` : `${m} dəq`) : "");
+const rate = (n: number) => n.toFixed(1).replace(".", ",");
+const own = (el: Element) => Array.from(el.childNodes).filter((n) => n.nodeType === 3).map((n) => n.textContent).join("").trim();
+const byText = (root: ParentNode, sel: string, text: string) => Array.from(root.querySelectorAll<HTMLElement>(sel)).find((e) => own(e) === text || (e.textContent ?? "").trim() === text);
 
 /**
- * service -> specialist -> time -> review. The choice lives in the URL (?service&staff&date&time), so a guest
- * who signs in lands on the same booking. Booking needs an account; payment is at the salon.
+ * W06 / W08 / W10 / W11 (+ W09 gate) of the spec, rendered as the exact frame HTML; this component picks the frame for the
+ * step and swaps in real data. The choice lives in the URL (?service&staff&date&time), so signing in returns to the same booking.
  */
 export function BookingFlow({ profile: p }: { profile: PublicSalonProfile }) {
-  const t = useTranslations("n.booking");
-  const tc = useTranslations("n.common");
-  const locale = useLocale();
   const router = useRouter();
   const path = usePathname();
   const sp = useSearchParams();
-  const { token, ready } = useSession();
-  const svcId = sp.get("service"), staffId = sp.get("staff"), date = sp.get("date"), time = sp.get("time");
+  const locale = useLocale();
+  const { token, name, email } = useSession();
+  const svcId = sp.get("service"), staffId = sp.get("staff") ?? "any", date = sp.get("date"), time = sp.get("time");
   const svc = p.services.find((s) => String(s.id) === svcId) ?? null;
+  const [pick, setPick] = useState<string | null>(svcId);
+  const [pickTime, setPickTime] = useState<string | null>(time);
   const [slots, setSlots] = useState<string[] | null>(null);
-  const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [done, setDone] = useState<string | null>(null);
+  const [gate, setGate] = useState(false);
+  const [note, setNote] = useState("");
+  const [mail, setMail] = useState("");
+  const days = useMemo(() => Array.from({ length: 7 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() + i); return d; }), []);
+  const day = date ?? iso(days[0]);
 
   const set = useCallback((patch: Record<string, string | null>) => {
     const q = new URLSearchParams(sp.toString());
@@ -42,126 +60,145 @@ export function BookingFlow({ profile: p }: { profile: PublicSalonProfile }) {
     router.replace(`${path}?${q.toString()}`, { scroll: false });
   }, [sp, router, path]);
 
-  const step: Step = done ? "done" : !svc ? "service" : staffId === null ? "staff" : !date || !time ? "time" : "review";
+  const step: Step = done ? "done" : !svc ? "service" : !date || !time ? "time" : "review";
   const staffList = useMemo(() => (svc ? p.staff.filter((m) => !m.serviceIds || m.serviceIds.map(String).includes(String(svc.id))) : []), [p.staff, svc]);
   const staff = staffList.find((m) => String(m.id) === staffId) ?? null;
-  const days = useMemo(() => Array.from({ length: 14 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() + i); return d; }), []);
-  const day = date ?? iso(days[0]);
+  const here = `${path}?${sp.toString()}`;
+  const [fid, fd, fm] = FR[gate && step === "review" ? "gate" : step];
 
   useEffect(() => {
     if (step !== "time" || !svc) return;
     let live = true;
     setSlots(null);
-    api.slots(token, p.id, svc.id, day, staffId && staffId !== "any" ? staffId : undefined).then((r) => live && setSlots(r));
+    api.slots(token, p.id, svc.id, day, staffId !== "any" ? staffId : undefined).then((r) => live && setSlots(r)).catch(() => live && setSlots([]));
     return () => { live = false; };
   }, [step, svc, day, staffId, p.id, token]);
 
-  const here = `${path}?${sp.toString()}`;
-  const confirm = async () => {
-    if (!token || !svc || !date || !time) return;
+  const confirm = useCallback(async () => {
+    if (!token) { setGate(true); return; }
+    if (!svc || !date || !time) return;
     setBusy(true); setErr("");
     try {
-      const r = await api.createBooking(token, {
-        businessId: p.id, serviceId: svc.id, staffId: staffId && staffId !== "any" ? staffId : undefined,
-        appointmentDate: date, startTime: time, notes: note.trim() || undefined,
-        paymentPreference: "SALON", locale, source: bookingSource(),
-      });
+      const r = await api.createBooking(token, { businessId: p.id, serviceId: svc.id, staffId: staffId !== "any" ? staffId : undefined, appointmentDate: date, startTime: time, notes: note.trim() || undefined, paymentPreference: "SALON", locale, source: bookingSource() });
       setDone(String((r as { id?: unknown }).id ?? ""));
-    } catch (e) {
-      setErr(e instanceof ApiError ? e.message : t("failed"));
-    } finally { setBusy(false); }
-  };
+    } catch (e) { setErr(e instanceof ApiError ? e.message : "Rezerv alınmadı, yenidən cəhd edin."); } finally { setBusy(false); }
+  }, [token, svc, date, time, staffId, p.id, note, locale]);
 
-  const idx = STEPS.indexOf(step as Step);
-  const back = () => {
-    if (step === "review") set({ time: null });
-    else if (step === "time") set({ staff: null, date: null, time: null });
-    else if (step === "staff") set({ service: null });
-    else router.push(`/salon/${p.slug ?? p.id}`);
-  };
-  const Row = ({ label, value, onEdit }: { label: string; value: string; onEdit?: () => void }) => (
-    <div className="flex items-center justify-between gap-3 border-b border-line py-3 last:border-0">
-      <div className="min-w-0"><p className="text-[12px] font-bold uppercase tracking-wider text-muted">{label}</p><p className="truncate font-bold">{value}</p></div>
-      {onEdit && <button type="button" onClick={onEdit} className="shrink-0 text-[13px] font-bold text-vtext">{t("change")}</button>}
-    </div>
-  );
+  /** Everything the frame shows that is data: swapped after each render, markup and classes untouched. */
+  useEffect(() => {
+    const cur = !p.currency || p.currency === "AZN" ? "₼" : p.currency;
+    const price = (v?: number | null, from = false) => (v == null ? "" : `${money(v, locale)} ${cur}${from ? "-dan" : ""}`);
+    const logo = realCover(assetUrl(p.logoUrl)) ?? realCover(p.coverImageUrl);
+    const chosen = p.services.find((s) => String(s.id) === (step === "service" ? pick : svcId)) ?? null;
+    const when = date && time ? formatWith(`${date}T${time}`, locale, { weekday: "short", day: "numeric", month: "long" }) : "";
+    const act = (el: Element | null | undefined, a: string, ok = true) => { if (!el) return; el.setAttribute("data-act", a); (el as HTMLElement).style.cursor = "pointer"; (el as HTMLElement).style.opacity = ok ? "" : ".55"; };
+    const roots = Array.from(document.querySelectorAll<HTMLElement>(`[data-spec="${fid}"]`));
+    for (const r of roots) {
+      const desk = !!r.closest(".dsk");
+      // header / back / close
+      r.querySelectorAll(".hd > div:nth-child(2) .t-m, .row.sp > div .xs.t-m, .row.sp > div > .xs").forEach((e) => { if (/Mirvari/.test(e.textContent ?? "") || /Son addım|Mirvari/.test(e.textContent ?? "")) e.textContent = p.name; });
+      r.querySelectorAll(".circ").forEach((c) => { if (c.querySelector("use[href='#i-back']")) act(c, "back"); });
+      r.querySelectorAll(".btn").forEach((b) => { if ((b.textContent ?? "").trim() === "Bağla") act(b, "close"); });
+      // basket (.bsk with .li) — desktop right column
+      const bsk = r.querySelector<HTMLElement>(".bsk:not(.mbar)");
+      const total = chosen ? price(chosen.price, chosen.priceFrom || chosen.priceType === "FROM") : "";
+      if (bsk) {
+        const head = bsk.querySelector(".row.gap12"); if (head) head.innerHTML = `<img class="av" src="${esc(logo ?? "")}" alt="" style="width:44px;height:44px;border:2px solid rgba(255,255,255,.4)"><div><b>${esc(p.name)}</b><div class="xs" style="opacity:.75;font-weight:600">${esc(p.city ?? p.businessAddress ?? "")}</div></div>`;
+        bsk.querySelectorAll(".li").forEach((l) => l.remove());
+        const hr = bsk.querySelector(".hr");
+        const li = (a: string, b: string, c = "") => `<div class="li"><span>${esc(a)}${c ? `<br><small style="opacity:.7">${esc(c)}</small>` : ""}</span><b>${esc(b)}</b></div>`;
+        hr?.insertAdjacentHTML("afterend", (chosen ? li(chosen.name, total, dur(chosen.durationMinutes)) : '<div class="li"><span style="opacity:.8">Xidmət seçin</span></div>') + (step !== "service" && when && time ? li(`${staff?.name ?? "İstənilən usta"} · ${when}`, time) : ""));
+        const sum = bsk.querySelectorAll(".row.sp")[0]; if (sum) sum.innerHTML = `<span class="row gap12"><span class="cnt">${chosen ? 1 : 0}</span><span class="sm" style="opacity:.85;font-weight:600">${esc(dur(chosen?.durationMinutes))}</span></span><b style="font-size:26px">${esc(total)}</b>`;
+      }
+      // mobile bottom bar
+      const mbar = r.querySelector(".mbar");
+      if (mbar) { const c = mbar.querySelector(".cnt"); if (c) c.textContent = chosen ? "1" : "0"; const xs = mbar.querySelector(".xs"); if (xs) xs.textContent = step === "time" && pickTime ? `${staff?.name ?? "İstənilən usta"} · ${when || ""} · ${pickTime}` : dur(chosen?.durationMinutes); const b = mbar.querySelector("b"); if (b) b.textContent = total; }
+      // primary CTA
+      r.querySelectorAll(".btn").forEach((b) => {
+        const t = (b.textContent ?? "").trim();
+        if (t === "Davam et" || t === "Əlavəsiz davam et") act(b, step === "service" ? "toTime" : "toReview", step === "service" ? !!chosen : !!pickTime);
+        if (t === "Rezervi təsdiqlə") { act(b, "confirm", !busy); b.textContent = busy ? "…" : "Rezervi təsdiqlə"; }
+      });
 
-  if (step === "done") return (
-    <div className="wrap flex min-h-[70dvh] max-w-xl flex-col items-center justify-center py-12 text-center">
-      <span className="flex h-20 w-20 items-center justify-center rounded-full bg-oksoft text-ok"><Icon n="check" s={38} /></span>
-      <h1 className="h1 mt-6 !text-[28px]">{t("doneTitle")}</h1>
-      <p className="sub mt-2">{svc?.name} · {p.name}</p>
-      <p className="mt-1 text-[18px] font-extrabold">{date && time && formatWith(`${date}T${time}`, locale, { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })}</p>
-      <p className="sub mt-3">{t("payAtSalon")}</p>
-      <div className="mt-7 flex w-full flex-col gap-3 sm:flex-row sm:justify-center">
-        <Link href="/bookings" className="inline-flex h-[52px] items-center justify-center rounded-full bg-violet px-8 text-[16px] font-bold text-white shadow-cta">{t("myBookings")}</Link>
-        <Link href="/" className="inline-flex h-[52px] items-center justify-center rounded-full bg-surface px-8 text-[16px] font-bold shadow-[inset_0_0_0_1px_var(--line)]">{t("home")}</Link>
-      </div>
-    </div>
-  );
+      if (step === "service") {
+        const rows = r.querySelectorAll(".svc");
+        const box = rows[0]?.parentElement;
+        if (box) {
+          rows.forEach((x) => x.remove());
+          box.insertAdjacentHTML("beforeend", p.services.map((s) => { const on = String(s.id) === pick; return `<div class="svc" data-act="svc:${esc(String(s.id))}" style="cursor:pointer"><div class="tx"><b>${esc(s.name)}</b><span>${esc(dur(s.durationMinutes))}${s.description ? ` · ${esc(s.description)}` : ""}</span></div><span class="pr">${esc(price(s.price, s.priceFrom || s.priceType === "FROM"))}</span><span class="add${on ? " on" : ""}">${ic(on ? "check" : "plus")}</span></div>`; }).join(""));
+        }
+        // "from a look" banner is a mock source: shown only when the URL says so
+        const look = Array.from(r.querySelectorAll<HTMLElement>(".row.gap12")).find((x) => /Görünüşdən gəldiniz/.test(x.textContent ?? ""));
+        if (look) look.style.display = sp.get("look") ? "" : "none";
+        const chips = r.querySelector(".chips"); if (chips) (chips as HTMLElement).style.display = "none";
+        const sub = r.querySelector(".h1, .ttl")?.nextElementSibling; if (sub) sub.textContent = "Xidməti seçin, sonra usta və vaxta keçin.";
+      }
+      if (step === "time") {
+        const sub = r.querySelector(".h1, .ttl")?.nextElementSibling; if (sub) sub.textContent = `${chosen?.name ?? ""} · ${dur(chosen?.durationMinutes)}. Yalnız həqiqətən boş olan saatlar görünür.`;
+        const kim = byText(r, "b, .h3", "Kim?");
+        const S = desk ? 70 : 50;
+        const sc = (id: string, nm: string, sub2: string, photo: string | null, on: boolean) => `<div data-act="staff:${esc(id)}" style="text-align:center;width:${S + 16}px;cursor:pointer"><div style="position:relative;display:inline-block">${id === "any" ? `<div class="ring v"><span style="width:${S}px;height:${S}px">${ic("spark")}</span></div>` : photo ? `<div class="ring ${on ? "" : "seen"}"><img src="${esc(photo)}" alt="" style="width:${S}px;height:${S}px"></div>` : `<div class="ring ${on ? "" : "seen"}"><span style="width:${S}px;height:${S}px"><b>${esc(nm.charAt(0))}</b></span></div>`}${on ? `<span style="position:absolute;right:0;bottom:2px;width:22px;height:22px;border-radius:50%;background:var(--violet);color:#fff;display:flex;align-items:center;justify-content:center;border:2px solid var(--canvas)">${ic("check")}</span>` : ""}</div><b style="display:block;font-size:14px;margin-top:6px">${esc(nm)}</b><span class="xs t-m b7">${esc(sub2)}</span></div>`;
+        const row = kim?.nextElementSibling;
+        if (row) row.innerHTML = sc("any", "İstənilən", "ən tez", null, staffId === "any") + staffList.map((m) => sc(String(m.id), m.name, m.role ?? "", m.avatarUrl ? assetUrl(m.avatarUrl) : null, staffId === String(m.id))).join("");
+        const gun = byText(r, "b, .h3", "Hansı gün?");
+        const dayRow = gun?.parentElement?.nextElementSibling;
+        if (dayRow) {
+          dayRow.innerHTML = days.map((d) => { const on = iso(d) === day; return `<div data-act="day:${iso(d)}" style="flex:1;border-radius:16px;padding:10px 0;text-align:center;cursor:pointer;${on ? "background:var(--ink);color:var(--canvas)" : "background:var(--surface);box-shadow:inset 0 0 0 1px var(--line)"}"><div class="xs b7" style="opacity:.8">${esc(formatWith(d, locale, { weekday: "short" }))}</div><b style="font-size:20px">${d.getDate()}</b></div>`; }).join("");
+          let n = dayRow.nextElementSibling; while (n) { const x = n.nextElementSibling; n.remove(); n = x; }
+          const g: [string, string[]][] = slots ? [["Səhər", slots.filter((s) => s < "12:00")], ["Gündüz", slots.filter((s) => s >= "12:00" && s < "17:00")], ["Axşam", slots.filter((s) => s >= "17:00")]] : [];
+          dayRow.insertAdjacentHTML("afterend", slots === null ? '<div class="sm t-m" style="margin-top:14px">…</div>' : slots.length === 0 ? '<div class="sm t-m b7" style="margin-top:14px">Bu gün üçün boş vaxt yoxdur. Başqa gün seçin.</div>' : g.filter(([, l]) => l.length).map(([t, l]) => `<div class="sm b7 t-m" style="margin:14px 0 0">${t}</div><div class="slots" style="margin-top:8px">${l.map((x) => `<span class="slot${x === pickTime ? " on" : ""}" data-act="slot:${x}" style="cursor:pointer">${x}</span>`).join("")}</div>`).join(""));
+        }
+      }
+      if (step === "review" || fid === "W09") {
+        const tk = r.querySelector(".tk");
+        if (tk && svc) {
+          const t1 = tk.querySelector(".top .row"); if (t1) t1.innerHTML = `<img class="av" src="${esc(logo ?? "")}" alt="" style="width:46px;height:46px"><div><b style="font-size:${desk ? 18 : 16}px">${esc(p.name)}</b><div class="sm t-m b7">${esc([p.city, p.businessAddress].filter(Boolean).join(" · "))}</div></div>`;
+          const vs = tk.querySelectorAll(".v"); if (vs[0]) vs[0].textContent = when; if (vs[1]) vs[1].textContent = time ?? "";
+          const stf = tk.querySelectorAll(".row.gap12")[1]; if (stf) stf.innerHTML = `<div class="ring"><span style="width:34px;height:34px"><b style="font-size:13px">${esc((staff?.name ?? "?").charAt(0))}</b></span></div><div><b>${esc(staff?.name ?? "İstənilən usta")}</b><div class="xs t-m b7">Usta</div></div>`;
+          const rows = tk.querySelectorAll(".row.sp"); const pr = price(svc.price, svc.priceFrom || svc.priceType === "FROM");
+          if (rows[0]) rows[0].innerHTML = `<span>${esc(svc.name)}</span><b>${esc(pr)}</b>`; if (rows[1]) rows[1].remove(); const tot = tk.querySelectorAll(".row.sp")[1]; if (tot) tot.innerHTML = `<b style="font-size:18px">Cəmi</b><b style="font-size:22px">${esc(pr)}</b>`;
+        }
+        const fld = r.querySelector<HTMLElement>("label.fld b.ph");
+        if (fld && !fld.querySelector("input")) { fld.innerHTML = `<input data-note value="" placeholder="${esc(fld.textContent ?? "")}" maxlength="300" style="width:100%;background:transparent;font:inherit;color:inherit;border:0;outline:0">`; fld.classList.remove("ph"); }
+        const you = r.querySelector(".card .row.gap12 > div:last-child"); if (you && name) you.innerHTML = `<b>${esc(name)}</b><div class="sm t-m">${esc(email ?? "")}</div>`;
+        if (err) { const c = r.querySelector(".btn-v.w"); if (c && !r.querySelector("[data-err]")) c.insertAdjacentHTML("afterend", `<div data-err class="xs" style="color:#e83e63;margin-top:8px;font-weight:700">${esc(err)}</div>`); }
+      }
+      if (fid === "W09") {
+        const b = r.querySelector<HTMLElement>(".mdl label.fld b, .sheet label.fld b");
+        if (b && !b.querySelector("input")) b.innerHTML = `<input data-mail type="email" autocomplete="email" value="${esc(mail)}" placeholder="name@mail.com" style="width:100%;background:transparent;font:inherit;color:inherit;border:0;outline:0">`;
+        r.querySelectorAll(".btn").forEach((x) => { const t = (x.textContent ?? "").trim(); if (t === "Davam et") act(x, "signin"); if (t === "Hesab yarat") act(x, "signup"); });
+        r.querySelectorAll(".scrim").forEach((x) => act(x, "closegate"));
+      }
+      if (step === "done") {
+        const lead = r.querySelector(".d1, .ttl")?.nextElementSibling; if (lead && svc) lead.innerHTML = `${esc(svc.name)} · ${esc(p.name)}<br>${esc(formatWith(`${date}T${time}`, locale, { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }))}`;
+        const card = r.querySelector(".card"); const ln = card?.querySelector(".row.gap12"); if (ln && svc) ln.innerHTML = `<img class="av" src="${esc(logo ?? "")}" alt="" style="width:40px;height:40px"><div><b>${esc(p.name)}</b><div class="xs t-m b7">${esc(svc.name)} · ${esc(price(svc.price))}, salonda</div></div>`;
+        r.querySelectorAll(".btn").forEach((b) => { const t = (b.textContent ?? "").trim(); if (t === "Rezervlərimə bax") act(b, "go:/bookings"); if (t === "Kəşfə qayıt") act(b, "go:/"); });
+      }
+    }
+  });
 
-  return (
-    <div className="wrap max-w-2xl pb-28 pt-4 md:pt-8">
-      <div className="flex items-center gap-3">
-        <button type="button" onClick={back} aria-label={t("back")} className="flex h-10 w-10 items-center justify-center rounded-full bg-surface shadow-card"><Icon n="left" s={20} /></button>
-        <div className="min-w-0"><p className="truncate text-[13px] text-muted">{p.name}</p><h1 className="text-[22px] font-extrabold leading-tight">{t(`step.${step}`)}</h1></div>
-      </div>
-      <div className="mt-4 flex gap-1.5" role="progressbar" aria-valuemin={1} aria-valuemax={4} aria-valuenow={idx + 1}>{STEPS.map((s, i) => <span key={s} className={`h-1.5 flex-1 rounded-full ${i <= idx ? "bg-violet" : "bg-line"}`} />)}</div>
+  useEffect(() => {
+    const click = (e: Event) => {
+      const el = (e.target as Element | null)?.closest<HTMLElement>("[data-act]");
+      if (!el) return;
+      const [a, v] = [el.dataset.act!.split(":")[0], el.dataset.act!.slice(el.dataset.act!.indexOf(":") + 1)];
+      if (a === "svc") setPick(v);
+      else if (a === "toTime") { if (pick) set({ service: pick, staff: null, date: null, time: null }); }
+      else if (a === "staff") { set({ staff: v, time: null }); setPickTime(null); }
+      else if (a === "day") { set({ date: v, time: null }); setPickTime(null); }
+      else if (a === "slot") setPickTime(v);
+      else if (a === "toReview") { if (pickTime) set({ date: day, time: pickTime }); }
+      else if (a === "confirm") void confirm();
+      else if (a === "back") { if (step === "review") set({ time: null }); else if (step === "time") set({ service: null, staff: null, date: null, time: null }); else router.push(`/salon/${p.slug ?? p.id}`); }
+      else if (a === "close") router.push(`/salon/${p.slug ?? p.id}`);
+      else if (a === "closegate") setGate(false);
+      else if (a === "signin" || a === "signup") { const m = (document.querySelector("[data-mail]") as HTMLInputElement | null)?.value ?? mail; router.push(`/signin?next=${encodeURIComponent(here)}${a === "signup" ? "&mode=up" : ""}${m ? `&email=${encodeURIComponent(m)}` : ""}`); }
+      else if (a === "go") router.push(v);
+    };
+    const input = (e: Event) => { const t = e.target as HTMLInputElement; if (t.matches?.("[data-note]")) setNote(t.value); if (t.matches?.("[data-mail]")) setMail(t.value); };
+    document.addEventListener("click", click); document.addEventListener("input", input);
+    return () => { document.removeEventListener("click", click); document.removeEventListener("input", input); };
+  }, [pick, pickTime, day, step, set, confirm, router, p.slug, p.id, here, mail]);
 
-      <div className="mt-6">
-        {step === "service" && (
-          <ul className="space-y-2.5">{p.services.map((s) => (
-            <li key={s.id}><button type="button" onClick={() => set({ service: String(s.id) })} className="flex w-full items-center justify-between gap-4 rounded-2xl bg-surface p-4 text-left shadow-card hover:bg-fill">
-              <span className="min-w-0"><span className="block font-extrabold">{s.name}</span><span className="text-[13px] text-muted">{s.durationMinutes} {t("min")}</span></span>
-              <span className="font-extrabold">{money(s.price ?? null, locale)}</span></button></li>))}</ul>
-        )}
-        {step === "staff" && (
-          <ul className="space-y-2.5">
-            {[{ id: "any", name: t("anyone"), role: t("anyoneSub"), avatarUrl: null }, ...staffList].map((m) => (
-              <li key={m.id}><button type="button" onClick={() => set({ staff: String(m.id) })} className="flex w-full items-center gap-4 rounded-2xl bg-surface p-4 text-left shadow-card hover:bg-fill">
-                <span className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full bg-vsoft text-[18px] font-extrabold text-vtext">{m.avatarUrl ? <img src={m.avatarUrl} alt="" className="h-full w-full object-cover" /> : m.id === "any" ? <Icon n="user" /> : m.name.charAt(0)}</span>
-                <span className="min-w-0"><span className="block font-extrabold">{m.name}</span><span className="text-[13px] text-muted">{m.role}</span></span></button></li>
-            ))}
-          </ul>
-        )}
-        {step === "time" && (
-          <>
-            <div className="no-bar -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 md:mx-0 md:px-0" role="tablist">
-              {days.map((d) => { const on = iso(d) === day; return (
-                <button key={iso(d)} role="tab" aria-selected={on} onClick={() => set({ date: iso(d), time: null })} className={`flex h-[72px] w-16 shrink-0 flex-col items-center justify-center rounded-2xl text-[12px] font-bold transition ${on ? "bg-violet text-white shadow-cta" : "bg-surface shadow-card"}`}>
-                  <span className="opacity-80">{formatWith(d, locale, { weekday: "short" })}</span><span className="text-[20px] font-extrabold">{d.getDate()}</span></button>); })}
-            </div>
-            <div className="mt-6 grid grid-cols-3 gap-2.5 sm:grid-cols-4">
-              {slots === null ? Array.from({ length: 8 }, (_, i) => <span key={i} className="h-12 animate-pulse rounded-full bg-fill" />) : slots.map((s) => (
-                <button key={s} onClick={() => set({ date: day, time: s })} className="h-12 rounded-full bg-surface text-[15px] font-bold shadow-[inset_0_0_0_1px_var(--line)] transition hover:bg-vsoft hover:text-vtext">{s}</button>))}
-            </div>
-            {slots?.length === 0 && <p className="mt-6 rounded-2xl bg-fill p-5 text-center text-muted">{t("noSlots")}</p>}
-          </>
-        )}
-        {step === "review" && svc && date && time && (
-          <>
-            <div className="rounded-card bg-surface px-5 py-2 shadow-card">
-              <Row label={t("service")} value={`${svc.name} · ${money(svc.price ?? null, locale)}`} onEdit={() => set({ service: null, staff: null, date: null, time: null })} />
-              <Row label={t("specialist")} value={staff?.name ?? t("anyone")} onEdit={() => set({ staff: null, date: null, time: null })} />
-              <Row label={t("when")} value={formatWith(`${date}T${time}`, locale, { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })} onEdit={() => set({ date: null, time: null })} />
-              <Row label={t("where")} value={p.businessAddress ?? p.name} />
-            </div>
-            <label className="mt-4 block"><span className="text-[13px] font-bold text-muted">{t("note")}</span>
-              <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} maxLength={300} className="mt-1.5 w-full rounded-2xl bg-surface p-4 text-[15px] shadow-[inset_0_0_0_1px_var(--line)] outline-none focus:shadow-[inset_0_0_0_2px_var(--violet)]" /></label>
-            <p className="mt-4 flex items-start gap-2 rounded-2xl bg-oksoft p-4 text-[13.5px] font-medium text-ok"><Icon n="check" s={18} className="mt-0.5 shrink-0" />{t("payAtSalon")}</p>
-            {err && <p role="alert" className="mt-3 rounded-2xl bg-gsoft p-4 text-[14px] font-bold text-gink">{err}</p>}
-          </>
-        )}
-      </div>
-
-      {step === "review" && ready && (
-        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface p-3 pb-[max(12px,env(safe-area-inset-bottom))] shadow-photo">
-          <div className="mx-auto max-w-2xl px-1">
-            {token ? <button onClick={confirm} disabled={busy} className="h-[52px] w-full rounded-full bg-violet text-[16px] font-bold text-white shadow-cta disabled:opacity-60">{busy ? tc("loading") : t("confirm")}</button>
-              : <><Link href={`/signin?next=${encodeURIComponent(here)}`} className="inline-flex h-[52px] w-full items-center justify-center rounded-full bg-violet text-[16px] font-bold text-white shadow-cta">{t("signInToConfirm")}</Link><p className="mt-2 text-center text-[12px] text-muted">{t("needAccount")}</p></>}
-          </div>
-        </div>
-      )}
-    </div>
-  );
+  return <SpecPage plain key={`${fid}`} id={fid} desktop={fd} mobile={fm} />;
 }

@@ -49,10 +49,15 @@ export function SalonHydrate({ profile: p, portfolio, hours }: { profile: Public
         const card = dsk.querySelector(".card[style*='sticky']");
         if (card && sel) {
           const rows = card.querySelectorAll(".row.sp");
+          const cnt = rows[0]?.querySelector("span.sm"); if (cnt) cnt.textContent = "1 xidmət";
           const line = rows[1]; if (line) line.innerHTML = `<div><b>${esc(sel.name)}</b><div class="sm t-m">${esc(dur(sel.durationMinutes))}</div></div><b>${esc(price(sel.price, sel.priceFrom || sel.priceType === "FROM"))}</b>`;
-          const lbl = card.querySelector(".b7.sm"); if (lbl) lbl.textContent = slots.length ? `${sel.name} üçün bu gün boş` : "Bu gün boş vaxt yoxdur";
+          const lbl = Array.from(card.querySelectorAll(".b7.sm")).find((e) => /bu gün boş/i.test(e.textContent ?? "")); if (lbl) lbl.textContent = slots.length ? `${sel.name} üçün bu gün boş` : "Bu gün boş vaxt yoxdur";
           const sl = card.querySelector(".slots"); if (sl) sl.innerHTML = slots.slice(0, 3).map((s) => `<span class="slot" data-go="${bookHref(`&date=${today()}&time=${s}`)}" style="cursor:pointer">${s}</span>`).join("") + (slots.length > 3 ? `<span class="slot more" data-go="${bookHref()}" style="cursor:pointer">+${slots.length - 3}</span>` : "");
         }
+        const crumb = Array.from(dsk.querySelectorAll(".sm.t-m.b7")).find((e) => /^Kəşf \//.test((e.textContent ?? "").trim()));
+        if (crumb) crumb.innerHTML = `Kəşf / ${p.category ? `${esc(p.category)} / ` : ""}${p.city ? `${esc(p.city)} / ` : ""}<span style="color:var(--ink)">${esc(p.name)}</span>`;
+        const all = Array.from(dsk.querySelectorAll<HTMLElement>(".btn")).find((e) => /Bütün fotolar/.test(e.textContent ?? ""));
+        if (all) { all.lastChild!.textContent = `Bütün fotolar · ${photos.length}`; if (photos.length < 2) all.style.display = "none"; }
         // team
         const teamHead = Array.from(dsk.querySelectorAll(".h-sec")).find((h) => /Komanda/.test(h.textContent ?? ""));
         const team = teamHead?.nextElementSibling;
