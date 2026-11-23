@@ -268,6 +268,6 @@ function Empty() {
 function Tile({ left, top, w, h, rotate, z }: { left: number; top: number; w: number; h: number; rotate: string; z?: number }) {
   const { t } = useTheme();
   return (
-    <View style={{ position: 'absolute', left, top, width: w, height: h, borderRadius: 24, borderWidth: 4, borderColor: '#fff', overflow: 'hidden', backgroundColor: t.fill2, transform: [{ rotate }], zIndex: z }} />
+    <View style={{ position: 'absolute', left, top, width: w, height: h, borderRadius: 24, borderWidth: 4, borderColor: t.dark ? t.canvas : '#fff', overflow: 'hidden', backgroundColor: t.fill2, transform: [{ rotate }], zIndex: z }} />
   );
 }

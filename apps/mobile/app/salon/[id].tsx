@@ -31,8 +31,8 @@ function CircleBtn({ icon, label, onPress, filled, color }: { icon: string; labe
   const { t } = useTheme();
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} hitSlop={2} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
-      <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', boxShadow: `0px 2px 16px rgba(29,23,48,${0.2})` }}>
-        <Icon name={icon} size={20} color={color ?? '#1d1730'} filled={filled} />
+      <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: t.surface, alignItems: 'center', justifyContent: 'center', boxShadow: `0px 2px 16px rgba(29,23,48,${0.2})` }}>
+        <Icon name={icon} size={20} color={color ?? t.ink} filled={filled} />
       </View>
     </Pressable>
   );
@@ -173,7 +173,7 @@ export default function SalonPage() {
         <CircleBtn icon="back" label="Geri" onPress={() => { if (router.canGoBack()) router.back(); }} />
         <View style={{ flexDirection: 'row', gap: 10 }}>
           <CircleBtn icon="share" label="Paylaş" onPress={() => Share.share({ message: salon.name }).catch(() => {})} />
-          <CircleBtn icon="heart" label="Sevimli" filled={fav} color={fav ? t.guava : '#1d1730'} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {}); setFav((v) => !v); }} />
+          <CircleBtn icon="heart" label="Sevimli" filled={fav} color={fav ? t.guava : t.ink} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {}); setFav((v) => !v); }} />
         </View>
       </View>
 
