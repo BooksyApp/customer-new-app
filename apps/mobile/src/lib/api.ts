@@ -12,6 +12,7 @@ export type Salon = {
   id: Id; slug: string | null; name: string; city: string | null; category: string | null; coverImageUrl: string | null; logoUrl: string | null;
   ratingAverage: number | null; reviewCount: number; minPrice: number | null; currency: string | null; photos: string[]; discountPercent: number | null;
   latitude: number | null; longitude: number | null; weeklyBookings: number; address: string | null;
+  openNow: boolean | null; createdAt: string | null; ratingScore: number | null; featured: boolean;
 };
 export function normalizeSalon(r: any): Salon | null {
   const rawId = r?.id ?? r?.businessId ?? r?.studioId;
@@ -24,6 +25,7 @@ export function normalizeSalon(r: any): Salon | null {
     discountPercent: typeof r.discountPercent === 'number' && r.discountPercent > 0 ? r.discountPercent : null,
     latitude: num(r.latitude), longitude: num(r.longitude), weeklyBookings: typeof r.weeklyBookings === 'number' ? r.weeklyBookings : 0,
     address: str(r.businessAddress) ?? str(r.address),
+    openNow: typeof r.openNow === 'boolean' ? r.openNow : null, createdAt: str(r.createdAt), ratingScore: num(r.ratingScore), featured: r.featured === true,
   };
 }
 const salons = (rows: unknown) => (Array.isArray(rows) ? rows : []).map(normalizeSalon).filter((x): x is Salon => !!x);
@@ -39,6 +41,7 @@ const normLook = (r: any): Look => ({
 });
 export type StoryRing = { salonId: string; name: string; coverUrl: string | null; seenByMe: boolean; items: { id: string; url: string; kind: 'PHOTO' | 'VIDEO'; caption: string | null }[] };
 
+export type FeaturedReview = { id: string; rating: number; comment: string; author: string; salonName: string };
 export type AuthResult = { token: string; fullName: string; email: string; refreshToken?: string };
 function auth(raw: any, email: string): AuthResult {
   const token = str(raw?.accessToken) ?? str(raw?.token);
@@ -56,6 +59,8 @@ export const api = {
   forgot: (email: string) => request('/api/public/auth/password/forgot', 'POST', { email }),
   showcase: (limit = 8) => request<unknown[]>(`/api/public/salons/showcase?limit=${limit}`).then(salons).catch(() => [] as Salon[]),
   campaigns: (kind: string, limit = 8) => request<unknown[]>(`/api/public/salons/campaigns?kind=${kind}&limit=${limit}`).then(salons).catch(() => [] as Salon[]),
+  /** Curated real customer reviews for the home (web: featured-reviews). [] when none. */
+  featuredReviews: (limit = 3) => request<any[]>(`/api/public/salons/featured-reviews?limit=${limit}`).then((rows) => (Array.isArray(rows) ? rows : []).map((r) => ({ id: String(r.id ?? ''), rating: Number(r.rating ?? 5), comment: str(r.comment) ?? '', author: str(r.authorName) ?? '', salonName: str(r.salonName) ?? '' })).filter((r) => r.comment)).catch(() => [] as FeaturedReview[]),
   trending: (limit = 8) => request<unknown[]>(`/api/public/salons/trending?limit=${limit}`).then(salons).catch(() => [] as Salon[]),
   weeklyTopLook: () => request<any>('/api/public/looks/weekly-top').then(normLook).catch(() => null),
   looks: (mode = 'forYou', limit = 24, strict = false) => request<any>(`/api/public/looks?mode=${mode}&limit=${limit}`).then((p) => (Array.isArray(p?.items) ? p.items.filter((x: any) => x?.photoUrl).map(normLook) : []) as Look[]).catch((e) => { if (strict) throw e; return [] as Look[]; }),

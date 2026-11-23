@@ -3,7 +3,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ScrollView, Switch, TextInput, View } from 'react-native';
 import { Pressable } from '@/components/Pressable';
 import { Text } from '@/components/Text';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import * as Location from 'expo-location';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@/theme/ThemeContext';
@@ -43,6 +43,9 @@ export default function Search() {
   const [rated, setRated] = useState(false);
   const [near, setNear] = useState(false);
   const [byPrice, setByPrice] = useState(false);
+  // Deep links from the home (Hamısı, categories): ?q=Saç, ?today=1, ?rated=1; `k` changes on every tap so repeated links re-apply.
+  const sp = useLocalSearchParams<{ q?: string; today?: string; rated?: string; k?: string }>();
+  useEffect(() => { if (!sp.k) return; setInput(sp.q ?? ''); setQ(sp.q ?? ''); setToday(sp.today === '1'); setRated(sp.rated === '1'); }, [sp.k]); // eslint-disable-line react-hooks/exhaustive-deps
   const [mapMode, setMapMode] = useState(false);
   const [fOpen, setFOpen] = useState(false);
   const [pos, setPos] = useState<Pos | null>(null);

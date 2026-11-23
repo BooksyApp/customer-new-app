@@ -12,7 +12,9 @@ import { useI18n } from '@/i18n';
 import { Icon } from '@/components/Icon';
 import { Button, Photo, Ring, Skeleton, AuraBg } from '@/components/ui';
 import { SalonCard } from '@/components/SalonCard';
-import { api, Look, Salon, StoryRing } from '@/lib/api';
+import { api, Look, Salon, StoryRing, FeaturedReview } from '@/lib/api';
+import { listBookings, type Booking } from '@/lib/api-booking';
+import { Block, SalonRail, RankedList, NextVisit, Rebook, Ilk100, Reviews, HomeEnd } from '@/components/home-blocks';
 import { getSession, onSession } from '@/lib/session';
 import { circShadow, font, photoShadow } from '@/theme/tokens';
 
@@ -23,49 +25,46 @@ const CATS = [
   { k: 'Barber', c: ['#e2f1e9', '#1b3028'], img: require('../../assets/img/p7447142.jpg'), q: 'barber' },
 ];
 
-function Section({ title, more, children }: { title: string; more?: string; children: React.ReactNode }) {
-  const { t } = useTheme();
-  return (
-    <View style={{ marginTop: 22 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 12 }}>
-        <Text style={{ fontFamily: font.x, fontSize: 20, letterSpacing: -0.2, color: t.ink }}>{title}</Text>
-        {more ? <Text onPress={() => router.navigate('/search')} style={{ fontFamily: font.s, fontSize: 13, color: t.vtext }}>{more}</Text> : null}
-      </View>
-      {children}
-    </View>
-  );
-}
-const Rail = ({ rows }: { rows: Salon[] }) => (
-  <FlatList horizontal data={rows} keyExtractor={(s) => s.id} snapToInterval={252} snapToAlignment="start" decelerationRate="fast" disableIntervalMomentum renderItem={({ item }) => <SalonCard s={item} />} showsHorizontalScrollIndicator={false}
-    ItemSeparatorComponent={() => <View style={{ width: 12 }} />} contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 14 }} style={{ marginHorizontal: -16 }} />
-);
-
 export default function Home() {
   const { t } = useTheme(); const { t: tr } = useI18n(); const ins = useSafeAreaInsets(); const dockPad = useDockInset();
   const [sess, setSess] = useState(getSession());
   const [stories, setStories] = useState<StoryRing[] | null>(null);
   const [look, setLook] = useState<Look | null | undefined>(undefined);
   const [top, setTop] = useState<Salon[] | null>(null);
-  const [camp, setCamp] = useState<Salon[]>([]);
-  const [show, setShow] = useState<Salon[]>([]);
-  const [rec, setRec] = useState<Salon[]>([]);
+  const [camp, setCamp] = useState<Salon[] | null>(null);
+  const [show, setShow] = useState<Salon[] | null>(null);
+  const [rec, setRec] = useState<Salon[] | null>(null);
+  const [spon, setSpon] = useState<Salon[] | null>(null);
+  const [ilk, setIlk] = useState<Salon[] | null>(null);
+  const [revs, setRevs] = useState<FeaturedReview[] | null>(null);
+  const [books, setBooks] = useState<Booking[] | null>(null);
   useEffect(() => onSession(setSess), []);
   const [refreshing, setRefreshing] = useState(false);
+  // Every block fetches on its own and renders as soon as it lands (allSettled; each api call already falls back to []).
   const loadAll = useCallback(() => Promise.allSettled([
-    api.stories(sess?.token).then(setStories), api.weeklyTopLook().then(setLook), api.trending(8).then(setTop), api.showcase(8).then(setShow),
-    api.campaigns('discount', 8).then(setCamp),
+    api.stories(sess?.token).then(setStories), api.weeklyTopLook().then(setLook), api.trending(8).then(setTop), api.showcase(60).then(setShow),
+    api.campaigns('discount', 8).then(setCamp), api.campaigns('sponsored', 6).then(setSpon), api.campaigns('ilk100', 12).then(setIlk), api.featuredReviews(6).then(setRevs),
     sess?.token ? api.recommendations(sess.token).then(setRec) : Promise.resolve(setRec([])),
+    sess?.token ? listBookings(sess.token).then(setBooks).catch(() => setBooks([])) : Promise.resolve(setBooks([])),
   ]), [sess?.token]);
   useEffect(() => { loadAll(); }, [loadAll]);
   const onRefresh = useCallback(() => { setRefreshing(true); loadAll().finally(() => setRefreshing(false)); }, [loadAll]);
-  const goSearch = useCallback((q?: string) => router.navigate(q ? { pathname: '/search', params: { category: q } } as any : '/search'), []);
-  // Rails: salons with photos first (showcase salons carry real photos on staging); dedupe by id.
-  const rated = React.useMemo(() => {
-    const seen = new Set<string>(); const all = [...show, ...(top ?? [])].filter((x) => (seen.has(x.id) ? false : (seen.add(x.id), true)));
-    return all.sort((a, b) => Number(!!(b.photos[0] ?? b.coverImageUrl)) - Number(!!(a.photos[0] ?? a.coverImageUrl)));
-  }, [show, top]);
+  const goSearch = useCallback((q?: string, extra?: Record<string, string>) => router.navigate({ pathname: '/search', params: { ...(q ? { q } : {}), ...extra, k: String(Date.now()) } } as any), []);
+  // Derived like the web home: one showcase list feeds open-now, rated, new and trending; the campaign endpoints feed the rest.
+  const all = show ?? [];
+  const hasPhoto = (x: Salon) => !!(x.photos[0] ?? x.coverImageUrl);
+  const openNow = React.useMemo(() => (show === null ? null : all.filter((x) => x.openNow === true && hasPhoto(x)).slice(0, 8)), [show]); // eslint-disable-line react-hooks/exhaustive-deps
+  const rated = React.useMemo(() => (show === null ? null : all.filter((x) => x.ratingAverage != null).sort((a, b) => (b.ratingScore ?? b.ratingAverage ?? 0) - (a.ratingScore ?? a.ratingAverage ?? 0) || b.reviewCount - a.reviewCount).slice(0, 5)), [show]); // eslint-disable-line react-hooks/exhaustive-deps
+  const fresh = React.useMemo(() => (show === null ? null : [...all].filter(hasPhoto).sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? '')).slice(0, 6)), [show]); // eslint-disable-line react-hooks/exhaustive-deps
+  const trending = React.useMemo(() => (show === null ? null : [...all].filter((x) => x.weeklyBookings > 0).sort((a, b) => b.weeklyBookings - a.weeklyBookings).slice(0, 4)), [show]); // eslint-disable-line react-hooks/exhaustive-deps
+  const disc = camp === null || show === null ? null : camp.length ? camp : all.filter((x) => x.discountPercent);
+  const sponsored = spon === null || show === null ? null : spon.length ? spon : all.filter((x) => x.featured);
+  const picks = rec === null || top === null ? null : rec.length ? rec : (top ?? []).filter((x) => x.weeklyBookings > 0).slice(0, 6);
+  const today = new Date().toISOString().slice(0, 10);
+  const upcoming = (books ?? []).filter((b) => !['CANCELLED', 'COMPLETED', 'NO_SHOW'].includes(b.status) && b.date >= today).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time))[0];
+  const rebook = (() => { const seen = new Set<string>(); return (books ?? []).filter((b) => b.status === 'COMPLETED' && !seen.has(b.salonId) && seen.add(b.salonId)).slice(0, 3); })();
   // Story rings: real stories when they exist, otherwise the salons' own cover photos so the rail is never a single ring.
-  const rings: StoryRing[] = (stories && stories.length ? stories : show.filter((x) => x.coverImageUrl ?? x.photos[0]).map((x) => ({ salonId: x.id, name: x.name, coverUrl: x.coverImageUrl ?? x.photos[0], seenByMe: false, items: [] })));
+  const rings: StoryRing[] = (stories && stories.length ? stories : all.filter((x) => x.coverImageUrl ?? x.photos[0]).map((x) => ({ salonId: x.id, name: x.name, coverUrl: x.coverImageUrl ?? x.photos[0], seenByMe: false, items: [] })));
   const first = sess?.name?.split(' ')[0];
   return (
     <ScrollView refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={t.violet} colors={[t.violet]} progressViewOffset={ins.top} />} overScrollMode="never" style={{ flex: 1, backgroundColor: t.canvas }} contentContainerStyle={{ paddingTop: ins.top, paddingHorizontal: 16, paddingBottom: dockPad }} showsVerticalScrollIndicator={false}>
@@ -94,6 +93,7 @@ export default function Home() {
         renderItem={({ item }) => <Pressable style={{ width: 68, alignItems: 'center' }} onPress={() => (item.items.length ? router.push({ pathname: '/story', params: { salonId: item.salonId } } as any) : router.push({ pathname: '/salon/[id]', params: { id: item.salonId } } as any))}>
           <Ring uri={item.coverUrl} name={item.name} seen={item.seenByMe} /><Text numberOfLines={1} style={{ fontFamily: font.s, fontSize: 11.5, color: t.ink, marginTop: 6, maxWidth: 68 }}>{item.name}</Text></Pressable>} />
 
+      {sess && upcoming && <NextVisit b={upcoming} />}
       {look === undefined ? <Skeleton w="100%" h={262} r={24} style={{ marginTop: 18 }} /> : look ? (
         <Pressable onPress={() => router.navigate('/looks')} style={[{ marginTop: 18, height: 262, borderRadius: 24, overflow: 'hidden' }, photoShadow]}>
           <Photo uri={look.photoUrl} name={look.salonName} w={390} pos="50% 25%" style={StyleSheet.absoluteFill} />
@@ -119,16 +119,25 @@ export default function Home() {
         </View>
         <View style={{ flexDirection: 'row', gap: 10 }}>
           {CATS.map((c) => (
-            <Pressable key={c.k} onPress={() => goSearch(c.q)} style={{ flex: 1, borderRadius: 18, paddingVertical: 10, paddingHorizontal: 6, alignItems: 'center', backgroundColor: t.dark ? c.c[1] : c.c[0] }}>
+            <Pressable key={c.k} onPress={() => goSearch(c.k)} style={{ flex: 1, borderRadius: 18, paddingVertical: 10, paddingHorizontal: 6, alignItems: 'center', backgroundColor: t.dark ? c.c[1] : c.c[0] }}>
               <Image source={c.img} style={{ width: 52, height: 52, borderRadius: 26, borderWidth: 3, borderColor: t.dark ? '#14111d' : '#fff', marginBottom: 7 }} contentFit="cover" />
               <Text style={{ fontFamily: font.b, fontSize: 12, color: t.ink }}>{c.k}</Text>
             </Pressable>
           ))}
         </View>
       </View>
-      {camp.length > 0 && <Section title="%" more={tr('all')}><Rail rows={camp} /></Section>}
-      {top === null ? <View style={{ marginTop: 22 }}><Skeleton w="100%" h={200} r={20} /></View> : rated.length > 0 && <Section title={tr('topRated')} more={tr('all')}><Rail rows={rated} /></Section>}
-      {rec.length > 0 && <Section title={tr('recommended')}><Rail rows={rec} /></Section>}
+      {sess && <Rebook rows={rebook} />}
+      <Block title={tr('hSponsored')} rows={sponsored}><SalonRail rows={(sponsored ?? []).slice(0, 6)} width={280} badge={() => tr('hSponsored')} /></Block>
+      <Block title={tr('hOpenNow')} more={tr('all')} onMore={() => goSearch(undefined, { today: '1' })} rows={openNow}><SalonRail rows={openNow ?? []} /></Block>
+      <Block title={tr('hCampaigns')} more={tr('all')} onMore={() => goSearch()} rows={disc}><SalonRail rows={disc ?? []} badge={(x) => (x.discountPercent ? `-${x.discountPercent}%` : undefined)} /></Block>
+      <Block title={tr('recommended')} rows={picks}><SalonRail rows={picks ?? []} /></Block>
+      <Block title={tr('topRated')} more={tr('all')} onMore={() => goSearch(undefined, { rated: '1' })} rows={rated} h={248}>
+        <RankedList rows={rated ?? []} line={(x) => [x.city, `${x.reviewCount}`].filter(Boolean).join(' · ')} /></Block>
+      <Block title={tr('hNew')} more={tr('all')} onMore={() => goSearch()} rows={fresh}><SalonRail rows={fresh ?? []} /></Block>
+      <Ilk100 rows={ilk} />
+      <Block title={tr('hTrending')} rows={trending} h={200}><RankedList rows={trending ?? []} line={(x) => `+${x.weeklyBookings}`} /></Block>
+      <Reviews rows={revs} />
+      <HomeEnd onAll={() => goSearch()} />
     </ScrollView>
   );
 }

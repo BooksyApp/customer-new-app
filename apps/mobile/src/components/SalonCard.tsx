@@ -9,13 +9,16 @@ import { Photo } from './ui';
 import { Icon } from './Icon';
 import type { Salon } from '@/lib/api';
 
-export const SalonCard = memo(function SalonCard({ s, width = 240 }: { s: Salon; width?: number }) {
+export const SalonCard = memo(function SalonCard({ s, width = 240, badge }: { s: Salon; width?: number; badge?: string }) {
   const { t } = useTheme();
   const img = s.photos[0] ?? s.coverImageUrl;
   return (
     <Pressable onPress={() => router.push({ pathname: '/salon/[id]', params: { id: s.id } } as any)} accessibilityRole="button" accessibilityLabel={s.name}
       style={[{ width, borderRadius: 20, backgroundColor: t.surface, overflow: 'hidden' }, cardShadow]}>
-      <Photo uri={img} name={s.name} category={s.category} w={width} style={{ height: width * 0.62 }} />
+      <View>
+        <Photo uri={img} name={s.name} category={s.category} w={width} style={{ height: width * 0.62 }} />
+        {badge ? <View style={{ position: 'absolute', top: 10, left: 10, paddingHorizontal: 10, height: 26, borderRadius: 13, backgroundColor: '#fff', justifyContent: 'center' }}><Text style={{ fontFamily: font.b, fontSize: 12, color: '#1d1730' }}>{badge}</Text></View> : null}
+      </View>
       <View style={{ padding: 12, gap: 3 }}>
         <Text numberOfLines={1} style={{ fontFamily: font.x, fontSize: 15, color: t.ink, letterSpacing: -0.2 }}>{s.name}</Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>

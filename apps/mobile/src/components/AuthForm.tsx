@@ -217,7 +217,7 @@ export function AuthForm({ mode: initialMode, intro, onAuthed, onGuest, variant 
       <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={{ padding: 16, paddingTop: ins.top + 32, paddingBottom: ins.bottom + 40, gap: 14 }}>
         <Wordmark height={30} color={t.dark ? '#f5f2fa' : undefined} />
         <Text style={{ fontFamily: font.x, fontSize: 28, letterSpacing: -0.8, color: t.ink, marginTop: 20 }}>{title}</Text>
-        <Text style={{ fontFamily: font.s, fontSize: 14.5, lineHeight: 20, color: t.muted }}>{intro ?? (signup ? s('intro') : '')}</Text>
+        {intro || signup ? <Text style={{ fontFamily: font.s, fontSize: 14.5, lineHeight: 20, color: t.muted }}>{intro ?? s('intro')}</Text> : null}
         {body}{forgotLink}{switchLink}
         <Text onPress={() => (onGuest ? onGuest() : router.dismissAll())} accessibilityRole="button" style={{ fontFamily: font.s, fontSize: 14, color: t.muted, textAlign: 'center', marginTop: 4 }}>{tr('continueGuest')}</Text>
       </ScrollView>
