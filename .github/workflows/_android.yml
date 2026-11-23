@@ -1,0 +1,121 @@
+name: _android (reusable)
+on:
+  workflow_call:
+    inputs:
+      version: { type: string, required: true }
+      abi: { type: string, default: both }
+      release: { type: boolean, default: false }
+  workflow_dispatch:
+    inputs:
+      version: { description: Version name, default: "2.0.1", required: true }
+      abi:
+        description: Target ABI (x86_64 for Ramus/emulator, arm64-v8a for phones)
+        type: choice
+        options: [both, x86_64, arm64-v8a]
+        default: both
+      release: { description: Create GitHub Release, type: boolean, default: false }
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    concurrency: { group: "android-${{ inputs.version }}", cancel-in-progress: false }
+    env:
+      EXPO_PUBLIC_API_BASE: https://api.getbooqi.tech
+      EXPO_PUBLIC_USE_MOCKS: "false"
+      VERSION_NAME: ${{ inputs.version }}
+      ABI_INPUT: ${{ inputs.abi }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/lib/android/sdk/ndk /opt/hostedtoolcache/CodeQL /usr/local/share/boost /usr/share/swift || true
+          df -h /
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Accept Android SDK licenses (SDK preinstalled on runner; Gradle fetches the NDK it needs)
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: hendrikmuhs/ccache-action@v1.2
+        with:
+          key: ccache-${{ inputs.abi }}
+          max-size: 1G
+      - uses: actions/cache@v4
+        with:
+          path: apps/mobile/android/app/.cxx
+          key: cxx-${{ inputs.abi }}-${{ hashFiles('package-lock.json') }}
+      - run: npm ci
+      - name: Set version
+        working-directory: apps/mobile
+        run: |
+          node -e '
+          const fs=require("fs");const j=JSON.parse(fs.readFileSync("app.json"));
+          j.expo.version=process.env.VERSION_NAME;
+          j.expo.android=j.expo.android||{};
+          j.expo.android.versionCode=2000+Number(process.env.GITHUB_RUN_NUMBER);
+          fs.writeFileSync("app.json",JSON.stringify(j,null,2));'
+      - name: Prebuild
+        working-directory: apps/mobile
+        run: npx expo prebuild --platform android --no-install --clean
+      - name: Gradle properties and ABI
+        working-directory: apps/mobile/android
+        run: |
+          case "$ABI_INPUT" in x86_64|arm64-v8a) ARCH="$ABI_INPUT";; *) ARCH="arm64-v8a,x86_64";; esac
+          {
+            echo "reactNativeArchitectures=$ARCH"
+            echo "org.gradle.parallel=true"
+            echo "org.gradle.caching=true"
+            echo "org.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g"
+          } >> gradle.properties
+          echo "ARCH=$ARCH"
+      - name: Decode keystore and inject signing
+        working-directory: apps/mobile
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/release.keystore"
+          echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
+          echo "ANDROID_KEYSTORE_PASSWORD=$ANDROID_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+          echo "ANDROID_KEY_ALIAS=$ANDROID_KEY_ALIAS" >> "$GITHUB_ENV"
+          echo "ANDROID_KEY_PASSWORD=$ANDROID_KEY_PASSWORD" >> "$GITHUB_ENV"
+          ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/release.keystore" node scripts/inject-android-signing.js
+      - name: Assemble release
+        working-directory: apps/mobile/android
+        env:
+          CMAKE_C_COMPILER_LAUNCHER: ccache
+          CMAKE_CXX_COMPILER_LAUNCHER: ccache
+        run: ./gradlew assembleRelease --no-daemon --profile -x lintVitalAnalyzeRelease -x lintVitalReportRelease
+      - name: Checksum and GitHub Release
+        working-directory: apps/mobile/android/app/build/outputs/apk/release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE: ${{ inputs.release }}
+        run: |
+          APK="booqi-customer-${VERSION_NAME}-${ABI_INPUT}.apk"
+          mv app-release.apk "$APK" 2>/dev/null || mv "$(ls *.apk | head -1)" "$APK"
+          sha256sum "$APK" | tee "$APK.sha256"
+          if [ "$RELEASE" = "true" ]; then
+            gh release create "v${VERSION_NAME}-android" "$APK" "$APK.sha256" -R "$GITHUB_REPOSITORY" \
+              --target "$GITHUB_SHA" --title "Android ${VERSION_NAME} (staging)" --generate-notes --prerelease
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gradle-profile
+          path: apps/mobile/android/build/reports/profile
+          retention-days: 3
+      - uses: actions/upload-artifact@v4
+        with:
+          name: customer-new-app-staging-${{ inputs.version }}
+          path: apps/mobile/android/app/build/outputs/apk/release/*.apk*
+          retention-days: 14

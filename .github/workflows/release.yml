@@ -1,0 +1,27 @@
+name: Release
+on:
+  workflow_dispatch:
+    inputs:
+      version: { description: "Version (x.y.z)", required: true, default: "2.0.1" }
+      platforms: { description: "Comma list: android,ios,web", required: true, default: "android,web" }
+      abi: { description: "Android ABI: both | x86_64 | arm64-v8a", default: both }
+concurrency: { group: release, cancel-in-progress: false }
+permissions: { contents: read }
+jobs:
+  android:
+    if: contains(inputs.platforms, 'android')
+    permissions: { contents: write }
+    uses: ./.github/workflows/_android.yml
+    with: { version: "${{ inputs.version }}", abi: "${{ inputs.abi }}", release: true }
+    secrets: inherit
+  web:
+    if: contains(inputs.platforms, 'web')
+    permissions: { contents: write }
+    uses: ./.github/workflows/_web.yml
+    with: { version: "${{ inputs.version }}", release: true }
+  ios:
+    if: contains(inputs.platforms, 'ios')
+    permissions: { contents: write }
+    uses: ./.github/workflows/_ios.yml
+    with: { version: "${{ inputs.version }}", release: true }
+    secrets: inherit
