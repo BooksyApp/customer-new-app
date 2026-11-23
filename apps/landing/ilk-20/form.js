@@ -1,4 +1,4 @@
-/* booqi · İlk 20 form: 3 short steps, ONE POST at the end. Validation, honeypot, chips (native radios), local draft, states, share. */
+/* booqi · İlk 20 form: 3 short steps inside the pass, ONE POST at the end. Validation, honeypot, chips (native radios), local draft, states. */
 (function () {
   var d = document, $ = function (s) { return d.querySelector(s); }, $$ = function (s) { return [].slice.call(d.querySelectorAll(s)); };
   var f = $('#f'); if (!f) return;
@@ -47,22 +47,16 @@
   function show(i, quiet) {
     step = i; $$('.pane').forEach(function (p) { var on = +p.getAttribute('data-p') === i; p.hidden = !on; p.classList.toggle('on', on); });
     $('#pbar').style.transform = 'scaleX(' + ((i + 1) / N).toFixed(3) + ')'; $('#plab').textContent = 'Addım ' + (i + 1) + ' / ' + N;
-    $('#bback').hidden = i === 0; $('#subt').textContent = i === N - 1 ? 'Müraciət göndər' : 'Davam et'; status();
+    $('#bback').hidden = i === 0; $('#subt').textContent = i === N - 1 ? 'Kartımı al' : 'Davam et'; status();
     if (!quiet) { var first = $$('.pane.on input, .pane.on textarea').filter(function (x) { return !x.value; })[0] || $('.pane.on input, .pane.on textarea'); if (first) setTimeout(function () { first.focus({ preventScroll: true }); }, rm ? 0 : 260); }
   }
   $('#bback').addEventListener('click', function () { if (step > 0 && !busy) show(step - 1); });
 
   function success() {
     try { sessionStorage.removeItem(DKEY); } catch (e) {}
-    var nm = v('salon').slice(0, 60); $$('[data-name], [data-pname]').forEach(function (e) { e.textContent = nm; e.classList.remove('empty', 'l2', 'l3'); if (e.hasAttribute('data-pname')) e.classList.add(nm.length > 34 ? 'l3' : nm.length > 20 ? 'l2' : 'x'); }); $$('[data-pst]').forEach(function (e) { e.textContent = 'göndərildi'; }); var c = $('#card'); c.classList.add('ok'); $('#done').focus({ preventScroll: true }); c.scrollIntoView({ block: 'center', behavior: rm ? 'auto' : 'smooth' }); confetti();
+    var nm = v('salon').slice(0, 60); $$('[data-name], [data-pname]').forEach(function (e) { e.textContent = nm; e.classList.remove('empty', 'l2', 'l3'); if (e.hasAttribute('data-pname')) e.classList.add(nm.length > 34 ? 'l3' : nm.length > 20 ? 'l2' : 'x'); }); $$('[data-pst]').forEach(function (e) { e.textContent = 'göndərildi'; }); var c = $('#card'); c.classList.add('ok'); $('#done').focus({ preventScroll: true }); c.scrollIntoView({ block: 'center', behavior: rm ? 'auto' : 'smooth' }); if (window.bqDone) setTimeout(window.bqDone, rm ? 0 : 450);
   }
-  function confetti() {
-    if (rm) return; var cv = $('#cf'), x = cv.getContext('2d'), W = cv.width = innerWidth, H = cv.height = innerHeight, r = $('#card').getBoundingClientRect();
-    var C = ['#6f52ed', '#ffc2cf', '#e83e63', '#1faa72', '#f5a524', '#b9a6ff'], P = [];
-    for (var i = 0; i < 90; i++) { var a = Math.random() * 6.28, s = 5 + Math.random() * 9; P.push({ x: r.left + r.width / 2, y: r.top + r.height * .3, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 5, w: 6 + Math.random() * 6, h: 4 + Math.random() * 5, c: C[i % 6], r: Math.random() * 6, vr: (Math.random() - .5) * .4 }); }
-    var n = 0; (function t() { x.clearRect(0, 0, W, H); P.forEach(function (p) { p.vy += .32; p.vx *= .99; p.x += p.vx; p.y += p.vy; p.r += p.vr; x.save(); x.translate(p.x, p.y); x.rotate(p.r); x.fillStyle = p.c; x.globalAlpha = Math.max(0, 1 - n / 120); x.fillRect(-p.w / 2, -p.h / 2, p.w, p.h); x.restore(); }); if (++n < 120) requestAnimationFrame(t); else x.clearRect(0, 0, W, H); })();
-  }
-  function mode(m) { var b = $('#sub'); b.classList.toggle('busy', m === 'busy'); b.setAttribute('aria-busy', m === 'busy'); $('#fields').classList.toggle('dim', m === 'busy'); $('#subt').textContent = m === 'busy' ? 'Göndərilir…' : m === 'retry' ? 'Yenidən cəhd et' : (step === N - 1 ? 'Müraciət göndər' : 'Davam et'); }
+  function mode(m) { var b = $('#sub'); b.classList.toggle('busy', m === 'busy'); b.setAttribute('aria-busy', m === 'busy'); $('#fields').classList.toggle('dim', m === 'busy'); $('#subt').textContent = m === 'busy' ? 'Göndərilir…' : m === 'retry' ? 'Yenidən cəhd et' : (step === N - 1 ? 'Kartımı al' : 'Davam et'); }
 
   function post() {
     busy = true; mode('busy'); status();
@@ -97,14 +91,7 @@
     post();
   });
 
-  /* share (Web Share API, copy-link fallback) */
-  var sh = $('#share');
-  if (sh) sh.addEventListener('click', function () {
-    var url = location.origin + '/ilk-20/', msg = $('#shn');
-    if (navigator.share) navigator.share({ title: 'booqi · İlk 20 salon', text: 'booqi ilk 20 salonla başlayır. Salonunuzun adını yazın, booqi-də necə görünəcəyinə baxın:', url: url }).catch(function () {});
-    else if (navigator.clipboard) navigator.clipboard.writeText(url).then(function () { msg.textContent = 'Link kopyalandı'; }, function () { msg.textContent = url; });
-    else msg.textContent = url;
-  });
   addEventListener('pagehide', function () { if (!$('#card').classList.contains('ok')) save(); });
+  show(0, true);
   restore();
 })();

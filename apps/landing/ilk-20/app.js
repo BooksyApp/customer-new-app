@@ -1,156 +1,116 @@
-/* booqi · İlk 20 · effects. ONE rAF loop that runs only while something moves; passive listeners; layout read only on resize. */
+/* booqi · İlk 20 v4 scenes: ONE rAF loop (runs only while something moves). Scroll scenes are pure CSS scroll timelines
+   (compositor: transform/opacity only); without them the page shows its static layout with IntersectionObserver reveals.
+   pass tilt (pointer / device orientation), the name engraved on the pass, the product drop + confetti. No framework. */
 (function () {
-  'use strict';
-  var d = document, h = d.documentElement, W = window;
-  var $ = function (s) { return d.querySelector(s); }, $$ = function (s) { return [].slice.call(d.querySelectorAll(s)); };
-  var RM = h.classList.contains('rm'), LITE = h.classList.contains('lite');
-  var FINE = matchMedia('(pointer:fine)').matches;
-  var SDA = W.CSS && CSS.supports && CSS.supports('animation-timeline', 'view()');
-  var nav = $('#nav'), hst = $('#hst'), st3 = $('#st3'), f3 = $('#f3'), day = $('#day'), tw = $('#birlikde'), glow = $('#glow');
-  var fw = $('.big20 .fw'), fi = $('.big20 .fi'), bigpass = $('#bigpass'), card = $('#card');
-  var hirid = $('#hpass .irid'), birid = bigpass && bigpass.querySelector('.irid');
-  var MOVE = !RM && !LITE;
+  var d = document, h = d.documentElement, w = window;
+  var $ = function (s, r) { return (r || d).querySelector(s); }, $$ = function (s, r) { return [].slice.call((r || d).querySelectorAll(s)); };
+  var M = h.classList.contains('m'), SD = h.classList.contains('sd'), LITE = h.classList.contains('lite');
+  var fine = matchMedia('(hover: hover) and (pointer: fine)').matches;
+  var raf = 0;
+  function kick() { if (!raf) raf = requestAnimationFrame(frame); }
+  function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
 
-  /* ---------- state ---------- */
-  var raf = 0, sy = W.scrollY, vh = W.innerHeight, px = 0, py = 0, pAt = -1e9, gx = -999, gy = -999, glowOn = false;
-  var ori = null, oriBase = null;
-  var vis = { hero: true, live: false, film: false, day: false, tw: false, pass: false };
-  var cur = { hx: 0, hy: 0, lx: 0, ly: 0, fx: 0, fy: 0, px: 0, py: 0 };
-  var dayTop = 0, dayLen = 1, twTop = 0, twH = 1, step = -1, solid = null;
+  /* ---- visibility: tilt only what is on screen, pause the pass loops off-screen; IO reveals where CSS has no scroll timelines ---- */
+  var tilts = [], io = 'IntersectionObserver' in w;
+  if (io) {
+    var vo = new IntersectionObserver(function (es) {
+      es.forEach(function (e) {
+        var t = e.target; t.classList.toggle('off', !e.isIntersecting);
+        var tl = t.querySelector('[data-tilt] .pass'); if (tl) { var j = tilts.indexOf(tl); if (e.isIntersecting && j < 0) tilts.push(tl); if (!e.isIntersecting && j > -1) tilts.splice(j, 1); }
+      });
+      kick();
+    });
+    $$('.stage, .end').forEach(function (s) { vo.observe(s); });
+    if (M && !SD) {
+      var ro = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('in'); ro.unobserve(e.target); } }); }, { rootMargin: '0px 0px -12% 0px' });
+      $$('.rv').forEach(function (x) { ro.observe(x); });
+    }
+  } else { $$('.rv').forEach(function (x) { x.classList.add('in'); }); }
 
-  function measure() {
-    vh = W.innerHeight; var y = W.scrollY, r;
-    if (day) { r = day.getBoundingClientRect(); dayTop = r.top + y; dayLen = Math.max(1, r.height - vh); }
-    if (tw) { r = tw.getBoundingClientRect(); twTop = r.top + y; twH = r.height; }
+  /* ---- pass tilt: pointer on desktop, device orientation on phones ---- */
+  var tx = 0, ty = 0, cx = 0, cy = 0, gx = -999, gy = -999, glow = $('#cglow'), stage = $('.stage'), glowOn = false;
+  if (M && !LITE) {
+    if (fine) addEventListener('pointermove', function (e) { if (e.pointerType !== 'mouse') return; tx = (e.clientX / innerWidth - .5) * 2; ty = (e.clientY / innerHeight - .5) * 2; gx = e.clientX; gy = e.clientY; kick(); }, { passive: true });
+    else addEventListener('deviceorientation', function (e) { if (e.gamma == null) return; tx = clamp(e.gamma / 25, -1, 1); ty = clamp((e.beta - 45) / 25, -1, 1); kick(); }, { passive: true });
+  }
+  function updateTilt() {
+    cx += (tx - cx) * .1; cy += (ty - cy) * .1;
+    var tr = 'rotateX(' + (3 - cy * 7).toFixed(2) + 'deg) rotateY(' + (cx * 10).toFixed(2) + 'deg)';
+    tilts.forEach(function (p) { p.style.transform = tr; });
+    if (glow && fine && gx > -999 && !stage.classList.contains('off')) {
+      var r = stage.getBoundingClientRect(); glow.style.transform = 'translate(' + gx + 'px,' + (gy - r.top) + 'px)';
+      if (!glowOn) { glow.style.opacity = 1; glowOn = true; }
+    }
+    return Math.abs(tx - cx) + Math.abs(ty - cy) > .002;
+  }
+
+  /* ---- confetti (drawn inside the same loop) ---- */
+  var cv = $('#cf'), cx2 = cv && cv.getContext('2d'), P = [], cw = 0, ch = 0, dpr = Math.min(2, w.devicePixelRatio || 1);
+  var COL = ['#6f52ed', '#ffc2cf', '#e83e63', '#ffd98a', '#bff0e0', '#d8ccff', '#fbf7f2'];
+  function burst(x, y, n) {
+    if (!M || !cx2) return;
+    if (cw !== innerWidth || ch !== innerHeight) { cw = innerWidth; ch = innerHeight; cv.width = cw * dpr; cv.height = ch * dpr; }
+    n = LITE ? Math.round(n / 2) : n;
+    for (var i = 0; i < n; i++) { var a = Math.random() * 6.283, s = 4 + Math.random() * 9; P.push({ x: x, y: y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 6, w: 6 + Math.random() * 6, h: 4 + Math.random() * 5, c: COL[i % COL.length], r: Math.random() * 6, vr: (Math.random() - .5) * .45, t: 0 }); }
     kick();
   }
-  function kick() { if (!raf) raf = requestAnimationFrame(frame); }
-  function lerp(a, b, k) { var v = a + (b - a) * k; return Math.abs(b - v) < 0.002 ? b : v; }
-  function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
-  function rot(el, x, y, pre) { el.style.transform = (pre || '') + 'rotateX(' + y.toFixed(2) + 'deg) rotateY(' + x.toFixed(2) + 'deg)'; }
-  function shift(el, x, y) { if (el) el.style.transform = 'translate3d(' + (x * .9).toFixed(1) + '%,' + (y * .6).toFixed(1) + '%,0)'; }
-
-  /* ---------- day (pinned) ---------- */
-  var mwS = $$('.mw span'), stepS = $$('.dsteps li'), dImgs = $$('.day-vis img');
-  function setStep(s) {
-    if (s === step) return; step = s; day.setAttribute('data-s', s);
-    [mwS, stepS, dImgs].forEach(function (L) { L.forEach(function (e, i) { e.classList.toggle('on', i === s); }); });
+  w.bqBurst = burst;
+  function drawConfetti() {
+    cx2.setTransform(dpr, 0, 0, dpr, 0, 0); cx2.clearRect(0, 0, cw, ch);
+    P = P.filter(function (p) { return p.t < 110 && p.y < ch + 40; });
+    P.forEach(function (p) { p.t++; p.vy += .3; p.vx *= .985; p.x += p.vx; p.y += p.vy; p.r += p.vr;
+      cx2.save(); cx2.translate(p.x, p.y); cx2.rotate(p.r); cx2.globalAlpha = Math.max(0, 1 - p.t / 110); cx2.fillStyle = p.c; cx2.fillRect(-p.w / 2, -p.h / 2, p.w, p.h * Math.abs(Math.cos(p.t / 6))); cx2.restore(); });
+    if (!P.length) cx2.clearRect(0, 0, cw, ch);
   }
 
-  /* tilt target: the pointer (desktop) or device orientation (phone). Until one of them exists, a CSS idle float
-     runs on the compositor (html:not(.drv)), so phones without orientation pay nothing per frame. */
-  var DRV = false;
-  function drive() { if (!DRV) { DRV = true; h.classList.add('drv'); } }
-  function target(t, a, b) { return ori && t - pAt > 2500 ? [ori.x * a, -ori.y * b] : [px * a, -py * b]; }
-
-  /* ---------- frame ---------- */
-  function frame(t) {
-    raf = 0; var again = false, g; sy = W.scrollY;
-    var so = sy > 40; if (so !== solid) { solid = so; nav.classList.toggle('solid', so); }
-
-    if (day && vis.day) setStep(Math.min(3, Math.floor(clamp((sy - dayTop) / dayLen, 0, .999) * 4)));
-
-    if (!SDA && !RM && fw && vis.tw) {
-      var f = clamp(((sy + vh - twTop) / (vh + twH) - .05) / .45, 0, 1);
-      fw.style.transform = 'translate3d(0,' + ((1 - f) * 100).toFixed(2) + '%,0)';
-      fi.style.transform = 'translate3d(0,' + ((f - 1) * 100).toFixed(2) + '%,0)';
-    }
-
-    if (MOVE && DRV) {
-      var mv = function (k, a, b, el, pre, irid) {
-        g = target(t, a, b); var kx = k + 'x', ky = k + 'y', ox = cur[kx], oy = cur[ky];
-        cur[kx] = lerp(ox, g[0], .08); cur[ky] = lerp(oy, g[1], .08);
-        if (cur[kx] !== ox || cur[ky] !== oy) { rot(el, cur[kx], cur[ky], pre); shift(irid, cur[kx], cur[ky]); again = true; }
-      };
-      if (vis.hero && hst) mv('h', 14, 10, hst, '', hirid);
-      if (vis.live && st3) mv('l', 8, 6, st3);
-      if (vis.film && f3) mv('f', 10, 6, f3);
-      if (vis.pass && bigpass && card.classList.contains('ok')) mv('p', 16, 12, bigpass, 'perspective(900px) ', birid);
-      if (glowOn) glow.style.transform = 'translate3d(' + gx + 'px,' + gy + 'px,0)';
-    }
-    if (again) kick();
+  function frame() {
+    raf = 0; var more = false;
+    if (M && !LITE && tilts.length) more = updateTilt() || more;
+    if (P.length) { drawConfetti(); more = true; }
+    if (more) kick();
   }
 
-  /* ---------- visibility ---------- */
-  if ('IntersectionObserver' in W) {
-    var io = new IntersectionObserver(function (es) {
-      es.forEach(function (e) {
-        var k = e.target.getAttribute('data-vis'); vis[k] = e.isIntersecting;
-        if (k === 'film') video(e.isIntersecting);
-      }); kick();
-    }, { rootMargin: '120px 0px' });
-    [['hero', '.hero'], ['live', '#canli'], ['film', '#film'], ['day', '#day'], ['tw', '#birlikde'], ['pass', '#card']].forEach(function (p) { var el = $(p[1]); if (el) { el.setAttribute('data-vis', p[0]); io.observe(el); } });
-    if (!SDA && !RM) {
-      var rio = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('in'); rio.unobserve(e.target); } }); }, { rootMargin: '0px 0px -8% 0px' });
-      $$('.rv').forEach(function (e) { rio.observe(e); });
-    }
-  } else { $$('.rv').forEach(function (e) { e.classList.add('in'); }); vis.film = vis.day = vis.tw = true; }
-
-  /* ---------- video: paused off-screen; autoplay on desktop, on phones only without Data Saver and reduced motion ---------- */
-  var vid = $('#vid'), vbtn = $('#vbtn'), loaded = false, userPaused = false, userPlay = false;
-  var conn = navigator.connection || {}, DESK = matchMedia('(min-width:1041px)').matches;
-  var AUTO = !RM && (DESK || !conn.saveData);
-  function load() {
-    if (loaded || !vid) return; loaded = true;
-    [['webm', 'video/webm; codecs=vp9'], ['mp4', 'video/mp4']].forEach(function (s) { var e = d.createElement('source'); e.src = vid.getAttribute('data-' + s[0]); e.type = s[1]; vid.appendChild(e); });
-    vid.load();
+  /* ---- the name: typed on the stage pass, engraved on the final pass ---- */
+  var hn = $('#hname'), hp = $('#hpass'), hint = $('#hlive'), salon = $('#salon'), hinted = false, tickT = 0;
+  function engrave() {
+    var v = (salon && salon.value || '').trim().slice(0, 60);
+    $$('[data-pname]').forEach(function (e) { e.textContent = v || 'Salonunuzun adı'; e.classList.toggle('empty', !v); e.classList.remove('l2', 'l3'); if (v.length > 34) e.classList.add('l3'); else if (v.length > 20) e.classList.add('l2'); });
   }
-  function play() { load(); var p = vid.play(); if (p && p.catch) p.catch(function () {}); }
-  function label() { var on = !vid.paused; vbtn.setAttribute('aria-pressed', on ? 'true' : 'false'); vbtn.querySelector('span').textContent = on ? 'Videonu dayandır' : 'Videonu oynat'; }
-  function video(inView) {
-    if (!vid) return;
-    if (inView && !userPaused && (AUTO || userPlay)) play();
-    else if (!inView && !vid.paused) vid.pause();
-  }
-  if (vid && AUTO && 'IntersectionObserver' in W) {
-    var pre = new IntersectionObserver(function (es) { if (es[0].isIntersecting) { pre.disconnect(); vid.preload = 'auto'; load(); } }, { rootMargin: '100% 0px' });
-    pre.observe(vid);
-  }
-  if (vid) {
-    vid.addEventListener('play', label); vid.addEventListener('pause', label);
-    vbtn.addEventListener('click', function () { if (vid.paused) { userPaused = false; userPlay = true; play(); } else { userPaused = true; vid.pause(); } });
-  }
-
-  /* ---------- marquee pause ---------- */
-  var mqb = $('#mqb');
-  if (mqb) mqb.addEventListener('click', function () {
-    var on = mqb.getAttribute('aria-pressed') !== 'true'; mqb.setAttribute('aria-pressed', on ? 'true' : 'false');
-    $('.mosaic').classList.toggle('paused', on); mqb.querySelector('span').textContent = on ? 'Hərəkəti davam etdir' : 'Hərəkəti dayandır';
+  function tick(el) { if (!M || !el) return; el.classList.remove('tick'); void el.offsetWidth; el.classList.add('tick'); clearTimeout(tickT); tickT = setTimeout(function () { el.classList.remove('tick'); }, 340); }
+  if (hn) hn.addEventListener('input', function () {
+    tick(hp);
+    if (!hinted && hn.value.trim().length > 1) { hinted = true; hint.textContent = 'Gözəl səslənir. İndi «Kartımı al» düyməsinə basın: qalan iki addım kartın içindədir.'; }
   });
-
-  /* ---------- pointer: tilt, glow, magnets ---------- */
-  if (MOVE && FINE) {
-    if (glow) { glowOn = true; glow.classList.add('on'); }
-    W.addEventListener('pointermove', function (e) {
-      if (e.pointerType !== 'mouse') return;
-      px = e.clientX / W.innerWidth * 2 - 1; py = e.clientY / vh * 2 - 1; pAt = performance.now(); gx = e.clientX; gy = e.clientY; drive(); kick();
-    }, { passive: true });
-    $$('.mag').forEach(function (b) {
-      var r = null;
-      b.addEventListener('pointerenter', function () { r = b.getBoundingClientRect(); b.style.transition = 'transform .15s'; }, { passive: true });
-      b.addEventListener('pointermove', function (e) { if (!r) return; b.style.transform = 'translate3d(' + ((e.clientX - r.left - r.width / 2) * .22).toFixed(1) + 'px,' + ((e.clientY - r.top - r.height / 2) * .3).toFixed(1) + 'px,0)'; }, { passive: true });
-      b.addEventListener('pointerleave', function () { r = null; b.style.transition = 'transform .6s cubic-bezier(.34,1.56,.64,1)'; b.style.transform = ''; }, { passive: true });
-    });
+  if (salon) { salon.addEventListener('input', function () { engrave(); tick($('#card')); }); }
+  function go(e) {
+    if (e) e.preventDefault();
+    var v = hn ? hn.value.trim() : '';
+    if (v && salon && (!salon.value.trim() || salon.getAttribute('data-from') === 'hero')) { salon.value = v.slice(0, 120); salon.setAttribute('data-from', 'hero'); salon.dispatchEvent(new Event('input', { bubbles: true })); }
+    var k = $('#kart'); k.scrollIntoView({ behavior: M ? 'smooth' : 'auto', block: 'start' });
+    var focusFirst = function () { var f = $$('.pane.on input:not([type=radio]), .pane.on textarea').filter(function (x) { return !x.value; })[0] || $('.pane.on input'); if (f) f.focus({ preventScroll: true }); };
+    if (M && 'onscrollend' in w) { var done = false; var once = function () { if (done) return; done = true; removeEventListener('scrollend', once); focusFirst(); }; addEventListener('scrollend', once); setTimeout(once, 1400); } else setTimeout(focusFirst, M ? 900 : 0);
   }
+  $$('[data-go]').forEach(function (a) { a.addEventListener('click', go); });
+  var tf = $('#try'); if (tf) tf.addEventListener('submit', go);
+  engrave();
+  addEventListener('pageshow', engrave);
+  /* the date on the pass after a 202 */
+  var MON = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avqust', 'sentyabr', 'oktyabr', 'noyabr', 'dekabr'];
+  w.bqDone = function () { var t = new Date(), el = $('#pdt'); if (el) el.textContent = t.getDate() + ' ' + MON[t.getMonth()] + ' ' + t.getFullYear(); var c = $('#card'); if (c) { var r = c.getBoundingClientRect(); burst(r.left + r.width / 2, r.top + r.height * .25, 120); } };
 
-  /* ---------- device orientation (phones), permission-guarded; otherwise the idle float stays ---------- */
-  function onOri(e) {
-    if (e.beta == null) return; if (!oriBase) oriBase = { b: e.beta, g: e.gamma };
-    ori = { x: clamp((e.gamma - oriBase.g) / 25, -1, 1), y: clamp((e.beta - oriBase.b) / 25, -1, 1) }; drive(); kick();
+  /* ---- product: the booking drops into the panel; tap a time -> it drops there ---- */
+  var drop = $('#drop'), dt = $('#drop-t'), live = $('#drop-live'), times = $$('.times button'), dropped = false;
+  function doDrop(r, label, fx) {
+    if (!drop) return;
+    drop.style.setProperty('--r', r); dt.textContent = label + ' · Yeni · booqi-dən';
+    drop.classList.remove('on'); void drop.offsetWidth; drop.classList.add('on');
+    live.textContent = 'Paneldə yeni rezerv: ' + label + ', Gel lak, Leyla.';
+    if (fx) setTimeout(function () { var b = drop.getBoundingClientRect(); burst(b.left + b.width / 2, b.top + b.height / 2, 60); }, M ? 430 : 0);
   }
-  if (MOVE && !FINE && 'DeviceOrientationEvent' in W) {
-    var DOE = W.DeviceOrientationEvent;
-    if (typeof DOE.requestPermission === 'function') {
-      var ask = function () { d.removeEventListener('click', ask); DOE.requestPermission().then(function (s) { if (s === 'granted') W.addEventListener('deviceorientation', onOri, { passive: true }); }).catch(function () {}); };
-      d.addEventListener('click', ask);
-    } else W.addEventListener('deviceorientation', onOri, { passive: true });
-  }
+  times.forEach(function (b) { b.addEventListener('click', function () { times.forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); }); dropped = true; doDrop(b.getAttribute('data-t'), b.textContent, true); }); });
+  var pr = $('#panel');
+  if (pr && io) { var po = new IntersectionObserver(function (es) { if (es[0].isIntersecting && !dropped) { dropped = true; setTimeout(function () { doDrop('5.25', '15:15', false); }, M ? 450 : 0); po.disconnect(); } }, { threshold: .35 }); po.observe(pr); }
+  else if (drop) drop.classList.add('on');
 
-  /* ---------- scroll/resize ---------- */
-  W.addEventListener('scroll', kick, { passive: true });
-  var rt = 0; W.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(measure, 150); }, { passive: true });
-  W.addEventListener('load', measure);
-  if (d.fonts && d.fonts.ready) d.fonts.ready.then(measure);
-  d.addEventListener('visibilitychange', function () { if (d.hidden) { if (vid && !vid.paused) vid.pause(); } else { kick(); video(vis.film); } });
-  measure();
+  kick();
 })();
