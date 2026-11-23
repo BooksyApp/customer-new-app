@@ -64,5 +64,7 @@ export const ACCOUNT: Record<string, Row> = {
   acTSent: r('Müraciət göndərildi', 'Request sent', 'Обращение отправлено'),
   acStNEW: r('Yeni', 'New', 'Новое'), acStOPEN: r('Açıq', 'Open', 'Открыто'), acStWAITING_ON_USER: r('Cavab var', 'Reply waiting', 'Есть ответ'), acStRESOLVED: r('Həll olunub', 'Resolved', 'Решено'), acStCLOSED: r('Bağlı', 'Closed', 'Закрыто'),
   acSupportThread: r('Dəstək', 'Support', 'Поддержка'), acLoadFail: r('Yüklənmədi', 'Could not load', 'Не удалось загрузить'), acRetry: r('Yenidən cəhd', 'Retry', 'Повторить'),
+  acNewMsgs: r('{n} yeni mesaj', '{n} new', 'Новых: {n}'), acNoNew: r('Yeni mesaj yoxdur', 'No new messages', 'Нет новых сообщений'),
+  acMsgSearch: r('Salon axtar', 'Search salons', 'Поиск салона'),
   acNoBookingsT: r('Hələ rezerv yoxdur', 'No bookings yet', 'Записей пока нет'),
 };
