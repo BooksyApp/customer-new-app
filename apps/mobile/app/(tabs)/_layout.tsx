@@ -17,9 +17,9 @@ const ITEMS = [
   { name: 'index', icon: 'home', k: 'tabHome' }, { name: 'search', icon: 'search', k: 'tabSearch' }, { name: 'looks', icon: 'spark', k: 'tabLooks' },
   { name: 'bookings', icon: 'cal', k: 'tabBookings' }, { name: 'me', icon: 'user', k: 'tabMe' },
 ] as const;
-const PILL_W = 56; const PILL_H = 32; const TOP = 6; const BAR = 58;
+const PILL_W = 56; const PILL_H = 32; const TOP = 5; const BAR = 58;
 
-/** Nav bar v2 (artifact F61): flat, hairline top, 24px icons stroke 1.75 + duotone active, soft 56x32 pill that springs between tabs,
+/** Nav bar v2 (artifact F61): flat, hairline top, 26px Phosphor icons (regular, fill when active), soft 56x32 pill that springs between tabs,
  *  labels always visible 10.5/600, badges on bookings/me, small gradient dot on looks when there is something new. */
 const TabItem = memo(function TabItem({ icon, label, on, badge, dot, col, onPress, onLongPress, ring }: {
   icon: string; label: string; on: boolean; badge: number; dot: boolean; col: string; ring: string; onPress: () => void; onLongPress: () => void;
@@ -29,15 +29,15 @@ const TabItem = memo(function TabItem({ icon, label, on, badge, dot, col, onPres
   const st = useAnimatedStyle(() => ({ transform: [{ scale: sc.value }] }));
   return (
     <RNPressable accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={label} onPress={onPress} onLongPress={onLongPress}
-      android_ripple={null} style={{ flex: 1, alignItems: 'center', paddingTop: TOP, gap: 2, minHeight: 48 }}>
+      android_ripple={null} style={{ flex: 1, alignItems: 'center', paddingTop: TOP, gap: 4, minHeight: 48 }}>
       <View style={{ width: PILL_W, height: PILL_H, alignItems: 'center', justifyContent: 'center' }}>
-        <Animated.View style={st}><Icon name={on ? `${icon}-f` : icon} size={24} color={col} /></Animated.View>
+        <Animated.View style={st}><Icon name={icon} filled={on} size={26} color={col} /></Animated.View>
         {badge > 0 && (
           <View style={{ position: 'absolute', top: -2, right: 5, minWidth: 16, height: 16, paddingHorizontal: 4, borderRadius: 8, backgroundColor: '#e5484d', alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: ring, boxSizing: 'content-box' } as any}>
             <Text style={{ fontFamily: font.b, fontSize: 10, lineHeight: 12, color: '#fff' }}>{badge > 99 ? '99+' : badge}</Text>
           </View>
         )}
-        {dot && !on && <LinearGradient colors={['#ff7aa2', '#6f52ed']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ position: 'absolute', top: 2, right: 13, width: 8, height: 8, borderRadius: 4, borderWidth: 2, borderColor: ring, boxSizing: 'content-box' } as any} />}
+        {dot && !on && <LinearGradient colors={['#ff7aa2', '#6f52ed']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ position: 'absolute', top: 0, right: 8, width: 8, height: 8, borderRadius: 4, borderWidth: 2, borderColor: ring, boxSizing: 'content-box' } as any} />}
       </View>
       <Text style={{ fontFamily: font.s, fontSize: 10.5, letterSpacing: 0.1, color: col }} numberOfLines={1}>{label}</Text>
     </RNPressable>

@@ -11,3 +11,7 @@
 
 ### iOS after Apple Developer approval
 Add repo secrets: `IOS_CERTIFICATE_P12_BASE64` (distribution cert), `IOS_CERTIFICATE_PASSWORD`, `IOS_PROVISIONING_PROFILE_BASE64`, `IOS_PROVISIONING_PROFILE_NAME`, `IOS_TEAM_ID`, `IOS_GOOGLE_SERVICE_INFO_PLIST_BASE64`, `APPSTORE_API_KEY_P8_BASE64`, `APPSTORE_API_KEY_ID`, `APPSTORE_API_ISSUER_ID` (App Store Connect API key). Then set repo variable `IOS_SIGNING_READY=true`; the signed job replaces the simulator job.
+
+## Icons
+
+Icons are [Phosphor Icons](https://github.com/phosphor-icons/core) (MIT, (c) Phosphor Icons), `regular` at rest and `fill` when active/selected. Only the used paths are in `src/theme/iconData.ts`; `<Icon name filled />` in `src/components/Icon.tsx`.
