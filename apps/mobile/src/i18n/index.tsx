@@ -151,6 +151,10 @@ const D: Record<string, Record<Lang, string>> = {
   sendLbl: { az: 'Göndər', en: 'Send', ru: 'Отправить' },
   closeLbl: { az: 'Bağla', en: 'Close', ru: 'Закрыть' },
   proofWeek: { az: 'Bu həftə {n} nəfər bu görünüşə yazılıb', en: '{n} people booked this look this week', ru: 'На этот образ записались {n} чел. за неделю' },
+  lkEmptySub: { az: 'Salonlar yeni işlərini əlavə etdikcə burada görünəcək. Başqa bölməyə keç və ya yenilə.', en: 'New work from salons shows up here. Try another tab or refresh.', ru: 'Новые работы салонов появятся здесь. Откройте другую вкладку или обновите.' },
+  lkErrT: { az: 'Görünüşlər yüklənmədi', en: "Couldn't load looks", ru: 'Не удалось загрузить образы' },
+  lkErrSub: { az: 'İnternet bağlantısını yoxla və yenidən cəhd et.', en: 'Check your connection and try again.', ru: 'Проверьте соединение и попробуйте снова.' },
+  lkRetry: { az: 'Yenidən cəhd et', en: 'Try again', ru: 'Повторить' },
   noLooks: { az: 'Hələ görünüş yoxdur', en: 'No looks yet', ru: 'Образов пока нет' },
   bkStaffFreeToday: { az: '{who} bu gün {t}-da da boşdur', en: '{who} is also free today at {t}', ru: '{who} сегодня свободен в {t}' },
 };

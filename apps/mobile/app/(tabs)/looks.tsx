@@ -1,8 +1,9 @@
-import React, { memo, useCallback, useEffect, useRef, useState } from 'react';
-import { Share, StyleSheet, View, useWindowDimensions } from 'react-native';
+import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Platform, ScrollView, Share, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Image } from 'expo-image';
 import { FlashList } from '@shopify/flash-list';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import Animated, { runOnJS, useAnimatedStyle, useSharedValue, withDelay, withSequence, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, { SharedValue, interpolate, Extrapolation, runOnJS, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, withDelay, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 import { router } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
@@ -10,10 +11,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Pressable } from '@/components/Pressable';
 import { Text } from '@/components/Text';
 import { Icon } from '@/components/Icon';
-import { Photo } from '@/components/ui';
 import { PhotoFallback } from '@/components/PhotoFallback';
 import { useI18n } from '@/i18n';
-import { api, Look } from '@/lib/api';
+import { api, Look, StoryRing, thumb } from '@/lib/api';
 import { getSession } from '@/lib/session';
 import { font } from '@/theme/tokens';
 
@@ -21,8 +21,13 @@ const MODES = ['forYou', 'nearby', 'trend'] as const;
 const SEGS = ['stSeg1', 'stSeg2', 'stSeg3'];
 const shadow = { textShadowColor: 'rgba(0,0,0,.35)', textShadowRadius: 6, textShadowOffset: { width: 0, height: 1 } } as const;
 
+const PAGE = 24;
+const BAR = 58; const MIN_BOTTOM = 8; // mirrors (tabs)/_layout.tsx so the pager ends exactly where the tab bar begins
+const VIEWABILITY = { itemVisiblePercentThreshold: 60, minimumViewTime: 40 } as const; // stable object: FlashList needs it
+const AnimatedFlashList: any = Animated.createAnimatedComponent(FlashList as any);
+
 type Rx = { liked: boolean; saved: boolean };
-type RowProps = { look: Look; h: number; tabH: number; top: number; rx: Rx; onLike: (l: Look, on?: boolean) => void; onSave: (l: Look) => void; mode: number; setMode: (i: number) => void; tr: (k: string) => string };
+type RowProps = { look: Look; h: number; index: number; active: boolean; near: boolean; sy: SharedValue<number>; rx: Rx; onLike: (l: Look, on?: boolean) => void; onSave: (l: Look) => void; tr: (k: string) => string };
 
 /** Instagram-style double-tap heart: pops in with a spring at the tap point, floats up and fades. */
 function Burst({ x, y, k }: { x: number; y: number; k: number }) {
@@ -37,90 +42,184 @@ function Burst({ x, y, k }: { x: number; y: number; k: number }) {
   return <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: x - 48, top: y - 48 }, st]}><Icon name="heart" size={96} color="#ff5c82" filled /></Animated.View>;
 }
 
-const Row = memo(function Row({ look, h, tabH, top, rx, onLike, onSave, mode, setMode, tr }: RowProps) {
+const Row = memo(function Row({ look, h, index, active, near, sy, rx, onLike, onSave, tr }: RowProps) {
   const [burst, setBurst] = useState({ x: 0, y: 0, k: 0 });
+  const [bad, setBad] = useState(false);
+  const clean = useSharedValue(0);
   const heart = useCallback((x: number, y: number) => { setBurst((b) => ({ x, y, k: b.k + 1 })); onLike(look, true); }, [look, onLike]);
-  const dbl = Gesture.Tap().numberOfTaps(2).maxDelay(260).onEnd((e, ok) => { if (ok) runOnJS(heart)(e.x, e.y); });
+  // Double tap = heart, single tap = hide/show the info block. Exclusive, and both are Taps, so the list's pan is never blocked.
+  const gesture = useMemo(() => {
+    const dbl = Gesture.Tap().numberOfTaps(2).maxDelay(250).onEnd((e, ok) => { if (ok) runOnJS(heart)(e.x, e.y); });
+    const one = Gesture.Tap().numberOfTaps(1).maxDuration(250).onEnd((_e, ok) => { if (ok) clean.value = withTiming(clean.value ? 0 : 1, { duration: 180 }); });
+    return Gesture.Exclusive(dbl, one);
+  }, [heart, clean]);
   const pulse = useSharedValue(1);
   const pst = useAnimatedStyle(() => ({ transform: [{ scale: pulse.value }] }));
+  // scroll-linked effects live on the UI thread: gentle parallax on the photo, content fades while the row leaves
+  const photoSt = useAnimatedStyle(() => {
+    const d = sy.value - index * h;
+    return { transform: [{ translateY: interpolate(d, [-h, h], [-h * 0.07, h * 0.07], Extrapolation.CLAMP) }, { scale: 1.1 }] };
+  });
+  const uiSt = useAnimatedStyle(() => ({ opacity: interpolate(Math.abs(sy.value - index * h), [0, h * 0.55], [1, 0], Extrapolation.CLAMP) }));
+  const infoSt = useAnimatedStyle(() => ({ opacity: 1 - clean.value }));
   const like = () => { pulse.value = withSequence(withSpring(1.3, { damping: 8, stiffness: 400 }), withSpring(1)); onLike(look); };
-  const save = () => { pulse.value = 1; onSave(look); };
+  const save = () => onSave(look);
   const meta = [look.serviceName, look.staffName].filter(Boolean) as string[];
   const price = [look.serviceName ?? look.title, look.priceFrom != null ? `${look.priceFrom} ${look.currency ?? '₼'}-dan` : null].filter(Boolean).join(' · ');
   const want = () => router.push({ pathname: '/book/[salonId]', params: { salonId: look.salonId, look: look.id, lookTitle: look.title ?? look.serviceName ?? '', lookPhoto: look.photoUrl } } as any);
   const salon = () => router.push({ pathname: '/salon/[id]', params: { id: look.salonId } } as any);
+  const uri = thumb(look.photoUrl, 800);
   return (
-    <View style={{ height: h, backgroundColor: '#000' }}>
-      <GestureDetector gesture={dbl}>
-        <View style={StyleSheet.absoluteFill}>
-          <Photo uri={look.photoUrl} name={look.salonName} w={800} pos="45% 30%" style={StyleSheet.absoluteFill} />
-          <LinearGradient pointerEvents="none" colors={['rgba(0,0,0,.55)', 'rgba(0,0,0,0)']} style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 180 }} />
-          <LinearGradient pointerEvents="none" colors={['rgba(15,8,30,0)', 'rgba(15,8,30,.78)', 'rgba(15,8,30,.94)']} locations={[0, 0.45, 1]} style={{ position: 'absolute', bottom: 0, left: 0, right: 0, height: 470 }} />
-          <Burst {...burst} />
+    <View style={{ height: h, backgroundColor: '#0f081e', overflow: 'hidden' }}>
+      <GestureDetector gesture={gesture}>
+        <View style={StyleSheet.absoluteFill} collapsable={false}>
+          <Animated.View style={[StyleSheet.absoluteFill, photoSt]}>
+            {!uri || bad ? <PhotoFallback name={look.salonName} /> : (
+              <Image source={{ uri }} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition={{ left: '45%', top: '30%' }} cachePolicy="memory-disk"
+                priority={active ? 'high' : 'normal'} recyclingKey={look.id} transition={0} onError={() => setBad(true)} />
+            )}
+          </Animated.View>
+          <LinearGradient pointerEvents="none" colors={['rgba(15,8,30,0)', 'rgba(15,8,30,.78)', 'rgba(15,8,30,.94)']} locations={[0, 0.45, 1]} style={{ position: 'absolute', bottom: 0, left: 0, right: 0, height: 420 }} />
+          {near && <Burst {...burst} />}
         </View>
       </GestureDetector>
 
-      <View style={{ position: 'absolute', top, left: 0, right: 0, flexDirection: 'row', justifyContent: 'center', gap: 22 }} pointerEvents="box-none">
-        {SEGS.map((k, i) => (
-          <Pressable key={k} noScale onPress={() => setMode(i)} accessibilityRole="tab" accessibilityState={{ selected: mode === i }}>
-            <Text style={[{ fontFamily: font.s, fontSize: 15.5, color: mode === i ? '#fff' : 'rgba(255,255,255,.72)' }, shadow]}>{tr(k)}</Text>
-            {mode === i && <View style={{ position: 'absolute', left: '20%', right: '20%', bottom: -7, height: 3, borderRadius: 2, backgroundColor: '#fff' }} />}
+      <Animated.View style={[StyleSheet.absoluteFill, uiSt]} pointerEvents="box-none" renderToHardwareTextureAndroid>
+        <View style={{ position: 'absolute', right: 12, bottom: 218, alignItems: 'center', gap: 18 }}>
+          <Pressable onPress={salon} accessibilityLabel={look.salonName} style={{ width: 46, height: 46 }}>
+            <View style={{ width: 46, height: 46, borderRadius: 23, borderWidth: 2, borderColor: '#fff', overflow: 'hidden' }}><PhotoFallback name={look.salonName} compact /></View>
+            <View style={{ position: 'absolute', bottom: -8, left: 13, width: 20, height: 20, borderRadius: 10, backgroundColor: '#e83e63', alignItems: 'center', justifyContent: 'center' }}><Icon name="plus" size={13} color="#fff" /></View>
           </Pressable>
-        ))}
-      </View>
-      <Pressable onPress={() => router.navigate('/search')} accessibilityLabel={tr('search')} style={{ position: 'absolute', top: top - 4, right: 12, width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }}><Icon name="search" size={24} color="#fff" /></Pressable>
-
-      <View style={{ position: 'absolute', right: 12, bottom: tabH + 214, alignItems: 'center', gap: 18 }}>
-        <Pressable onPress={salon} accessibilityLabel={look.salonName} style={{ width: 46, height: 46 }}>
-          <View style={{ width: 46, height: 46, borderRadius: 23, borderWidth: 2, borderColor: '#fff', overflow: 'hidden' }}><PhotoFallback name={look.salonName} compact /></View>
-          <View style={{ position: 'absolute', bottom: -8, left: 13, width: 20, height: 20, borderRadius: 10, backgroundColor: '#e83e63', alignItems: 'center', justifyContent: 'center' }}><Icon name="plus" size={13} color="#fff" /></View>
-        </Pressable>
-        <Pressable onPress={like} noScale accessibilityLabel="Like" accessibilityState={{ selected: rx.liked }} style={{ alignItems: 'center', marginTop: 6 }}>
-          <Animated.View style={pst}><Icon name="heart" size={30} color={rx.liked ? '#ff5c82' : '#fff'} filled={rx.liked} /></Animated.View>
-        </Pressable>
-        <Pressable onPress={save} accessibilityLabel={tr('saveLbl')} accessibilityState={{ selected: rx.saved }} style={{ alignItems: 'center' }}>
-          <Icon name="bookmark" size={30} color="#fff" filled={rx.saved} /><Text style={[{ fontFamily: font.s, fontSize: 11.5, color: '#fff', marginTop: 2 }, shadow]}>{tr('saveLbl')}</Text>
-        </Pressable>
-        <Pressable onPress={() => Share.share({ message: `${look.title ?? look.salonName} · ${look.salonName}` }).catch(() => {})} accessibilityLabel={tr('sendLbl')} style={{ alignItems: 'center' }}>
-          <Icon name="send" size={30} color="#fff" /><Text style={[{ fontFamily: font.s, fontSize: 11.5, color: '#fff', marginTop: 2 }, shadow]}>{tr('sendLbl')}</Text>
-        </Pressable>
-      </View>
-
-      <View style={{ position: 'absolute', left: 16, right: 76, bottom: tabH + 92 }}>
-        {meta.length > 0 && <View style={{ flexDirection: 'row', gap: 6, marginBottom: 10 }}>{meta.map((m) => <View key={m} style={{ height: 24, paddingHorizontal: 10, borderRadius: 12, backgroundColor: 'rgba(255,255,255,.18)', justifyContent: 'center' }}><Text style={{ fontFamily: font.s, fontSize: 11.5, color: '#fff' }}>{m}</Text></View>)}</View>}
-        <Text numberOfLines={2} style={{ fontFamily: font.x, fontSize: 28, letterSpacing: -0.85, lineHeight: 30, color: '#fff' }}>{look.title ?? look.serviceName}</Text>
-        <Pressable onPress={salon} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10 }}>
-          <View style={{ width: 26, height: 26, borderRadius: 13, borderWidth: 1.5, borderColor: '#fff', overflow: 'hidden' }}><PhotoFallback name={look.salonName} compact /></View>
-          <Text numberOfLines={1} style={{ fontFamily: font.s, fontSize: 13.5, color: '#fff', flexShrink: 1 }}>{look.salonName}</Text>
-        </Pressable>
-        {!!price && <Text numberOfLines={1} style={{ marginTop: 6, fontFamily: font.s, fontSize: 13, color: 'rgba(255,255,255,.9)' }}>{price}</Text>}
-      </View>
-      {look.weeklyBookings > 0 && (
-        <View style={{ position: 'absolute', left: 16, bottom: tabH + 58, height: 28, paddingHorizontal: 12, borderRadius: 14, backgroundColor: 'rgba(255,255,255,.16)', flexDirection: 'row', alignItems: 'center', gap: 7 }}>
-          <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: '#ff7a98' }} />
-          <Text style={{ fontFamily: font.s, fontSize: 12, color: '#fff' }}>{tr('proofWeek').replace('{n}', String(look.weeklyBookings))}</Text>
+          <Pressable onPress={like} noScale accessibilityLabel="Like" accessibilityState={{ selected: rx.liked }} style={{ alignItems: 'center', marginTop: 6 }}>
+            <Animated.View style={pst}><Icon name="heart" size={30} color={rx.liked ? '#ff5c82' : '#fff'} filled={rx.liked} /></Animated.View>
+          </Pressable>
+          <Pressable onPress={save} accessibilityLabel={tr('saveLbl')} accessibilityState={{ selected: rx.saved }} style={{ alignItems: 'center' }}>
+            <Icon name="bookmark" size={30} color="#fff" filled={rx.saved} /><Text style={[{ fontFamily: font.s, fontSize: 11.5, color: '#fff', marginTop: 2 }, shadow]}>{tr('saveLbl')}</Text>
+          </Pressable>
+          <Pressable onPress={() => Share.share({ message: `${look.title ?? look.salonName} · ${look.salonName}` }).catch(() => {})} accessibilityLabel={tr('sendLbl')} style={{ alignItems: 'center' }}>
+            <Icon name="send" size={30} color="#fff" /><Text style={[{ fontFamily: font.s, fontSize: 11.5, color: '#fff', marginTop: 2 }, shadow]}>{tr('sendLbl')}</Text>
+          </Pressable>
         </View>
-      )}
-      <View style={{ position: 'absolute', left: 16, right: 16, bottom: tabH + 8, flexDirection: 'row', gap: 10 }}>
-        <Pressable onPress={want} accessibilityRole="button" style={{ flex: 1, height: 50, borderRadius: 25, backgroundColor: '#6f52ed', alignItems: 'center', justifyContent: 'center', boxShadow: '0 10px 24px -8px rgba(91,63,214,.6)' } as any}>
-          <Text style={{ fontFamily: font.b, fontSize: 16, color: '#fff' }}>{tr('wantLook')}</Text>
-        </Pressable>
-        <Pressable onPress={salon} accessibilityLabel={look.salonName} style={{ width: 50, height: 50, borderRadius: 25, backgroundColor: 'rgba(255,255,255,.2)', alignItems: 'center', justifyContent: 'center' }}><Icon name="chev" size={22} color="#fff" /></Pressable>
-      </View>
+
+        <Animated.View style={[{ position: 'absolute', left: 16, right: 76, bottom: 96 }, infoSt]} pointerEvents="box-none">
+          {meta.length > 0 && <View style={{ flexDirection: 'row', gap: 6, marginBottom: 10 }}>{meta.map((m) => <View key={m} style={{ height: 24, paddingHorizontal: 10, borderRadius: 12, backgroundColor: 'rgba(255,255,255,.18)', justifyContent: 'center' }}><Text style={{ fontFamily: font.s, fontSize: 11.5, color: '#fff' }}>{m}</Text></View>)}</View>}
+          <Text numberOfLines={2} style={{ fontFamily: font.x, fontSize: 28, letterSpacing: -0.85, lineHeight: 30, color: '#fff' }}>{look.title ?? look.serviceName}</Text>
+          <Pressable onPress={salon} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10 }}>
+            <View style={{ width: 26, height: 26, borderRadius: 13, borderWidth: 1.5, borderColor: '#fff', overflow: 'hidden' }}><PhotoFallback name={look.salonName} compact /></View>
+            <Text numberOfLines={1} style={{ fontFamily: font.s, fontSize: 13.5, color: '#fff', flexShrink: 1 }}>{look.salonName}</Text>
+          </Pressable>
+          {!!price && <Text numberOfLines={1} style={{ marginTop: 6, fontFamily: font.s, fontSize: 13, color: 'rgba(255,255,255,.9)' }}>{price}</Text>}
+        </Animated.View>
+        {look.weeklyBookings > 0 && (
+          <Animated.View style={[{ position: 'absolute', left: 16, bottom: 62, height: 28, paddingHorizontal: 12, borderRadius: 14, backgroundColor: 'rgba(255,255,255,.16)', flexDirection: 'row', alignItems: 'center', gap: 7 }, infoSt]} pointerEvents="none">
+            <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: '#ff7a98' }} />
+            <Text style={{ fontFamily: font.s, fontSize: 12, color: '#fff' }}>{tr('proofWeek').replace('{n}', String(look.weeklyBookings))}</Text>
+          </Animated.View>
+        )}
+        <View style={{ position: 'absolute', left: 16, right: 16, bottom: 10, flexDirection: 'row', gap: 10 }}>
+          <Pressable onPress={want} accessibilityRole="button" style={{ flex: 1, height: 50, borderRadius: 25, backgroundColor: '#6f52ed', alignItems: 'center', justifyContent: 'center', boxShadow: '0 10px 24px -8px rgba(91,63,214,.6)' } as any}>
+            <Text style={{ fontFamily: font.b, fontSize: 16, color: '#fff' }}>{tr('wantLook')}</Text>
+          </Pressable>
+          <Pressable onPress={salon} accessibilityLabel={look.salonName} style={{ width: 50, height: 50, borderRadius: 25, backgroundColor: 'rgba(255,255,255,.2)', alignItems: 'center', justifyContent: 'center' }}><Icon name="chev" size={22} color="#fff" /></Pressable>
+        </View>
+      </Animated.View>
     </View>
   );
-});
+}, (a, b) => a.look === b.look && a.h === b.h && a.index === b.index && a.active === b.active && a.near === b.near && a.rx.liked === b.rx.liked && a.rx.saved === b.rx.saved && a.tr === b.tr && a.onLike === b.onLike && a.onSave === b.onSave && a.sy === b.sy);
+
+/** One progress dot: scale/opacity follow the live scroll position on the UI thread. */
+function Dot({ i, sy, h }: { i: number; sy: SharedValue<number>; h: number }) {
+  const st = useAnimatedStyle(() => { const k = 1 - Math.min(1, Math.abs(sy.value / h - i)); return { opacity: 0.4 + 0.6 * k, transform: [{ scaleY: 1 + 3 * k }] }; });
+  return <Animated.View style={[{ width: 3, height: 6, borderRadius: 2, backgroundColor: '#fff' }, st]} />;
+}
+
+function Msg({ icon, title, sub, cta, onPress, top }: { icon: 'search' | 'heart'; title: string; sub: string; cta: string; onPress: () => void; top: number }) {
+  return (
+    <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center', paddingHorizontal: 36, paddingTop: top, backgroundColor: '#0f081e' }]}>
+      <View style={{ width: 72, height: 72, borderRadius: 36, backgroundColor: 'rgba(160,138,255,.16)', alignItems: 'center', justifyContent: 'center' }}><Icon name={icon} size={30} color="#d9cffd" /></View>
+      <Text style={{ fontFamily: font.x, fontSize: 22, letterSpacing: -0.5, color: '#fff', marginTop: 18, textAlign: 'center' }}>{title}</Text>
+      <Text style={{ fontFamily: font.m, fontSize: 14, lineHeight: 20, color: 'rgba(255,255,255,.7)', marginTop: 8, textAlign: 'center' }}>{sub}</Text>
+      <Pressable onPress={onPress} accessibilityRole="button" style={{ marginTop: 22, height: 48, paddingHorizontal: 26, borderRadius: 24, backgroundColor: '#6f52ed', alignItems: 'center', justifyContent: 'center' }}><Text style={{ fontFamily: font.b, fontSize: 15, color: '#fff' }}>{cta}</Text></Pressable>
+    </View>
+  );
+}
 
 export default function Looks() {
-  const { t: tr } = useI18n(); const ins = useSafeAreaInsets(); const { height } = useWindowDimensions();
+  const { t: tr } = useI18n(); const ins = useSafeAreaInsets(); const { height: winH } = useWindowDimensions();
+  const tabH = BAR + Math.max(ins.bottom, MIN_BOTTOM);
+  const itemH = Math.max(1, Math.round(winH - tabH)); // exact visible height: window minus the tab bar (photo bleeds under the status bar)
+  const top = ins.top + 8;
   const [mode, setMode] = useState(0);
   const [rows, setRows] = useState<Look[]>([]);
   const [loaded, setLoaded] = useState(false);
+  const [err, setErr] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const [active, setActive] = useState(0);
+  const [stories, setStories] = useState<StoryRing[]>([]);
   const [rx, setRx] = useState<Record<string, Rx>>({});
   const rxRef = useRef(rx); rxRef.current = rx;
-  const tabH = 58 + ins.bottom;
-  const load = useCallback((m: number) => { setLoaded(false); api.looks(MODES[m], 24).then((r) => { setRows(r); setRx((c) => { const n = { ...c }; r.forEach((l) => { if (!n[l.id]) n[l.id] = { liked: false, saved: l.savedByMe }; }); return n; }); }).finally(() => setLoaded(true)); }, []);
-  useEffect(() => { load(mode); }, [mode, load]);
+  const rowsRef = useRef<Look[]>([]); rowsRef.current = rows;
+  const activeRef = useRef(0); const modeRef = useRef(0); const req = useRef(0);
+  const more = useRef({ busy: false, can: true });
+  const list = useRef<any>(null);
+  const sy = useSharedValue(0); const fade = useSharedValue(1);
+
+  const merge = useCallback((r: Look[]) => setRx((c) => { const n = { ...c }; r.forEach((l) => { if (!n[l.id]) n[l.id] = { liked: false, saved: l.savedByMe }; }); return n; }), []);
+  const toTop = useCallback(() => { list.current?.scrollToOffset?.({ offset: 0, animated: false }); sy.value = 0; activeRef.current = 0; setActive(0); }, [sy]);
+
+  /** kind: init (first paint), switch (segment crossfade, no flash), refresh (pull-to-refresh). Stale responses are dropped. */
+  const fetchFresh = useCallback((m: number, kind: 'init' | 'switch' | 'refresh') => {
+    const id = ++req.current;
+    if (kind === 'switch') fade.value = withTiming(0, { duration: 120 });
+    if (kind === 'refresh') setRefreshing(true);
+    if (kind !== 'refresh' && rowsRef.current.length === 0) setLoaded(false);
+    more.current = { busy: false, can: true };
+    const wait = kind === 'switch' ? new Promise((r) => setTimeout(r, 130)) : Promise.resolve();
+    Promise.all([api.looks(MODES[m], PAGE, true), wait]).then(([r]) => {
+      if (id !== req.current) return;
+      setRows(r); rowsRef.current = r; merge(r); setErr(false); more.current.can = r.length >= PAGE;
+      if (kind !== 'refresh') toTop();
+      fade.value = withTiming(1, { duration: 180 });
+    }).catch(() => { if (id === req.current) { setErr(true); fade.value = withTiming(1, { duration: 180 }); } })
+      .finally(() => { if (id === req.current) { setLoaded(true); setRefreshing(false); } });
+  }, [fade, merge, toTop]);
+
+  useEffect(() => { fetchFresh(0, 'init'); api.stories(getSession()?.token).then((r) => setStories(r.filter((x) => x.items.length))).catch(() => {}); }, [fetchFresh]);
+  const pick = useCallback((i: number) => {
+    if (i === modeRef.current) { list.current?.scrollToOffset?.({ offset: 0, animated: true }); return; }
+    modeRef.current = i; setMode(i); fetchFresh(i, 'switch');
+  }, [fetchFresh]);
+
+  // infinite scroll: the API only takes a limit, so ask for a bigger page and append the unseen ids (keys are stable, so no jump)
+  const loadMore = useCallback(() => {
+    const m = more.current; const cur = rowsRef.current;
+    if (m.busy || !m.can || cur.length === 0) return;
+    m.busy = true; const id = req.current;
+    api.looks(MODES[modeRef.current], cur.length + PAGE, true).then((r) => {
+      if (id !== req.current) return;
+      const seen = new Set(rowsRef.current.map((l) => l.id)); const add = r.filter((l) => !seen.has(l.id));
+      if (!add.length) { m.can = false; return; }
+      merge(add); setRows((c) => { const n = [...c, ...add]; rowsRef.current = n; return n; });
+    }).catch(() => {}).finally(() => { m.busy = false; });
+  }, [merge]);
+
+  const landed = useCallback((i: number) => {
+    const n = Math.max(0, Math.min(rowsRef.current.length - 1, i));
+    if (n !== activeRef.current) { activeRef.current = n; setActive(n); Haptics.selectionAsync().catch(() => {}); }
+    if (n >= rowsRef.current.length - 4) loadMore();
+  }, [loadMore]);
+
+  const onScroll = useAnimatedScrollHandler({
+    onScroll: (e) => { sy.value = e.contentOffset.y; },
+    onMomentumEnd: (e) => { runOnJS(landed)(Math.round(e.contentOffset.y / itemH)); },
+  }, [itemH]);
+
+  // prefetch the next two photos as soon as a look is >=60% visible (stable callback + stable config)
+  const onViewable = useRef(({ viewableItems }: { viewableItems: { index: number | null }[] }) => {
+    const i = viewableItems.reduce((a, v) => Math.max(a, v.index ?? -1), -1); if (i < 0) return;
+    const urls = rowsRef.current.slice(i + 1, i + 3).map((l) => thumb(l.photoUrl, 800)).filter(Boolean) as string[];
+    if (urls.length) Image.prefetch(urls, 'memory-disk').catch(() => {});
+  }).current;
 
   const react = useCallback((l: Look, kind: 'like' | 'save', force?: boolean) => {
     const tok = getSession()?.token;
@@ -136,27 +235,77 @@ export default function Looks() {
   const onLike = useCallback((l: Look, on?: boolean) => react(l, 'like', on), [react]);
   const onSave = useCallback((l: Look) => react(l, 'save'), [react]);
 
+  const renderItem = useCallback(({ item, index }: { item: Look; index: number }) => (
+    <Row look={item} h={itemH} index={index} active={index === active} near={Math.abs(index - active) <= 1} sy={sy} rx={rx[item.id] ?? { liked: false, saved: item.savedByMe }} onLike={onLike} onSave={onSave} tr={tr} />
+  ), [itemH, active, sy, rx, onLike, onSave, tr]);
+  const listSt = useAnimatedStyle(() => ({ opacity: fade.value }));
+  const empty = loaded && rows.length === 0;
+  const dotBase = Math.max(0, Math.min(active - 2, rows.length - 5));
+  const dots = rows.length > 1 ? Array.from({ length: Math.min(5, rows.length) }, (_, k) => dotBase + k) : [];
+
   return (
-    <View style={{ flex: 1, backgroundColor: '#000' }}>
-      <FlashList
-        data={rows}
-        keyExtractor={(l) => l.id}
-        getItemType={() => 'look'}
-        renderItem={({ item }) => <Row look={item} h={height} tabH={tabH} top={ins.top + 8} rx={rx[item.id] ?? { liked: false, saved: item.savedByMe }} onLike={onLike} onSave={onSave} mode={mode} setMode={setMode} tr={tr} />}
-        pagingEnabled
-        snapToInterval={height}
-        snapToAlignment="start"
-        decelerationRate="fast"
-        disableIntervalMomentum
-        showsVerticalScrollIndicator={false}
-        overScrollMode="never"
-        extraData={rx}
-        drawDistance={height}
-      />
-      {loaded && rows.length === 0 && <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]} pointerEvents="none"><Text style={{ fontFamily: font.b, fontSize: 16, color: '#fff' }}>{tr('noLooks')}</Text></View>}
-      {rows.length === 0 && (
-        <View style={{ position: 'absolute', top: ins.top + 8, left: 0, right: 0, flexDirection: 'row', justifyContent: 'center', gap: 22 }}>
-          {SEGS.map((k, i) => <Pressable key={k} noScale onPress={() => setMode(i)}><Text style={{ fontFamily: font.s, fontSize: 15.5, color: mode === i ? '#fff' : 'rgba(255,255,255,.72)' }}>{tr(k)}</Text></Pressable>)}
+    <View style={{ flex: 1, backgroundColor: '#0f081e', paddingBottom: 0 }}>
+      <Animated.View style={[{ height: itemH, overflow: 'hidden' }, listSt]}>
+        <AnimatedFlashList
+          ref={list}
+          data={rows}
+          keyExtractor={(l: Look) => l.id}
+          getItemType={() => 'look'}
+          renderItem={renderItem}
+          extraData={renderItem}
+          snapToInterval={itemH}
+          snapToAlignment="start"
+          decelerationRate="fast"
+          disableIntervalMomentum
+          showsVerticalScrollIndicator={false}
+          bounces={Platform.OS === 'ios'}
+          overScrollMode="never"
+          contentInsetAdjustmentBehavior="never"
+          scrollEventThrottle={16}
+          onScroll={onScroll}
+          drawDistance={itemH}
+          removeClippedSubviews
+          maintainVisibleContentPosition={{ disabled: true }}
+          onEndReached={loadMore}
+          onEndReachedThreshold={1.5}
+          viewabilityConfig={VIEWABILITY}
+          onViewableItemsChanged={onViewable}
+          refreshing={refreshing}
+          onRefresh={() => fetchFresh(modeRef.current, 'refresh')}
+          progressViewOffset={top + 40}
+        />
+      </Animated.View>
+
+      {/* fixed chrome: lives outside the list so it never moves while scrolling */}
+      {!empty && !err && <LinearGradient pointerEvents="none" colors={['rgba(0,0,0,.55)', 'rgba(0,0,0,0)']} style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 180 }} />}
+      {!empty && !err && dots.length > 0 && (
+        <View pointerEvents="none" style={{ position: 'absolute', left: 8, top: itemH / 2 - 40, gap: 4, alignItems: 'center' }}>
+          {dots.map((i) => <Dot key={i} i={i} sy={sy} h={itemH} />)}
+        </View>
+      )}
+      {(empty || err) && <Msg top={top} icon={err ? 'search' : 'heart'} title={err ? tr('lkErrT') : tr('noLooks')} sub={err ? tr('lkErrSub') : tr('lkEmptySub')} cta={err ? tr('lkRetry') : tr('lkRetry')} onPress={() => fetchFresh(modeRef.current, 'init')} />}
+      <View style={{ position: 'absolute', top, left: 0, right: 0, flexDirection: 'row', justifyContent: 'center', gap: 22 }} pointerEvents="box-none">
+        {SEGS.map((k, i) => (
+          <Pressable key={k} noScale onPress={() => pick(i)} accessibilityRole="tab" accessibilityState={{ selected: mode === i }}>
+            <Text style={[{ fontFamily: font.s, fontSize: 15.5, color: mode === i ? '#fff' : 'rgba(255,255,255,.72)' }, shadow]}>{tr(k)}</Text>
+            {mode === i && <View style={{ position: 'absolute', left: '20%', right: '20%', bottom: -7, height: 3, borderRadius: 2, backgroundColor: '#fff' }} />}
+          </Pressable>
+        ))}
+      </View>
+      <Pressable onPress={() => router.navigate('/search')} accessibilityLabel={tr('search')} style={{ position: 'absolute', top: top - 4, right: 12, width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }}><Icon name="search" size={24} color="#fff" /></Pressable>
+      {!empty && !err && stories.length > 0 && (
+        <View style={{ position: 'absolute', top: top + 30, left: 0, right: 0, height: 52 }} pointerEvents="box-none">
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 14, gap: 10, alignItems: 'center' }} nestedScrollEnabled>
+            {stories.map((s) => (
+              <Pressable key={s.salonId} noScale accessibilityLabel={s.name} onPress={() => router.push({ pathname: '/story', params: { salonId: s.salonId } } as any)}>
+                <LinearGradient colors={s.seenByMe ? ['rgba(255,255,255,.45)', 'rgba(255,255,255,.45)'] : ['#ff7aa2', '#6f52ed']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 46, height: 46, borderRadius: 23, padding: 2, alignItems: 'center', justifyContent: 'center' }}>
+                  <View style={{ width: 42, height: 42, borderRadius: 21, borderWidth: 2, borderColor: '#0f081e', overflow: 'hidden' }}>
+                    {s.coverUrl ? <Image source={{ uri: thumb(s.coverUrl, 120)! }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="memory-disk" /> : <PhotoFallback name={s.name} compact />}
+                  </View>
+                </LinearGradient>
+              </Pressable>
+            ))}
+          </ScrollView>
         </View>
       )}
     </View>

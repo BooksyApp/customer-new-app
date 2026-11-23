@@ -56,7 +56,7 @@ export const api = {
   campaigns: (kind: string, limit = 8) => request<unknown[]>(`/api/public/salons/campaigns?kind=${kind}&limit=${limit}`).then(salons).catch(() => [] as Salon[]),
   trending: (limit = 8) => request<unknown[]>(`/api/public/salons/trending?limit=${limit}`).then(salons).catch(() => [] as Salon[]),
   weeklyTopLook: () => request<any>('/api/public/looks/weekly-top').then(normLook).catch(() => null),
-  looks: (mode = 'forYou', limit = 24) => request<any>(`/api/public/looks?mode=${mode}&limit=${limit}`).then((p) => (Array.isArray(p?.items) ? p.items.filter((x: any) => x?.photoUrl).map(normLook) : []) as Look[]).catch(() => [] as Look[]),
+  looks: (mode = 'forYou', limit = 24, strict = false) => request<any>(`/api/public/looks?mode=${mode}&limit=${limit}`).then((p) => (Array.isArray(p?.items) ? p.items.filter((x: any) => x?.photoUrl).map(normLook) : []) as Look[]).catch((e) => { if (strict) throw e; return [] as Look[]; }),
   stories: (token?: string | null) =>
     request<any[]>(token ? '/api/customer/stories/v2?limit=20' : '/api/public/salons/stories?limit=20', 'GET', undefined, token ?? undefined)
       .then((rows) => (Array.isArray(rows) ? rows : []).map((r): StoryRing => ({
