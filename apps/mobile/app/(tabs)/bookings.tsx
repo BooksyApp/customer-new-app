@@ -1,3 +1,4 @@
+import { useDockInset } from '@/lib/dock';
 import { setNavBadges } from '@/lib/nav-badges';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Linking, RefreshControl, View } from 'react-native';
@@ -26,7 +27,7 @@ const daysUntil = (iso: string, today: Date) => Math.round((parseIso(iso).getTim
 
 /** F11 (upcoming), F22 (meeting day), F23 and F24 (past and cancelled), F25 (empty). */
 export default function Bookings() {
-  const { t } = useTheme(); const { t: tr } = useI18n(); const ins = useSafeAreaInsets();
+  const { t } = useTheme(); const { t: tr } = useI18n(); const ins = useSafeAreaInsets(); const dockPad = useDockInset();
   const [sess, setSess] = useState(getSession());
   const [rows, setRows] = useState<Booking[] | null | 'error'>(null);
   const [tab, setTab] = useState<Tab>('upcoming');
@@ -176,7 +177,7 @@ export default function Bookings() {
       showsVerticalScrollIndicator={false}
       overScrollMode="never"
       style={{ flex: 1, backgroundColor: t.canvas }}
-      contentContainerStyle={{ paddingTop: ins.top + 10, paddingHorizontal: 16, paddingBottom: 120 }}
+      contentContainerStyle={{ paddingTop: ins.top + 10, paddingHorizontal: 16, paddingBottom: dockPad }}
     />
   );
 }

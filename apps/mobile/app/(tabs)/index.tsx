@@ -1,3 +1,4 @@
+import { useDockInset } from '@/lib/dock';
 import React, { useCallback, useEffect, useState } from 'react';
 import { FlatList, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { Pressable } from '@/components/Pressable';
@@ -40,7 +41,7 @@ const Rail = ({ rows }: { rows: Salon[] }) => (
 );
 
 export default function Home() {
-  const { t } = useTheme(); const { t: tr } = useI18n(); const ins = useSafeAreaInsets();
+  const { t } = useTheme(); const { t: tr } = useI18n(); const ins = useSafeAreaInsets(); const dockPad = useDockInset();
   const [sess, setSess] = useState(getSession());
   const [stories, setStories] = useState<StoryRing[] | null>(null);
   const [look, setLook] = useState<Look | null | undefined>(undefined);
@@ -67,7 +68,7 @@ export default function Home() {
   const rings: StoryRing[] = (stories && stories.length ? stories : show.filter((x) => x.coverImageUrl ?? x.photos[0]).map((x) => ({ salonId: x.id, name: x.name, coverUrl: x.coverImageUrl ?? x.photos[0], seenByMe: false, items: [] })));
   const first = sess?.name?.split(' ')[0];
   return (
-    <ScrollView refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={t.violet} colors={[t.violet]} progressViewOffset={ins.top} />} overScrollMode="never" style={{ flex: 1, backgroundColor: t.canvas }} contentContainerStyle={{ paddingTop: ins.top, paddingHorizontal: 16, paddingBottom: 120 }} showsVerticalScrollIndicator={false}>
+    <ScrollView refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={t.violet} colors={[t.violet]} progressViewOffset={ins.top} />} overScrollMode="never" style={{ flex: 1, backgroundColor: t.canvas }} contentContainerStyle={{ paddingTop: ins.top, paddingHorizontal: 16, paddingBottom: dockPad }} showsVerticalScrollIndicator={false}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 10, paddingBottom: 14 }}>
         <View style={{ flex: 1 }}>
           <Text style={{ fontFamily: font.s, fontSize: 14, color: t.muted }}>{first ? `${tr('hello')}, ${first}` : tr('hello')}</Text>

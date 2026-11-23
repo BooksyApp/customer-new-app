@@ -22,8 +22,8 @@ const SEGS = ['stSeg1', 'stSeg2', 'stSeg3'];
 const shadow = { textShadowColor: 'rgba(0,0,0,.35)', textShadowRadius: 6, textShadowOffset: { width: 0, height: 1 } } as const;
 
 const PAGE = 24;
-const BAR = 58; const MIN_BOTTOM = 8; // mirrors (tabs)/_layout.tsx so the pager ends exactly where the tab bar begins
 const VIEWABILITY = { itemVisiblePercentThreshold: 60, minimumViewTime: 40 } as const; // stable object: FlashList needs it
+import { dockTop } from '@/lib/dock';
 const AnimatedFlashList: any = Animated.createAnimatedComponent(FlashList as any);
 
 type Rx = { liked: boolean; saved: boolean };
@@ -53,6 +53,7 @@ const Row = memo(function Row({ look, h, index, active, near, sy, rx, onLike, on
     const one = Gesture.Tap().numberOfTaps(1).maxDuration(250).onEnd((_e, ok) => { if (ok) clean.value = withTiming(clean.value ? 0 : 1, { duration: 180 }); });
     return Gesture.Exclusive(dbl, one);
   }, [heart, clean]);
+  const lift = dockTop(useSafeAreaInsets().bottom);
   const pulse = useSharedValue(1);
   const pst = useAnimatedStyle(() => ({ transform: [{ scale: pulse.value }] }));
   // scroll-linked effects live on the UI thread: gentle parallax on the photo, content fades while the row leaves
@@ -85,7 +86,7 @@ const Row = memo(function Row({ look, h, index, active, near, sy, rx, onLike, on
       </GestureDetector>
 
       <Animated.View style={[StyleSheet.absoluteFill, uiSt]} pointerEvents="box-none" renderToHardwareTextureAndroid>
-        <View style={{ position: 'absolute', right: 12, bottom: 218, alignItems: 'center', gap: 18 }}>
+        <View style={{ position: 'absolute', right: 12, bottom: 218 + lift, alignItems: 'center', gap: 18 }}>
           <Pressable onPress={salon} accessibilityLabel={look.salonName} style={{ width: 46, height: 46 }}>
             <View style={{ width: 46, height: 46, borderRadius: 23, borderWidth: 2, borderColor: '#fff', overflow: 'hidden' }}><PhotoFallback name={look.salonName} compact /></View>
             <View style={{ position: 'absolute', bottom: -8, left: 13, width: 20, height: 20, borderRadius: 10, backgroundColor: '#e83e63', alignItems: 'center', justifyContent: 'center' }}><Icon name="plus" size={13} color="#fff" /></View>
@@ -101,7 +102,7 @@ const Row = memo(function Row({ look, h, index, active, near, sy, rx, onLike, on
           </Pressable>
         </View>
 
-        <Animated.View style={[{ position: 'absolute', left: 16, right: 76, bottom: 96 }, infoSt]} pointerEvents="box-none">
+        <Animated.View style={[{ position: 'absolute', left: 16, right: 76, bottom: 96 + lift }, infoSt]} pointerEvents="box-none">
           {meta.length > 0 && <View style={{ flexDirection: 'row', gap: 6, marginBottom: 10 }}>{meta.map((m) => <View key={m} style={{ height: 24, paddingHorizontal: 10, borderRadius: 12, backgroundColor: 'rgba(255,255,255,.18)', justifyContent: 'center' }}><Text style={{ fontFamily: font.s, fontSize: 11.5, color: '#fff' }}>{m}</Text></View>)}</View>}
           <Text numberOfLines={2} style={{ fontFamily: font.x, fontSize: 28, letterSpacing: -0.85, lineHeight: 30, color: '#fff' }}>{look.title ?? look.serviceName}</Text>
           <Pressable onPress={salon} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10 }}>
@@ -111,12 +112,12 @@ const Row = memo(function Row({ look, h, index, active, near, sy, rx, onLike, on
           {!!price && <Text numberOfLines={1} style={{ marginTop: 6, fontFamily: font.s, fontSize: 13, color: 'rgba(255,255,255,.9)' }}>{price}</Text>}
         </Animated.View>
         {look.weeklyBookings > 0 && (
-          <Animated.View style={[{ position: 'absolute', left: 16, bottom: 62, height: 28, paddingHorizontal: 12, borderRadius: 14, backgroundColor: 'rgba(255,255,255,.16)', flexDirection: 'row', alignItems: 'center', gap: 7 }, infoSt]} pointerEvents="none">
+          <Animated.View style={[{ position: 'absolute', left: 16, bottom: 62 + lift, height: 28, paddingHorizontal: 12, borderRadius: 14, backgroundColor: 'rgba(255,255,255,.16)', flexDirection: 'row', alignItems: 'center', gap: 7 }, infoSt]} pointerEvents="none">
             <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: '#ff7a98' }} />
             <Text style={{ fontFamily: font.s, fontSize: 12, color: '#fff' }}>{tr('proofWeek').replace('{n}', String(look.weeklyBookings))}</Text>
           </Animated.View>
         )}
-        <View style={{ position: 'absolute', left: 16, right: 16, bottom: 10, flexDirection: 'row', gap: 10 }}>
+        <View style={{ position: 'absolute', left: 16, right: 16, bottom: 10 + lift, flexDirection: 'row', gap: 10 }}>
           <Pressable onPress={want} accessibilityRole="button" style={{ flex: 1, height: 50, borderRadius: 25, backgroundColor: '#6f52ed', alignItems: 'center', justifyContent: 'center', boxShadow: '0 10px 24px -8px rgba(91,63,214,.6)' } as any}>
             <Text style={{ fontFamily: font.b, fontSize: 16, color: '#fff' }}>{tr('wantLook')}</Text>
           </Pressable>
@@ -146,8 +147,7 @@ function Msg({ icon, title, sub, cta, onPress, top }: { icon: 'search' | 'heart'
 
 export default function Looks() {
   const { t: tr } = useI18n(); const ins = useSafeAreaInsets(); const { height: winH } = useWindowDimensions();
-  const tabH = BAR + Math.max(ins.bottom, MIN_BOTTOM);
-  const itemH = Math.max(1, Math.round(winH - tabH)); // exact visible height: window minus the tab bar (photo bleeds under the status bar)
+  const itemH = Math.max(1, Math.round(winH)); // full-bleed: the floating dock sits over the photo (F62), overlays are lifted by dockTop()
   const top = ins.top + 8;
   const [mode, setMode] = useState(0);
   const [rows, setRows] = useState<Look[]>([]);

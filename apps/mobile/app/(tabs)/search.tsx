@@ -1,3 +1,4 @@
+import { useDockInset } from '@/lib/dock';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ScrollView, Switch, TextInput, View } from 'react-native';
 import { Pressable } from '@/components/Pressable';
@@ -35,7 +36,7 @@ function Chip({ label, on, onPress, icon, filled }: { label: string; on: boolean
 
 /** Frame F04: search field with chips (Bu gün, 4,5+, Yaxında, Qiymət), list and map toggle. */
 export default function Search() {
-  const { t } = useTheme(); const { t: tr } = useI18n(); const ins = useSafeAreaInsets();
+  const { t } = useTheme(); const { t: tr } = useI18n(); const ins = useSafeAreaInsets(); const dockPad = useDockInset();
   const [input, setInput] = useState('');
   const [q, setQ] = useState('');
   const [today, setToday] = useState(false);
@@ -188,7 +189,7 @@ export default function Search() {
   return (
     <FlashList
       style={{ flex: 1, backgroundColor: t.canvas }}
-      contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 120 }}
+      contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: dockPad }}
       data={salons === null ? [] : rows}
       keyExtractor={(s) => s.id}
       getItemType={() => 'salon'}

@@ -1,3 +1,4 @@
+import { useDockInset } from '@/lib/dock';
 import { setNavBadges } from '@/lib/nav-badges';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ScrollView, View } from 'react-native';
@@ -25,7 +26,7 @@ const Tile = ({ uri, name, style }: { uri: string | null; name: string; style: a
 
 /** F12 (signed in) and F31 (guest). */
 export default function Me() {
-  const { t } = useTheme(); const { t: tr, lang } = useI18n(); const ins = useSafeAreaInsets(); const s = useSession();
+  const { t } = useTheme(); const { t: tr, lang } = useI18n(); const ins = useSafeAreaInsets(); const dockPad = useDockInset(); const s = useSession();
   const tk = s?.token ?? null;
   const [prof, setProf] = useState<A.Profile | null>(null);
   const [bookings, setBookings] = useState<Booking[]>([]);
@@ -64,7 +65,7 @@ export default function Me() {
     return (
       <View style={{ flex: 1, backgroundColor: t.canvas }}>
         <MeshBg height={300} />
-        <ScrollView contentContainerStyle={{ paddingTop: ins.top + 54, paddingHorizontal: 16, paddingBottom: 110 }} showsVerticalScrollIndicator={false}>
+        <ScrollView contentContainerStyle={{ paddingTop: ins.top + 54, paddingHorizontal: 16, paddingBottom: dockPad }} showsVerticalScrollIndicator={false}>
           <View style={{ height: 212 }}>
             <Tile uri={c[0]?.url ?? null} name={c[0]?.name ?? 'b'} style={{ left: 30, top: 30, width: 104, height: 136, transform: [{ rotate: '-8deg' }] }} />
             <Tile uri={c[1]?.url ?? null} name={c[1]?.name ?? 'o'} style={{ left: 128, top: 10, width: 116, height: 156, transform: [{ rotate: '2deg' }], zIndex: 2 }} />
@@ -104,7 +105,7 @@ export default function Me() {
   return (
     <View style={{ flex: 1, backgroundColor: t.canvas }}>
       <MeshBg height={300} />
-      <ScrollView contentContainerStyle={{ paddingTop: ins.top + 54 + 30, paddingHorizontal: 16, paddingBottom: 110 }} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={{ paddingTop: ins.top + 54 + 30, paddingHorizontal: 16, paddingBottom: dockPad }} showsVerticalScrollIndicator={false}>
         <Pressable onPress={() => go('/account/personal')} accessibilityRole="button" accessibilityLabel={tr('acPersonal')} noScale style={{ alignItems: 'center' }}>
           <Ring size={90} uri={prof?.photoUrl} name={name} />
           <Text style={{ fontFamily: font.x, fontSize: 22, letterSpacing: -0.4, color: t.ink, marginTop: 10 }} numberOfLines={1}>{name}</Text>
