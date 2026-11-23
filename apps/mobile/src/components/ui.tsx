@@ -1,4 +1,5 @@
 import React from 'react';
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import { View, ViewStyle, StyleProp, StyleSheet } from 'react-native';
 import { Pressable } from '@/components/Pressable';
 import { Text } from '@/components/Text';
@@ -32,7 +33,7 @@ const hex = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16))
 const mix = (a: string, b: string, k: number) => { const A = hex(a), B = hex(b); return `rgb(${A.map((v, i) => Math.round(v + (B[i] - v) * k)).join(',')})`; };
 const conicAt = (f: number) => { const n = ringColors.length - 1; const x = f * n; const i = Math.min(n - 1, Math.floor(x)); return mix(ringColors[i], ringColors[i + 1], x - i); };
 /** Real conic gradient (CSS conic-gradient(from 210deg, ...)) drawn as 72 SVG wedges; RN has no conic. */
-export function ConicDisc({ size }: { size: number }) {
+export const ConicDisc = React.memo(function ConicDisc({ size }: { size: number }) {
   const r = size / 2; const N = 72; const from = (210 * Math.PI) / 180;
   const wedges = [];
   for (let i = 0; i < N; i++) {
@@ -41,10 +42,10 @@ export function ConicDisc({ size }: { size: number }) {
     wedges.push(<Path key={i} d={`M${r},${r} L${p(a0)} A${r},${r} 0 0 1 ${p(a1)} Z`} fill={conicAt((i + 0.5) / N)} />);
   }
   return <Svg width={size} height={size} style={StyleSheet.absoluteFill}>{wedges}</Svg>;
-}
+});
 
 /** Artifact .ring: padding 3, conic --ring, inner 3px white border; seen = flat #e3dace; flat = solid violet (story.me). */
-export function Ring({ size = 62, uri, name, seen, flat, children }: { size?: number; uri?: string | null; name?: string; seen?: boolean; flat?: boolean; children?: React.ReactNode }) {
+export const Ring = React.memo(function Ring({ size = 62, uri, name, seen, flat, children }: { size?: number; uri?: string | null; name?: string; seen?: boolean; flat?: boolean; children?: React.ReactNode }) {
   const { t } = useTheme();
   const o = size + 6;
   return (
@@ -55,7 +56,7 @@ export function Ring({ size = 62, uri, name, seen, flat, children }: { size?: nu
       </View>
     </View>
   );
-}
+});
 /** Page mesh (--mesh) as layered radial gradients, fades into the canvas. */
 export const MeshBg = ({ height = 320 }: { height?: number }) => (
   <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height, experimental_backgroundImage: mesh } as any} />
@@ -82,5 +83,8 @@ export function Photo({ uri, name, category, w = 300, style, pos }: { uri?: stri
 /** Same-size shimmer block; never swaps layout. */
 export function Skeleton({ w, h, r = 12, style }: { w: number | string; h: number; r?: number; style?: StyleProp<ViewStyle> }) {
   const { t } = useTheme();
-  return <View style={[{ width: w as any, height: h, borderRadius: r, backgroundColor: t.fill2 }, style]} />;
+  const k = useSharedValue(0);
+  React.useEffect(() => { k.value = withRepeat(withTiming(1, { duration: 900, easing: Easing.inOut(Easing.ease) }), -1, true); }, [k]);
+  const a = useAnimatedStyle(() => ({ opacity: 0.55 + 0.45 * k.value }));
+  return <Animated.View style={[{ width: w as any, height: h, borderRadius: r, backgroundColor: t.fill2 }, style, a]} />;
 }
