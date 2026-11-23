@@ -1,31 +1,75 @@
-# One button, three separate releases: android-v<version>, ios-v<version>, web-v<version>.
-# Trigger: Actions > Release > Run workflow (version), or push a tag v<version>.
-# Minutes: Linux 1x, macOS 10x (free plan 2000 min) - the iOS job is the expensive one.
+# Release: one workflow, three separate releases (android-v<ver>, ios-v<ver>, web-v<ver>).
+# Manual: Actions > Release > Run workflow > tick platforms, set version. Tag push (android-v*, ios-v*, web-v*) releases only that platform.
+# Minutes: Linux 1x, macOS 10x (free plan 2000 min) - the iOS job runs only when ticked.
 name: Release
+run-name: >-
+  ${{ github.event_name == 'workflow_dispatch'
+  && format('Release v{0} → {1}{2}{3}', inputs.version, inputs.android && 'android ' || '', inputs.ios && 'ios ' || '', inputs.web && 'web' || '')
+  || format('Release {0}', github.ref_name) }}
 on:
   workflow_dispatch:
     inputs:
-      version: { description: "Version (x.y.z)", required: true, default: "2.0.1" }
-      abi: { description: "Android ABI: both | x86_64 (Ramus/emulator) | arm64-v8a (phones)", default: both }
+      version: { description: "Version (x.y.z) - default = apps/mobile/app.json version", type: string, required: true, default: "2.0.1" }
+      android: { description: "Release Android (APK, Firebase testers)", type: boolean, default: true }
+      ios: { description: "Release iOS (macOS runner, 10x minutes)", type: boolean, default: false }
+      web: { description: "Release Web (tarballs + staging deploy)", type: boolean, default: true }
+      abi: { description: "Android ABI", type: choice, options: [both, x86_64, arm64-v8a], default: both }
+      distribute: { description: "Android: upload to Firebase App Distribution (testers)", type: boolean, default: true }
+      deploy: { description: "Web: deploy to the STAGING VPS (new-app.getbooqi.tech) after release", type: boolean, default: true }
   push:
-    tags: ["v*"]
+    tags: ["android-v*", "ios-v*", "web-v*"]
 concurrency: { group: release, cancel-in-progress: false }
 permissions: { contents: read }
-env:
-  VERSION: ${{ inputs.version || github.ref_name }}
 jobs:
+  meta:
+    name: Plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.m.outputs.version }}
+      android: ${{ steps.m.outputs.android }}
+      ios: ${{ steps.m.outputs.ios }}
+      web: ${{ steps.m.outputs.web }}
+      abi: ${{ steps.m.outputs.abi }}
+      distribute: ${{ steps.m.outputs.distribute }}
+      deploy: ${{ steps.m.outputs.deploy }}
+    steps:
+      - id: m
+        env:
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref_name }}
+          I_VERSION: ${{ inputs.version }}
+          I_ANDROID: ${{ inputs.android }}
+          I_IOS: ${{ inputs.ios }}
+          I_WEB: ${{ inputs.web }}
+          I_ABI: ${{ inputs.abi }}
+          I_DIST: ${{ inputs.distribute }}
+          I_DEPLOY: ${{ inputs.deploy }}
+        run: |
+          if [ "$EVENT" = workflow_dispatch ]; then
+            V="${I_VERSION#v}"; A=$I_ANDROID; I=$I_IOS; W=$I_WEB; ABI=$I_ABI; D=$I_DIST; DP=$I_DEPLOY
+          else
+            P="${REF%%-v*}"; V="${REF#*-v}"; A=false; I=false; W=false; ABI=both; D=true; DP=true
+            case "$P" in android) A=true;; ios) I=true;; web) W=true;; esac
+          fi
+          [[ "$V" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.]+)?$ ]] || { echo "bad version: $V" >&2; exit 1; }
+          { echo "version=$V"; echo "android=$A"; echo "ios=$I"; echo "web=$W"; echo "abi=$ABI"; echo "distribute=$D"; echo "deploy=$DP"; } >> "$GITHUB_OUTPUT"
+          echo "### Release v$V: android=$A ios=$I web=$W" >> "$GITHUB_STEP_SUMMARY"
   android:
+    name: Android → android-v${{ needs.meta.outputs.version }}
+    needs: meta
+    if: needs.meta.outputs.android == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 90
     permissions: { contents: write }
     env:
       EXPO_PUBLIC_API_BASE: https://api.getbooqi.tech
       EXPO_PUBLIC_USE_MOCKS: "false"
-      ABI_INPUT: ${{ inputs.abi || 'both' }}
+      ABI_INPUT: ${{ needs.meta.outputs.abi }}
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
-      - run: echo "V=${VERSION#v}" >> "$GITHUB_ENV"
+      - run: echo "V=${{ needs.meta.outputs.version }}" >> "$GITHUB_ENV"
       - name: Free disk space
         run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/lib/android/sdk/ndk /opt/hostedtoolcache/CodeQL /usr/local/share/boost /usr/share/swift || true
       - uses: actions/setup-node@v4
@@ -83,23 +127,30 @@ jobs:
           name: customer-new-app-staging-${{ env.V }}
           path: ${{ env.APK }}*
           retention-days: 14
-      - name: Firebase App Distribution (testers) - runs once FIREBASE_SERVICE_ACCOUNT_JSON secret exists
+      - name: Firebase App Distribution (testers; needs FIREBASE_SERVICE_ACCOUNT_JSON secret)
+        if: needs.meta.outputs.distribute == 'true'
         env: { SA: "${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}" }
         run: |
-          [ -n "$SA" ] || { echo "FIREBASE_SERVICE_ACCOUNT_JSON not set - skipping Firebase distribution"; exit 0; }
+          [ -n "$SA" ] || { echo "FIREBASE=skipped (secret FIREBASE_SERVICE_ACCOUNT_JSON missing)" >> "$GITHUB_ENV"; echo "::warning::Firebase distribution skipped: secret FIREBASE_SERVICE_ACCOUNT_JSON is not set"; exit 0; }
           printf '%s' "$SA" > "$RUNNER_TEMP/sa.json"
           GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json" npx -y firebase-tools@14 appdistribution:distribute "$APK" \
             --app 1:209520070443:android:115a38c4ace2c2b9757f6e --groups testers --release-notes "customer-new-app $V staging (GitHub Actions)"
-          rm -f "$RUNNER_TEMP/sa.json"
+          rm -f "$RUNNER_TEMP/sa.json"; echo "FIREBASE=distributed to group testers" >> "$GITHUB_ENV"
       - name: GitHub Release android-v${{ env.V }}
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           PREV=$(git tag -l 'android-v*' --sort=-v:refname | grep -vx "android-v$V" | head -1 || true)
           { echo "Android $V (staging). Signed with the new keystore: uninstall 2.0.0 first."; echo; echo "Changes (apps/mobile, packages/shared):";
             git log ${PREV:+$PREV..}HEAD -n 40 --pretty='- %s (%h)' -- apps/mobile packages/shared; } > notes.md
-          gh release create "android-v$V" "$APK" "$APK.sha256" --target "$GITHUB_SHA" --title "Android $V" --notes-file notes.md --prerelease
+          T="android-v$V"
+          if gh release view "$T" >/dev/null 2>&1; then gh release upload "$T" "$APK" "$APK.sha256" --clobber; gh release edit "$T" --notes-file notes.md
+          else gh release create "$T" "$APK" "$APK.sha256" --target "$GITHUB_SHA" --title "Android $V" --notes-file notes.md --prerelease; fi
+          { echo "### Android → $T"; echo "- Release: $(gh release view "$T" --json url -q .url)"; echo "- Artifact: customer-new-app-staging-$V ($(basename "$APK"))"; echo "- Firebase: ${FIREBASE:-not requested}"; } >> "$GITHUB_STEP_SUMMARY"
 
   ios:
+    name: iOS → ios-v${{ needs.meta.outputs.version }}
+    needs: meta
+    if: needs.meta.outputs.ios == 'true'
     # UNSIGNED simulator-only .app until the Apple Developer account is approved (set repo var IOS_SIGNING_READY=true after).
     runs-on: macos-latest
     timeout-minutes: 75
@@ -111,7 +162,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
-      - run: echo "V=${VERSION#v}" >> "$GITHUB_ENV"
+      - run: echo "V=${{ needs.meta.outputs.version }}" >> "$GITHUB_ENV"
       - uses: actions/setup-node@v4
         with: { node-version: 20, cache: npm }
       - run: npm ci
@@ -192,16 +243,22 @@ jobs:
           PREV=$(git tag -l 'ios-v*' --sort=-v:refname | grep -vx "ios-v$V" | head -1 || true)
           { echo "iOS $V. $IOS_NOTE"; echo; echo "Changes (apps/mobile, packages/shared):";
             git log ${PREV:+$PREV..}HEAD -n 40 --pretty='- %s (%h)' -- apps/mobile packages/shared; } > notes.md
-          gh release create "ios-v$V" $IOS_FILES --target "$GITHUB_SHA" --title "iOS $V" --notes-file notes.md --prerelease
+          T="ios-v$V"
+          if gh release view "$T" >/dev/null 2>&1; then gh release upload "$T" $IOS_FILES --clobber; gh release edit "$T" --notes-file notes.md
+          else gh release create "$T" $IOS_FILES --target "$GITHUB_SHA" --title "iOS $V" --notes-file notes.md --prerelease; fi
+          { echo "### iOS → $T"; echo "- Release: $(gh release view "$T" --json url -q .url)"; echo "- Artifact: booqi-ios-$V ($IOS_FILES)"; echo "- $IOS_NOTE"; } >> "$GITHUB_STEP_SUMMARY"
 
   web:
+    name: Web → web-v${{ needs.meta.outputs.version }}
+    needs: meta
+    if: needs.meta.outputs.web == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     permissions: { contents: write }
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
-      - run: echo "V=${VERSION#v}" >> "$GITHUB_ENV"
+      - run: echo "V=${{ needs.meta.outputs.version }}" >> "$GITHUB_ENV"
       - uses: docker/setup-buildx-action@v3
       - name: Build Docker image (standalone Next.js server)
         uses: docker/build-push-action@v6
@@ -235,10 +292,14 @@ jobs:
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           PREV=$(git tag -l 'web-v*' --sort=-v:refname | grep -vx "web-v$V" | head -1 || true)
-          { echo "Web $V (deployed to the staging VPS new-app.getbooqi.tech by this run)."; echo; echo "Changes (apps/web, packages/shared):";
+          { echo "Web $V (staging VPS new-app.getbooqi.tech is deployed by the same run when deploy=true)."; echo; echo "Changes (apps/web, packages/shared):";
             git log ${PREV:+$PREV..}HEAD -n 40 --pretty='- %s (%h)' -- apps/web packages/shared Dockerfile.web; } > notes.md
-          gh release create "web-v$V" booqi-web-*.tar.gz SHA256SUMS --target "$GITHUB_SHA" --title "Web $V" --notes-file notes.md --prerelease
+          T="web-v$V"
+          if gh release view "$T" >/dev/null 2>&1; then gh release upload "$T" booqi-web-*.tar.gz SHA256SUMS --clobber; gh release edit "$T" --notes-file notes.md
+          else gh release create "$T" booqi-web-*.tar.gz SHA256SUMS --target "$GITHUB_SHA" --title "Web $V" --notes-file notes.md --prerelease; fi
+          { echo "### Web → $T"; echo "- Release: $(gh release view "$T" --json url -q .url)"; echo "- Artifact: booqi-web-$V"; } >> "$GITHUB_STEP_SUMMARY"
       - name: Deploy to staging (forced-command SSH key; STAGING ONLY) and verify
+        if: needs.meta.outputs.deploy == 'true'
         env:
           KEY: ${{ secrets.STAGING_SSH_KEY }}
           HOST: ${{ secrets.STAGING_HOST }}
@@ -257,4 +318,4 @@ jobs:
             [ "$c" = 200 ] || ok=0
           done
           if [ "$ok" != 1 ]; then echo "verification failed - rolling back"; $S rollback; exit 1; fi
-          echo "live: newweb $SHA"
+          echo "live: newweb $SHA"; echo "- Staging deploy: newweb $SHA verified (/, /search, /feed = 200)" >> "$GITHUB_STEP_SUMMARY"

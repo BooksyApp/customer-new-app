@@ -16,6 +16,8 @@ WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY package.json ./
 COPY apps/web ./apps/web
+# typescript + @types are installed per-workspace (not hoisted); without this next build cannot resolve '@/...' paths
+COPY --from=deps /app/apps/web/node_modules ./apps/web/node_modules
 COPY packages/shared ./packages/shared
 # Baked in at build time: NEXT_PUBLIC_* are inlined into the client bundle, so they
 # cannot come from the container's environment at run time.

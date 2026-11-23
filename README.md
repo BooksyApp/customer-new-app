@@ -65,3 +65,15 @@ root `package.json` and was fixed, and the rebuild was cancelled before it finis
 
 Note: React is pinned to 19.2.3 for web (it was 19.0.0 in `booqi-web-next`) because npm
 workspaces hoist one React version for both apps.
+
+## How to release
+1. GitHub > Actions > **Release** > **Run workflow** (branch main).
+2. Set **version** (default = apps/mobile/app.json version, e.g. 2.0.1).
+3. Tick the platforms: **android**, **web** (default on), **ios** (default off, macOS minutes cost 10x).
+4. Optional: **abi** (both / x86_64 / arm64-v8a), **distribute** (Firebase testers), **deploy** (web to STAGING new-app.getbooqi.tech).
+5. Run. The run title shows `Release v2.0.1 → android web`; each job is named with its tag and the Summary lists tag, release URL and artifact.
+6. Tags/releases created per platform: `android-v<ver>`, `ios-v<ver>`, `web-v<ver>` (notes = commits since the previous tag of that platform). Pushing such a tag releases only that platform.
+7. iOS is an unsigned simulator .app until repo variable `IOS_SIGNING_READY=true` and the Apple secrets exist.
+8. Web rollback (staging): `ssh -i ~/.ssh/booqi_staging_ed25519 deploy@72.61.87.240 rollback` (forced command; or `./deploy.sh rollback newweb` on the VPS). A failed verification (/, /search, /feed must be 200) rolls back automatically.
+9. Android rollback: install the previous `android-v*` release APK (versionCode only grows).
+10. Required secrets: ANDROID_KEYSTORE_*, ANDROID_KEY_*, STAGING_SSH_KEY/HOST/USER/KNOWN_HOSTS, FIREBASE_SERVICE_ACCOUNT_JSON (Firebase upload is skipped with a warning if missing).
