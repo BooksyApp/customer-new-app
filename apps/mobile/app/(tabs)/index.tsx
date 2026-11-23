@@ -135,7 +135,7 @@ export default function Home() {
         <RankedList rows={rated ?? []} line={(x) => [x.city, `${x.reviewCount}`].filter(Boolean).join(' · ')} /></Block>
       <Block title={tr('hNew')} more={tr('all')} onMore={() => goSearch()} rows={fresh}><SalonRail rows={fresh ?? []} /></Block>
       <Ilk100 rows={ilk} />
-      <Block title={tr('hTrending')} rows={trending} h={200}><RankedList rows={trending ?? []} line={(x) => `+${x.weeklyBookings}`} /></Block>
+      <Block title={tr('hTrending')} rows={trending} h={200}><RankedList rows={trending ?? []} line={(x) => `+${x.weeklyBookings} ${tr('hWeekly')}`} /></Block>
       <Reviews rows={revs} />
       <HomeEnd onAll={() => goSearch()} />
     </ScrollView>

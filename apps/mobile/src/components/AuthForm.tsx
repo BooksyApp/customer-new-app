@@ -59,7 +59,7 @@ function Field({ icon, value, onChange, placeholder, secure, error, onBlur, inpu
         {left}
         <TextInput ref={inputRef as any} value={value} onChangeText={onChange} onBlur={onBlur} placeholder={placeholder} placeholderTextColor={t.ink3} secureTextEntry={secure && !show}
           autoCorrect={false} returnKeyType={last ? 'done' : 'next'} onSubmitEditing={onNext} blurOnSubmit={last} accessibilityLabel={placeholder}
-          style={{ flex: 1, fontFamily: font.s, fontSize: 15, color: t.ink, minWidth: 0 }} {...props} />
+          style={[{ flex: 1, fontFamily: font.s, fontSize: 15, color: t.ink, minWidth: 0 }, Platform.OS === 'web' ? ({ outlineStyle: 'none' } as any) : null]} {...props} />
         {secure && onToggle && <Pressable onPress={onToggle} hitSlop={10} accessibilityLabel={show ? eyeLabels?.[1] : eyeLabels?.[0]}><Icon name={show ? 'eyeoff' : 'eye'} size={20} color={t.muted} /></Pressable>}
       </View>
       {error ? <Text accessibilityRole="alert" style={{ fontFamily: font.s, fontSize: 12.5, lineHeight: 17, color: t.gink, paddingHorizontal: 4 }}>{error}</Text> : null}

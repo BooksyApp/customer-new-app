@@ -38,6 +38,7 @@ const D: Record<string, Record<Lang, string>> = {
   srClear: { az: 'Filtrləri sıfırla', en: 'Clear filters', ru: 'Сбросить фильтры' },
   srTry: { az: 'Bunları yoxlayın', en: 'Try these', ru: 'Попробуйте' },
   srRetry: { az: 'Yenidən cəhd et', en: 'Try again', ru: 'Повторить' },
+  hWeekly: { az: 'rezerv bu həftə', en: 'bookings this week', ru: 'записей на этой неделе' },
   recommended: { az: 'Sizin üçün seçdik', en: 'Picked for you', ru: 'Подобрано для вас' },
   tabHome: { az: 'Kəşf', en: 'Discover', ru: 'Обзор' },
   tabSearch: { az: 'Axtar', en: 'Search', ru: 'Поиск' },
