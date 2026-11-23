@@ -1,32 +1,32 @@
-// generated from artifact sprite
+// generated from artifact sprite (nav v2, stroke 1.75)
 export const ICONS: Record<string,{vb:string;inner:string}> = {
  "home": {
   "vb": "0 0 24 24",
-  "inner": "<path d=\"M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z\"/>"
+  "inner": "<path d=\"M4 10.2 12 3.5l8 6.7V19a1.5 1.5 0 0 1-1.5 1.5H15v-5a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v5H5.5A1.5 1.5 0 0 1 4 19z\"/>"
  },
  "spark": {
   "vb": "0 0 24 24",
-  "inner": "<path d=\"M11 3l1.9 5.1L18 10l-5.1 1.9L11 17l-1.9-5.1L4 10l5.1-1.9z\"/><path d=\"M18.5 14.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z\"/>"
+  "inner": "<path d=\"M11.5 3.5c.7 4.3 2.7 6.3 7 7-4.3.7-6.3 2.7-7 7-.7-4.3-2.7-6.3-7-7 4.3-.7 6.3-2.7 7-7z\"/><path d=\"M19 16v4M17 18h4\"/>"
  },
  "search": {
   "vb": "0 0 24 24",
-  "inner": "<circle cx=\"11\" cy=\"11\" r=\"7\"/><path d=\"m20 20-3.5-3.5\"/>"
+  "inner": "<circle cx=\"11\" cy=\"11\" r=\"6.5\"/><path d=\"m16 16 4.5 4.5\"/>"
  },
  "cal": {
   "vb": "0 0 24 24",
-  "inner": "<rect x=\"3\" y=\"5\" width=\"18\" height=\"16\" rx=\"3\"/><path d=\"M3 10h18M8 3v4M16 3v4\"/>"
+  "inner": "<rect x=\"4\" y=\"5\" width=\"16\" height=\"15.5\" rx=\"3.5\"/><path d=\"M4 10h16M8.5 3.5V7M15.5 3.5V7\"/>"
  },
  "user": {
   "vb": "0 0 24 24",
-  "inner": "<circle cx=\"12\" cy=\"8\" r=\"4\"/><path d=\"M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6\"/>"
+  "inner": "<circle cx=\"12\" cy=\"8.5\" r=\"3.8\"/><path d=\"M5 20.5c.6-3.6 3.5-5.5 7-5.5s6.4 1.9 7 5.5\"/>"
  },
  "bell": {
   "vb": "0 0 24 24",
-  "inner": "<path d=\"M6 16v-5a6 6 0 0 1 12 0v5l2 2H4z\"/><path d=\"M10 21h4\"/>"
+  "inner": "<path d=\"M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9\"/><path d=\"M10.3 21a1.94 1.94 0 0 0 3.4 0\"/>"
  },
  "heart": {
   "vb": "0 0 24 24",
-  "inner": "<path d=\"M12 20s-7-4.4-9-9a4.8 4.8 0 0 1 9-3 4.8 4.8 0 0 1 9 3c-2 4.6-9 9-9 9z\"/>"
+  "inner": "<path d=\"M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7z\"/>"
  },
  "share": {
   "vb": "0 0 24 24",
@@ -34,23 +34,23 @@ export const ICONS: Record<string,{vb:string;inner:string}> = {
  },
  "send": {
   "vb": "0 0 24 24",
-  "inner": "<path d=\"M21 3 10 14M21 3l-7 18-4-7-7-4z\"/>"
+  "inner": "<path d=\"M22 2 11 13M22 2l-7 20-4-9-9-4z\"/>"
  },
  "chat": {
   "vb": "0 0 24 24",
-  "inner": "<path d=\"M4 5h16v11H9l-5 4z\"/>"
+  "inner": "<path d=\"M20.5 11.5a8 8 0 0 1-11.7 7L4 20l1.5-4.6A8 8 0 1 1 20.5 11.5z\"/>"
  },
  "star": {
   "vb": "0 0 24 24",
-  "inner": "<path d=\"M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2 6.3 20.3l1.2-6.4L2.8 9.5l6.4-.8z\"/>"
+  "inner": "<path d=\"M12 2.8l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.6l-5.8 3.1 1.1-6.5L2.6 9.6l6.5-.9z\"/>"
  },
  "pin": {
   "vb": "0 0 24 24",
-  "inner": "<path d=\"M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z\"/><circle cx=\"12\" cy=\"9.5\" r=\"2.5\"/>"
+  "inner": "<path d=\"M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 0 1 16 0z\"/><circle cx=\"12\" cy=\"10\" r=\"3\"/>"
  },
  "clock": {
   "vb": "0 0 24 24",
-  "inner": "<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M12 7v5l3 2\"/>"
+  "inner": "<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M12 7v5l3.5 2\"/>"
  },
  "check": {
   "vb": "0 0 24 24",
@@ -78,7 +78,7 @@ export const ICONS: Record<string,{vb:string;inner:string}> = {
  },
  "bookmark": {
   "vb": "0 0 24 24",
-  "inner": "<path d=\"M6 3h12v18l-6-4-6 4z\"/>"
+  "inner": "<path d=\"M6.5 3.5h11a1 1 0 0 1 1 1V21l-6.5-4.5L5.5 21V4.5a1 1 0 0 1 1-1z\"/>"
  },
  "plus": {
   "vb": "0 0 24 24",
@@ -123,6 +123,26 @@ export const ICONS: Record<string,{vb:string;inner:string}> = {
  "wallet": {
   "vb": "0 0 24 24",
   "inner": "<rect x=\"3\" y=\"6\" width=\"18\" height=\"13\" rx=\"3\"/><path d=\"M3 10h18M7 15h3\"/>"
+ },
+ "home-f": {
+  "vb": "0 0 24 24",
+  "inner": "<path fill=\"currentColor\" fill-opacity=\".2\" d=\"M4 10.2 12 3.5l8 6.7V19a1.5 1.5 0 0 1-1.5 1.5H15v-5a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v5H5.5A1.5 1.5 0 0 1 4 19z\"/>"
+ },
+ "search-f": {
+  "vb": "0 0 24 24",
+  "inner": "<circle fill=\"currentColor\" fill-opacity=\".2\" cx=\"11\" cy=\"11\" r=\"6.5\"/><path d=\"m16 16 4.5 4.5\"/>"
+ },
+ "spark-f": {
+  "vb": "0 0 24 24",
+  "inner": "<path fill=\"currentColor\" fill-opacity=\".2\" d=\"M11.5 3.5c.7 4.3 2.7 6.3 7 7-4.3.7-6.3 2.7-7 7-.7-4.3-2.7-6.3-7-7 4.3-.7 6.3-2.7 7-7z\"/><path d=\"M19 16v4M17 18h4\"/>"
+ },
+ "cal-f": {
+  "vb": "0 0 24 24",
+  "inner": "<rect fill=\"currentColor\" fill-opacity=\".2\" x=\"4\" y=\"5\" width=\"16\" height=\"15.5\" rx=\"3.5\"/><path d=\"M4 10h16M8.5 3.5V7M15.5 3.5V7\"/>"
+ },
+ "user-f": {
+  "vb": "0 0 24 24",
+  "inner": "<circle fill=\"currentColor\" fill-opacity=\".2\" cx=\"12\" cy=\"8.5\" r=\"3.8\"/><path fill=\"currentColor\" fill-opacity=\".2\" d=\"M5 20.5c.6-3.6 3.5-5.5 7-5.5s6.4 1.9 7 5.5z\"/>"
  },
  "sb": {
   "vb": "0 0 72 14",

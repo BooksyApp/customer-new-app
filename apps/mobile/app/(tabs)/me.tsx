@@ -1,3 +1,4 @@
+import { setNavBadges } from '@/lib/nav-badges';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
@@ -41,9 +42,9 @@ export default function Me() {
     A.favorites(tk).then(setSaved).catch(() => setSaved([]));
     A.savedLooks(tk).then(setLooks).catch(() => setLooks([]));
     A.wallet(tk).then(setWallet).catch(() => setWallet(null));
-    A.msg.unread(tk).then(setUnread);
+    A.msg.unread(tk).then((n) => { setUnread(n); setNavBadges({ me: Number(n) || 0 }); });
   }, [tk]));
-  useEffect(() => { if (!tk) setProf(null); }, [tk]);
+  useEffect(() => { if (!tk) { setProf(null); setNavBadges({ me: 0, bookings: 0 }); } }, [tk]);
   useEffect(() => { if (!tk) api.showcase(6).then((r) => setCover(r.map((x) => ({ url: x.coverImageUrl ?? x.photos[0] ?? null, name: x.name })))); }, [tk]);
 
   const stats = useMemo(() => {

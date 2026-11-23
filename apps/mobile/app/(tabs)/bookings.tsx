@@ -1,3 +1,4 @@
+import { setNavBadges } from '@/lib/nav-badges';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Linking, RefreshControl, View } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
@@ -43,6 +44,7 @@ export default function Bookings() {
   const todayIso = isoDate(today);
   const list = Array.isArray(rows) ? rows : [];
   const upcoming = useMemo(() => list.filter((b) => !isCancelled(b) && !isPast(b, todayIso)).sort(byTime), [list, todayIso]);
+  useEffect(() => { if (Array.isArray(rows)) setNavBadges({ bookings: upcoming.length }); }, [rows, upcoming.length]);
   const past = useMemo(() => list.filter((b) => isCancelled(b) || isPast(b, todayIso)).sort((a, b) => byTime(b, a)), [list, todayIso]);
   const pastShown = past.filter((b) => filter === 'all' || (filter === 'cancelled' ? isCancelled(b) : !isCancelled(b)));
   const next = upcoming[0];
