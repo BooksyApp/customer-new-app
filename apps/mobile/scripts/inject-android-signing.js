@@ -1,0 +1,23 @@
+// Run after `expo prebuild`: makes the release build type use the CI keystore.
+// Reads env: ANDROID_KEYSTORE_PATH, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD.
+const fs = require("fs");
+const p = "android/app/build.gradle";
+let s = fs.readFileSync(p, "utf8");
+const release = `
+        release {
+            storeFile file(System.getenv("ANDROID_KEYSTORE_PATH"))
+            storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+            keyAlias System.getenv("ANDROID_KEY_ALIAS")
+            keyPassword System.getenv("ANDROID_KEY_PASSWORD")
+        }`;
+if (!/signingConfigs\s*\{/.test(s)) throw new Error("signingConfigs block not found");
+s = s.replace(/signingConfigs\s*\{/, (m) => m + release);
+const i = s.indexOf("buildTypes");
+const j = s.indexOf("release {", i);
+if (i < 0 || j < 0) throw new Error("release buildType not found");
+const head = s.slice(0, j);
+let tail = s.slice(j);
+if (!/signingConfig signingConfigs\.debug/.test(tail)) throw new Error("release signingConfig line not found");
+tail = tail.replace(/signingConfig signingConfigs\.debug/, "signingConfig signingConfigs.release");
+fs.writeFileSync(p, head + tail);
+console.log("release signing injected");

@@ -6,3 +6,5 @@ dist
 .next
 *.tsbuildinfo
 .DS_Store
+customer-new-app-signing-backup
+*.jks
