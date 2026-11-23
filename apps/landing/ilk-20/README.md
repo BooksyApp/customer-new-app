@@ -1,39 +1,33 @@
-# İlk 20 salon: dəvət səhifəsi v4 «Bu kartda sizin adınız hələ yoxdur» (statik)
+# İlk 20 salon: dəvət səhifəsi v5 «Bir ekran. Hər dəfə bir sual.» (statik)
 
-Static page for https://getbooqi.tech/ilk-20/. No build step, no dependencies, no framework. Azerbaijani only, `noindex, nofollow`. Previous versions: `../_backup-v3/` (v3, commit e0380c8), `../_backup-v2/`.
+Static page for https://getbooqi.tech/ilk-20/. No build, no dependencies, no framework. Azerbaijani only, `noindex, nofollow`. Previous versions: `../_backup-v4/` (v4, commit 5404c7d), `../_backup-v3/`, `../_backup-v2/`.
 
-## Why v4 (diagnosis of v3)
-The emails dazzle because every band is ONE scene: a full-width photograph or the holographic pass, huge type, a saturated colour block, one line, one button. v3 was a product page: the pass and photos were small cards inside UI, phone mockups with unreadable text, demo pickers, video controls, FAQ, 31 buttons/links. v4 is the interactive sibling of the two emails: same pass, same photos, same lines, same palette.
+## Why v5 (founder's verdict on v4)
+v4 was too long, the first screen did not say what it wanted, and its button only scrolled. v5 removes everything that is not the one action: one full-viewport screen, one question at a time, every press visibly writes an answer onto the pass.
 
-## Scenes (each fills the viewport, one idea)
-1. **Stage** (ink): spotlight, the Qurucu Salon pass with 19 faint passes fanned behind it, «Bu kartda sizin adınız hələ yoxdur.» The visitor types the salon name straight onto the pass (micro-bounce per key); pointer/device tilt. `Kartımı al` carries the name into the final form.
-2. **20** (pinned, violet): full-bleed salon photo, giant outlined «20» fills with cream as you scroll; «20 salon. Bir komanda.» + Quraşdırırıq / Göstəririk / Dinləyirik light up one by one. `Kartımı al`.
-3. **Mosaic drift** (pinned, cream): Saç, Dırnaq, Kirpik, Barber, Makiyaj, Spa drift horizontally; the centred category name fills violet, the photo settles.
-4. **Bir gün booqi ilə** (pinned): full-bleed photo + sky colour 08:00 → 12:40 → 18:00 → 23:00 (stars, moon), one line each, the email's notification cards, a clock progress bar.
-5. **Product** (crimson): the real app screen (Usta və vaxt) + a large salon panel; the booking drops in; tapping 11:15 / 13:30 / 15:15 drops it there with confetti (the only demo controls).
-6. **Ending** (ink): «Kart hazırdır. Ad sizdən.» The pass, large, with the 3-step form inside it; the name engraves live; after 202 the pass shows the name, «göndərildi», today's date, confetti: «Kart sizindir.»
-
-Controls on the page: `Kartımı al` ×3 (stage, 20 scene, final submit), the form's `Davam et` / `Geri`, 3 time chips in the product scene, footer links Şərtlər · Məxfilik · support@getbooqi.tech, plus the skip link «Formaya keç» (visible on keyboard focus only). No nav, no secondary buttons.
-
-## Motion and performance
-- Scroll scenes are pure CSS scroll-driven animations (`view-timeline: --pin` on each pinned section, per-element `animation-range`), only `transform` and `opacity`, so they run on the compositor with native scroll (no hijacking). Html class `sm` = scroll timelines supported and motion allowed.
-- Without scroll timelines (Firefox, older Safari), without JS, or with `prefers-reduced-motion`: the calm static layout (no pinning; the day becomes four full-width moments, the mosaic a grid) with IntersectionObserver reveals.
-- `app.js`: ONE rAF loop that runs only while the tilt settles or confetti flies; IO pauses the pass animations off-screen; `html.lite` (<=4 cores, <=4 GB, Save-Data) drops tilt, half the ghost passes and the image zooms; phones also skip the image zooms.
-- Measured (local, Playwright + CDP, Intel i5 laptop): CLS 0.000 (desktop and mobile); desktop 1440: 0 main-thread long tasks while scrolling, hero 60 fps, scroll 58 fps; mobile 390 @ 4x CPU, DPR 3: scroll long tasks median max ~75 ms (noisy, worst run 107 ms), hero 53 fps.
-- Weights: first screen ~196 KB (+ Google font), JS 18 KB (app.js 7 KB + form.js 9 KB), all images 0.58 MB, whole page < 1 MB.
-
-## Files
-- `index.html` all real content (readable without JS).
-- `style.css` tokens at the top; scenes A–F; phone rules; static/reduced-motion rules at the end.
-- `app.js` scenes, tilt, engraving, product drop, confetti (`window.bqBurst`), `window.bqDone` (date + confetti after 202).
-- `form.js` 3-step form, one POST, validation, honeypot, chips, sessionStorage draft, 202/400/429/network states, double-submit lock. Last step button = «Kartımı al».
-- `assets/`: wordmark(-white).svg, barcode.png, og.jpg (v2 image), scr-f07.webp (app screen), pol-sac/pol-dirnaq.webp, twenty-800/1400.webp, m-{sac,dirnaq,kirpik,barber,makiyaj,spa}.webp, day-{0800,1240,1800,2300}.webp. Sources: `artifacts/app-redesign-final-v2/img/` (same photos as the emails), re-encoded with cwebp (all ≤ 100 KB).
+## The screen
+- Headline «Salonunuza onlayn rezerv. İlk 20-dən biri olun.», one supporting line, the tag «Demo versiya · ilk 20 salonla başlayırıq», the holographic Qurucu Salon pass (19 faint passes fanned behind it), ONE input «Salonunuzun adı», ONE button «Kartımı hazırla», the note «5 qısa sual, 1 dəqiqə. Sonra komandamız sizə e-poçtla yazır.»
+- The button never scrolls. Each press engraves the answer on the pass (cover sweep with a bright nib + sheen + spring bounce, the pass tilts toward the viewer) and the next question slides in. The intro block folds away (FLIP) so the question takes the screen.
+- Steps: 1 Salonun adı → 2 «Sizinlə kim danışsın?» → 3 «Hansı nömrəyə zəng edək?» (tel) → 4 «Sizə hansı ünvana yazaq?» (email) → 5 «Salon harada yerləşir?» → 6 «İstəsəniz əlavə edin» (Instagram, time chips, message; `Keç` sends without them, `Göndər` sends with them) → «Kartınız hazırdır.» + confetti + HAZIR stamp + date + share button (system share sheet, else copies `https://getbooqi.tech/ilk-20/`).
+- The pass fills: salon name → contact name → phone hint (`050 ••• •• 67`) → e-mail hint (`l•••@salon.az`) → address small print.
+- Below the fold (optional, ≤ 0.65 viewport): three facts (zəngsiz rezerv; bir təqvim; «Gecikirəm» bildirişi), six category photos, footer (Şərtlər, Məxfilik, support@getbooqi.tech).
+- Controls: step button, Geri, Keç, 4 time chips, share. Links: 3 footer links. No nav.
+- Without JS: headline, pass, facts and «Kart üçün bizə yazın: support@getbooqi.tech» (mailto) instead of the form.
 
 ## Contract
-`POST /api/public/salon-interest` (same origin, JSON, `X-PLATFORM: WEB_BOO`): `{ salonName, contactName, phone, email, address, instagram?, preferredTime? (MORNING|AFTERNOON|EVENING|ANY), message?, source, website (honeypot, empty), locale }` -> 202 pass view; 400 `detail` ("field: message; ...") mapped to fields; 429 and network/5xx -> retry banner. `source` from `?src=` / `?utm=`, default `invite-2026-11`.
+`POST /api/public/salon-interest` (same origin, JSON, `X-PLATFORM: WEB_BOO`): `{ salonName, contactName, phone, email, address, instagram?, preferredTime? (MORNING|AFTERNOON|EVENING|ANY), message?, source, website (honeypot, empty), locale: "az" }`. 202 → done; 400 `detail` ("field: msg; …") or `errors` → jumps back to the step owning the first failing field; 429 / network → message + «Yenidən cəhd et» on the same button; double-submit lock; sessionStorage draft `ilk20-v5` restores the step and answers after a refresh. `source` from `?src=`/`?utm=`, default `invite-2026-11`.
+
+## Motion and performance
+- Only transform/opacity animate (exception: the 0.7 s wordmark stroke draw in the opening). One rAF loop (tilt + spring + confetti) that sleeps when still. Opening < 1.2 s, any key/tap ends it, the input is usable from the first frame.
+- Mobile/lite: no drifting light, no particles, 7 static ghost passes, no shimmer. `prefers-reduced-motion`: same steps, no animation.
+- Perf lessons: an SVG feTurbulence grain cost ~0.5 s per step (replaced by `assets/grain.png`, 4 KB); per-letter spans exploded the layer count (replaced by one cover sweep); `preserve-3d` + many shimmer layers made Layerize ~190 ms at 4x CPU.
+- Weights: first screen ~216 KB incl. Google font; JS 16 KB (`app.js`); CSS 22 KB; whole page ~0.6 MB.
+
+## Files
+`index.html`, `style.css`, `app.js`; `assets/`: wordmark.svg, wordmark-white.svg (unused, kept), barcode.png, grain.png, og.jpg (1200x630, v5 pass), m-{sac,dirnaq,kirpik,barber,makiyaj,spa}.webp.
 
 ## Deploy (lead)
-`business/outreach/deploy-outreach.sh landing`. Links to confirm live: `/legal/terms`, `/legal/privacy`, `mailto:support@getbooqi.tech`.
+`business/outreach/deploy-outreach.sh landing`. Links to confirm live: `/legal/terms`, `/legal/privacy`.
 
 ## Local test
 `python3 -m http.server 8731 --directory apps/landing`, open http://localhost:8731/ilk-20/, mock the endpoint with Playwright `page.route` (never post test leads to the live endpoint).
