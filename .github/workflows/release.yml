@@ -1,27 +1,260 @@
+# One button, three separate releases: android-v<version>, ios-v<version>, web-v<version>.
+# Trigger: Actions > Release > Run workflow (version), or push a tag v<version>.
+# Minutes: Linux 1x, macOS 10x (free plan 2000 min) - the iOS job is the expensive one.
 name: Release
 on:
   workflow_dispatch:
     inputs:
       version: { description: "Version (x.y.z)", required: true, default: "2.0.1" }
-      platforms: { description: "Comma list: android,ios,web", required: true, default: "android,web" }
-      abi: { description: "Android ABI: both | x86_64 | arm64-v8a", default: both }
+      abi: { description: "Android ABI: both | x86_64 (Ramus/emulator) | arm64-v8a (phones)", default: both }
+  push:
+    tags: ["v*"]
 concurrency: { group: release, cancel-in-progress: false }
 permissions: { contents: read }
+env:
+  VERSION: ${{ inputs.version || github.ref_name }}
 jobs:
   android:
-    if: contains(inputs.platforms, 'android')
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
     permissions: { contents: write }
-    uses: ./.github/workflows/_android.yml
-    with: { version: "${{ inputs.version }}", abi: "${{ inputs.abi }}", release: true }
-    secrets: inherit
-  web:
-    if: contains(inputs.platforms, 'web')
-    permissions: { contents: write }
-    uses: ./.github/workflows/_web.yml
-    with: { version: "${{ inputs.version }}", release: true }
+    env:
+      EXPO_PUBLIC_API_BASE: https://api.getbooqi.tech
+      EXPO_PUBLIC_USE_MOCKS: "false"
+      ABI_INPUT: ${{ inputs.abi || 'both' }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - run: echo "V=${VERSION#v}" >> "$GITHUB_ENV"
+      - name: Free disk space
+        run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/lib/android/sdk/ndk /opt/hostedtoolcache/CodeQL /usr/local/share/boost /usr/share/swift || true
+      - uses: actions/setup-node@v4
+        with: { node-version: 20, cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - name: Accept Android SDK licenses (SDK preinstalled, Gradle fetches the NDK)
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: hendrikmuhs/ccache-action@v1.2
+        with: { key: "ccache-${{ env.ABI_INPUT }}", max-size: 1G }
+      - uses: actions/cache@v4
+        with:
+          path: apps/mobile/android/app/.cxx
+          key: cxx-${{ env.ABI_INPUT }}-${{ hashFiles('package-lock.json') }}
+      - run: npm ci
+      - name: Set version (versionCode = 2000 + run number)
+        working-directory: apps/mobile
+        run: |
+          node -e '
+          const fs=require("fs");const j=JSON.parse(fs.readFileSync("app.json"));
+          j.expo.version=process.env.V; j.expo.android=j.expo.android||{};
+          j.expo.android.versionCode=2000+Number(process.env.GITHUB_RUN_NUMBER);
+          fs.writeFileSync("app.json",JSON.stringify(j,null,2));'
+      - name: Prebuild
+        working-directory: apps/mobile
+        run: npx expo prebuild --platform android --no-install --clean
+      - name: Gradle properties, ABI, signing
+        working-directory: apps/mobile/android
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          case "$ABI_INPUT" in x86_64|arm64-v8a) ARCH="$ABI_INPUT";; *) ARCH="arm64-v8a,x86_64";; esac
+          printf '%s\n' "reactNativeArchitectures=$ARCH" "org.gradle.parallel=true" "org.gradle.caching=true" \
+            "org.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g" >> gradle.properties
+          echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/release.keystore"
+          for k in ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do echo "$k=${!k}" >> "$GITHUB_ENV"; done
+          echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
+          ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/release.keystore" node ../scripts/inject-android-signing.js
+      - name: Assemble release
+        working-directory: apps/mobile/android
+        env: { CMAKE_C_COMPILER_LAUNCHER: ccache, CMAKE_CXX_COMPILER_LAUNCHER: ccache }
+        run: ./gradlew assembleRelease --no-daemon -x lintVitalRelease -x lintVitalAnalyzeRelease -x lintVitalReportRelease
+      - name: Checksum
+        working-directory: apps/mobile/android/app/build/outputs/apk/release
+        run: |
+          APK="booqi-customer-${V}-${ABI_INPUT}.apk"; mv "$(ls *.apk | head -1)" "$APK"
+          sha256sum "$APK" | tee "$APK.sha256"
+          echo "APK=$PWD/$APK" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: customer-new-app-staging-${{ env.V }}
+          path: ${{ env.APK }}*
+          retention-days: 14
+      - name: Firebase App Distribution (testers) - runs once FIREBASE_SERVICE_ACCOUNT_JSON secret exists
+        env: { SA: "${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}" }
+        run: |
+          [ -n "$SA" ] || { echo "FIREBASE_SERVICE_ACCOUNT_JSON not set - skipping Firebase distribution"; exit 0; }
+          printf '%s' "$SA" > "$RUNNER_TEMP/sa.json"
+          GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json" npx -y firebase-tools@14 appdistribution:distribute "$APK" \
+            --app 1:209520070443:android:115a38c4ace2c2b9757f6e --groups testers --release-notes "customer-new-app $V staging (GitHub Actions)"
+          rm -f "$RUNNER_TEMP/sa.json"
+      - name: GitHub Release android-v${{ env.V }}
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          PREV=$(git tag -l 'android-v*' --sort=-v:refname | grep -vx "android-v$V" | head -1 || true)
+          { echo "Android $V (staging). Signed with the new keystore: uninstall 2.0.0 first."; echo; echo "Changes (apps/mobile, packages/shared):";
+            git log ${PREV:+$PREV..}HEAD -n 40 --pretty='- %s (%h)' -- apps/mobile packages/shared; } > notes.md
+          gh release create "android-v$V" "$APK" "$APK.sha256" --target "$GITHUB_SHA" --title "Android $V" --notes-file notes.md --prerelease
+
   ios:
-    if: contains(inputs.platforms, 'ios')
+    # UNSIGNED simulator-only .app until the Apple Developer account is approved (set repo var IOS_SIGNING_READY=true after).
+    runs-on: macos-latest
+    timeout-minutes: 75
     permissions: { contents: write }
-    uses: ./.github/workflows/_ios.yml
-    with: { version: "${{ inputs.version }}", release: true }
-    secrets: inherit
+    env:
+      EXPO_PUBLIC_API_BASE: https://api.getbooqi.tech
+      EXPO_PUBLIC_USE_MOCKS: "false"
+      SIGNED: ${{ vars.IOS_SIGNING_READY == 'true' }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - run: echo "V=${VERSION#v}" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@v4
+        with: { node-version: 20, cache: npm }
+      - run: npm ci
+      - name: Set version (drop Firebase plist when unsigned, it is not in the repo)
+        working-directory: apps/mobile
+        run: |
+          node -e '
+          const fs=require("fs");const j=JSON.parse(fs.readFileSync("app.json"));
+          j.expo.version=process.env.V; j.expo.ios.buildNumber=process.env.GITHUB_RUN_NUMBER;
+          if(process.env.SIGNED!=="true") delete j.expo.ios.googleServicesFile;
+          fs.writeFileSync("app.json",JSON.stringify(j,null,2));'
+      - name: Firebase plist (signed only)
+        if: env.SIGNED == 'true'
+        working-directory: apps/mobile
+        env: { P: "${{ secrets.IOS_GOOGLE_SERVICE_INFO_PLIST_BASE64 }}" }
+        run: echo "$P" | base64 --decode > GoogleService-Info.plist
+      - name: Import certificate and provisioning profile (signed only)
+        if: env.SIGNED == 'true'
+        env:
+          CERT_P12: ${{ secrets.IOS_CERTIFICATE_P12_BASE64 }}
+          CERT_PW: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
+          PROFILE: ${{ secrets.IOS_PROVISIONING_PROFILE_BASE64 }}
+        run: |
+          KC="$RUNNER_TEMP/build.keychain"; KPW=$(uuidgen)
+          security create-keychain -p "$KPW" "$KC"; security set-keychain-settings -lut 3600 "$KC"
+          security unlock-keychain -p "$KPW" "$KC"; security list-keychains -d user -s "$KC" login.keychain
+          echo "$CERT_P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security import "$RUNNER_TEMP/cert.p12" -P "$CERT_PW" -A -t cert -f pkcs12 -k "$KC"
+          security set-key-partition-list -S apple-tool:,apple: -k "$KPW" "$KC" >/dev/null
+          mkdir -p ~/Library/MobileDevice/Provisioning\ Profiles
+          echo "$PROFILE" | base64 --decode > ~/Library/MobileDevice/Provisioning\ Profiles/booqi.mobileprovision
+      - name: Prebuild iOS
+        working-directory: apps/mobile
+        run: npx expo prebuild --platform ios --clean
+      - name: Build unsigned simulator app
+        if: env.SIGNED != 'true'
+        working-directory: apps/mobile/ios
+        run: |
+          WS=$(ls -d *.xcworkspace | head -1); SCHEME="${WS%.xcworkspace}"
+          xcodebuild -workspace "$WS" -scheme "$SCHEME" -configuration Release -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO ARCHS=arm64 ONLY_ACTIVE_ARCH=NO | tail -30
+          cd build/Build/Products/Release-iphonesimulator
+          ZIP="$GITHUB_WORKSPACE/booqi-ios-simulator-UNSIGNED-$V.zip"
+          ditto -c -k --sequesterRsrc --keepParent "$(ls -d *.app | head -1)" "$ZIP"
+          cd "$GITHUB_WORKSPACE" && shasum -a 256 "$(basename "$ZIP")" | tee "$(basename "$ZIP").sha256"
+          echo "IOS_FILES=booqi-ios-simulator-UNSIGNED-$V.zip booqi-ios-simulator-UNSIGNED-$V.zip.sha256" >> "$GITHUB_ENV"
+          echo "IOS_NOTE=Simulator-only, UNSIGNED. Not installable on devices; a signed IPA waits for Apple Developer approval." >> "$GITHUB_ENV"
+      - name: Archive, export IPA, upload to TestFlight (signed only)
+        if: env.SIGNED == 'true'
+        working-directory: apps/mobile/ios
+        env:
+          TEAM: ${{ secrets.IOS_TEAM_ID }}
+          PROFILE_NAME: ${{ secrets.IOS_PROVISIONING_PROFILE_NAME }}
+          KEY_B64: ${{ secrets.APPSTORE_API_KEY_P8_BASE64 }}
+          KEY_ID: ${{ secrets.APPSTORE_API_KEY_ID }}
+          ISSUER: ${{ secrets.APPSTORE_API_ISSUER_ID }}
+        run: |
+          WS=$(ls -d *.xcworkspace | head -1); SCHEME="${WS%.xcworkspace}"
+          xcodebuild -workspace "$WS" -scheme "$SCHEME" -configuration Release -archivePath build/app.xcarchive \
+            DEVELOPMENT_TEAM="$TEAM" CODE_SIGN_STYLE=Manual PROVISIONING_PROFILE_SPECIFIER="$PROFILE_NAME" archive | tail -20
+          printf '%s\n' '<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict>' \
+            '<key>method</key><string>app-store</string><key>teamID</key><string>'"$TEAM"'</string><key>signingStyle</key><string>manual</string>' \
+            '<key>provisioningProfiles</key><dict><key>az.booqi.app</key><string>'"$PROFILE_NAME"'</string></dict></dict></plist>' > build/ExportOptions.plist
+          xcodebuild -exportArchive -archivePath build/app.xcarchive -exportOptionsPlist build/ExportOptions.plist -exportPath build/ipa
+          mkdir -p ~/.appstoreconnect/private_keys; echo "$KEY_B64" | base64 --decode > ~/.appstoreconnect/private_keys/AuthKey_${KEY_ID}.p8
+          xcrun altool --upload-app -f build/ipa/*.ipa -t ios --apiKey "$KEY_ID" --apiIssuer "$ISSUER"
+          IPA="booqi-ios-$V.ipa"; cp build/ipa/*.ipa "$GITHUB_WORKSPACE/$IPA"; cd "$GITHUB_WORKSPACE"; shasum -a 256 "$IPA" > "$IPA.sha256"
+          echo "IOS_FILES=$IPA $IPA.sha256" >> "$GITHUB_ENV"; echo "IOS_NOTE=Signed IPA, uploaded to TestFlight." >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: booqi-ios-${{ env.V }}
+          path: |
+            booqi-ios-*
+          retention-days: 14
+      - name: GitHub Release ios-v${{ env.V }}
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          PREV=$(git tag -l 'ios-v*' --sort=-v:refname | grep -vx "ios-v$V" | head -1 || true)
+          { echo "iOS $V. $IOS_NOTE"; echo; echo "Changes (apps/mobile, packages/shared):";
+            git log ${PREV:+$PREV..}HEAD -n 40 --pretty='- %s (%h)' -- apps/mobile packages/shared; } > notes.md
+          gh release create "ios-v$V" $IOS_FILES --target "$GITHUB_SHA" --title "iOS $V" --notes-file notes.md --prerelease
+
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - run: echo "V=${VERSION#v}" >> "$GITHUB_ENV"
+      - uses: docker/setup-buildx-action@v3
+      - name: Build Docker image (standalone Next.js server)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile.web
+          build-args: |
+            NEXT_PUBLIC_API_BASE=https://new-app.getbooqi.tech
+            NEXT_PUBLIC_SITE_URL=https://new-app.getbooqi.tech
+            NEXT_PUBLIC_CURRENCY=AZN
+            NEXT_PUBLIC_USE_MOCKS=false
+            NEXT_PUBLIC_SENTRY_RELEASE=${{ env.V }}
+          tags: booqi-web:${{ env.V }}
+          load: true
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Tarballs and checksums
+        run: |
+          docker save "booqi-web:$V" | gzip > "booqi-web-$V.image.tar.gz"
+          CID=$(docker create "booqi-web:$V"); docker cp "$CID:/app" web-app; docker rm "$CID" >/dev/null
+          tar -czf "booqi-web-$V.standalone.tar.gz" -C web-app .
+          sha256sum booqi-web-*.tar.gz | tee SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: booqi-web-${{ env.V }}
+          path: |
+            booqi-web-*.tar.gz
+            SHA256SUMS
+          retention-days: 14
+      - name: GitHub Release web-v${{ env.V }}
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          PREV=$(git tag -l 'web-v*' --sort=-v:refname | grep -vx "web-v$V" | head -1 || true)
+          { echo "Web $V (deployed to the staging VPS new-app.getbooqi.tech by this run)."; echo; echo "Changes (apps/web, packages/shared):";
+            git log ${PREV:+$PREV..}HEAD -n 40 --pretty='- %s (%h)' -- apps/web packages/shared Dockerfile.web; } > notes.md
+          gh release create "web-v$V" booqi-web-*.tar.gz SHA256SUMS --target "$GITHUB_SHA" --title "Web $V" --notes-file notes.md --prerelease
+      - name: Deploy to staging (forced-command SSH key; STAGING ONLY) and verify
+        env:
+          KEY: ${{ secrets.STAGING_SSH_KEY }}
+          HOST: ${{ secrets.STAGING_HOST }}
+          SUSER: ${{ secrets.STAGING_USER }}
+          KNOWN: ${{ secrets.STAGING_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh; printf '%s\n' "$KEY" > ~/.ssh/ci; chmod 600 ~/.ssh/ci; printf '%s\n' "$KNOWN" > ~/.ssh/known_hosts
+          S="ssh -i $HOME/.ssh/ci -o IdentitiesOnly=yes -o BatchMode=yes $SUSER@$HOST"
+          SHA=${GITHUB_SHA::12}; TS=$(date -u +%Y%m%d%H%M%S)
+          git archive --format=tar HEAD | $S "upload $SHA $TS"
+          ST=$($S status | tee /dev/stderr)
+          ok=1
+          echo "$ST" | grep -E '^newweb' | grep -q "$SHA" || { echo "newweb is not on $SHA"; ok=0; }
+          for p in / /search /feed; do
+            c=$(curl -s -o /dev/null -L -w '%{http_code}' --max-time 30 "https://new-app.getbooqi.tech$p"); echo "GET $p -> $c"
+            [ "$c" = 200 ] || ok=0
+          done
+          if [ "$ok" != 1 ]; then echo "verification failed - rolling back"; $S rollback; exit 1; fi
+          echo "live: newweb $SHA"
