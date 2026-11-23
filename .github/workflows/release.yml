@@ -111,7 +111,7 @@ jobs:
           echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/release.keystore"
           for k in ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do echo "$k=${!k}" >> "$GITHUB_ENV"; done
           echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
-          ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/release.keystore" node ../scripts/inject-android-signing.js
+          (cd .. && ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/release.keystore" node scripts/inject-android-signing.js)
       - name: Assemble release
         working-directory: apps/mobile/android
         env: { CMAKE_C_COMPILER_LAUNCHER: ccache, CMAKE_CXX_COMPILER_LAUNCHER: ccache }
