@@ -18,13 +18,13 @@ export default function Gifts() {
   const { t } = useTheme(); const { t: tr } = useI18n(); const s = useSession();
   const w = useLoad(A.wallet);
   const [code, setCode] = useState(''); const [m, setM] = useState<{ ok: boolean; t: string } | null>(null);
-  if (!s) return <SignedOut title={tr('acGiftTitle')} />;
+  if (!s) return <SignedOut title={tr('acGiftTitle')} icon="gift" h={tr('acSoGiftH')} p={tr('acSoGiftS')} />;
   const claim = async () => { try { await A.claimGift(s.token, code.trim()); setCode(''); setM({ ok: true, t: tr('acGiftAdded') }); w.reload(); } catch { setM({ ok: false, t: tr('error') }); } };
   const cards = w.d?.giftCards ?? [];
   return (
     <Page title={tr('acGiftTitle')} sub={tr('acGiftSub')}>
       {w.loading ? <Skeleton w="100%" h={216} r={20} /> : w.err ? <Empty icon="gift" title={tr('acLoadFail')} cta={tr('acRetry')} onCta={w.reload} />
-        : cards.length === 0 ? <Empty icon="gift" title={tr('acGiftEmpty')} text={tr('acGiftEmptyS')} />
+        : cards.length === 0 ? <Empty icon="gift" title={tr('acGiftEmpty')} text={tr('acGiftEmptyS')} cta={tr('acGiftBuy')} onCta={() => router.push('/account/gift-buy' as any)} />
         : cards.map((g, i) => (
           <View key={g.code} style={[{ height: i === 0 ? 216 : 150, borderRadius: 20, overflow: 'hidden', marginTop: i ? 12 : 4 }, photoShadow as any]}>
             <Photo uri={null} name={g.businessName ?? 'booqi'} style={{ position: 'absolute', inset: 0 }} />

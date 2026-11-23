@@ -28,7 +28,7 @@ export default function Messages() {
   const [rows, setRows] = useState<A.Conversation[] | null | 'err'>(null); const [q, setQ] = useState(''); const [ref, setRef] = useState(false);
   const load = useCallback(() => { if (!s?.token) return Promise.resolve(); return A.msg.list(s.token).then(setRows).catch(() => setRows('err')); }, [s?.token]);
   useFocusEffect(useCallback(() => { load(); }, [load]));
-  if (!s) return <SignedOut title={tr('acMsgTitle')} />;
+  if (!s) return <SignedOut title={tr('acMsgTitle')} icon="chat" h={tr('acSoMsgH')} p={tr('acSoMsgS')} />;
   const list = Array.isArray(rows) ? rows.filter((r) => r.salonName.toLowerCase().includes(q.trim().toLowerCase())) : [];
   return (
     <View style={{ flex: 1, backgroundColor: t.canvas, paddingTop: ins.top }}>

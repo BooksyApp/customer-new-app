@@ -1,7 +1,7 @@
 import { useDockInset } from '@/lib/dock';
 import { setNavBadges } from '@/lib/nav-badges';
 import React, { useEffect, useMemo, useState } from 'react';
-import { Linking, RefreshControl, View } from 'react-native';
+import { Linking, RefreshControl, ScrollView, View } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import { Pressable } from '@/components/Pressable';
 import { Text } from '@/components/Text';
@@ -12,10 +12,10 @@ import { useTheme } from '@/theme/ThemeContext';
 import { useI18n } from '@/i18n';
 import { Icon } from '@/components/Icon';
 import * as Location from 'expo-location';
-import { Button, Photo, Ring, Skeleton } from '@/components/ui';
+import { Button, MeshBg, Photo, Ring, Skeleton } from '@/components/ui';
 import { dateLabel, fill, fmtPrice, isoDate, monthName, parseIso } from '@/components/booking-ui';
 import { bookingEta, listBookings, salonProfile, type Booking, type BookingEta } from '@/lib/api-booking';
-import { getSession, onSession } from '@/lib/session';
+import { getSession, isSessionReady, loadSession, onSession } from '@/lib/session';
 import { api, type Salon } from '@/lib/api';
 import { font } from '@/theme/tokens';
 
@@ -24,29 +24,34 @@ type Filter = 'all' | 'done' | 'cancelled';
 const isCancelled = (b: Booking) => b.status.toUpperCase().includes('CANCEL');
 const isPast = (b: Booking, today: string) => !isCancelled(b) && (b.status.toUpperCase() === 'COMPLETED' || b.date < today);
 const byTime = (a: Booking, b: Booking) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`);
+const isOffline = (e: unknown) => e instanceof TypeError || /network|failed to fetch|offline/i.test(String((e as any)?.message ?? ''));
 const daysUntil = (iso: string, today: Date) => Math.round((parseIso(iso).getTime() - today.getTime()) / 86400000);
 
-/** F11 (upcoming), F22 (meeting day), F23 and F24 (past and cancelled), F25 (empty). */
+/** F11 (upcoming), F22 (meeting day), F23/F24 (past, cancelled), F70 (guest), F72 (no bookings), F74 (upcoming empty), F76 (past empty), F78 (loading), F80 (error), F82 (offline). */
 export default function Bookings() {
   const { t } = useTheme(); const { t: tr } = useI18n(); const ins = useSafeAreaInsets(); const dockPad = useDockInset();
   const [sess, setSess] = useState(getSession());
-  const [rows, setRows] = useState<Booking[] | null | 'error'>(null);
+  const [ready, setReady] = useState(isSessionReady());
+  const [rows, setRows] = useState<Booking[] | null>(null);
+  const [fail, setFail] = useState<null | 'offline' | 'error'>(null);
+  const [pulling, setPulling] = useState(false);
   const [tab, setTab] = useState<Tab>('upcoming');
   const [filter, setFilter] = useState<Filter>('all');
-  useEffect(() => onSession(setSess), []);
+  useEffect(() => { setReady(isSessionReady()); return onSession((x) => { setSess(x); setReady(isSessionReady()); }); }, []);
 
   const load = () => {
-    if (!sess?.token) return;
-    setRows(null);
-    listBookings(sess.token).then(setRows).catch(() => setRows('error'));
+    if (!sess?.token) return Promise.resolve();
+    setFail(null);
+    return listBookings(sess.token).then(setRows).catch((e) => setFail(isOffline(e) ? 'offline' : 'error'));
   };
-  useEffect(load, [sess?.token]); // eslint-disable-line react-hooks/exhaustive-deps
+  const pull = () => { setPulling(true); void load().finally(() => setPulling(false)); };
+  useEffect(() => { setRows(null); void load(); }, [sess?.token]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const today = useMemo(() => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; }, []);
   const todayIso = isoDate(today);
-  const list = Array.isArray(rows) ? rows : [];
+  const list = rows ?? [];
   const upcoming = useMemo(() => list.filter((b) => !isCancelled(b) && !isPast(b, todayIso)).sort(byTime), [list, todayIso]);
-  useEffect(() => { if (Array.isArray(rows)) setNavBadges({ bookings: upcoming.length }); }, [rows, upcoming.length]);
+  useEffect(() => { if (rows) setNavBadges({ bookings: upcoming.length }); }, [rows, upcoming.length]);
   const past = useMemo(() => list.filter((b) => isCancelled(b) || isPast(b, todayIso)).sort((a, b) => byTime(b, a)), [list, todayIso]);
   const pastShown = past.filter((b) => filter === 'all' || (filter === 'cancelled' ? isCancelled(b) : !isCancelled(b)));
   const next = upcoming[0];
@@ -74,23 +79,19 @@ export default function Bookings() {
     : eta.travelMinutes != null ? fill(tr('bkLeaveIn'), { n: String(Math.max(0, eta.minutesUntilStart - eta.travelMinutes)) })
     : eta.minutesUntilStart > 0 ? fill(tr('bkMinutesLeft'), { n: String(eta.minutesUntilStart) }) : null;
 
-  if (!sess) {
-    return (
-      <View style={{ flex: 1, backgroundColor: t.canvas, paddingTop: ins.top + 10, paddingHorizontal: 16 }}>
-        <Text style={{ fontFamily: font.x, fontSize: 30, letterSpacing: -1, color: t.ink, paddingVertical: 8 }}>{tr('tabBookings')}</Text>
-        <View style={{ flex: 1, justifyContent: 'center', gap: 14 }}>
-          <Text style={{ fontFamily: font.x, fontSize: 22, color: t.ink }}>{tr('bkGuestTitle')}</Text>
-          <Text style={{ fontFamily: font.s, fontSize: 14.5, lineHeight: 20, color: t.muted }}>{tr('bkGuestText')}</Text>
-          <Button label={tr('signIn')} onPress={() => router.push('/auth' as any)} style={{ width: '100%' }} />
-        </View>
-      </View>
-    );
-  }
+  if (!sess) return ready ? <Guest dockPad={dockPad} top={ins.top} /> : (
+    <View style={{ flex: 1, backgroundColor: t.canvas, paddingTop: ins.top + 10, paddingHorizontal: 16 }}>
+      <Text style={{ fontFamily: font.x, fontSize: 30, letterSpacing: -1, color: t.ink, paddingVertical: 8 }}>{tr('tabBookings')}</Text>
+      <SkeletonCards />
+    </View>
+  );
 
   const laterRows = upcoming.slice(nextIsToday ? 0 : 1);
-  const ready = rows !== null && rows !== 'error' && list.length > 0;
+  const hasData = rows !== null && list.length > 0;
+  const lastVisit = past.find((b) => !isCancelled(b));
+  const cardBg = t.dark ? '#2a2340' : t.ink;
   type Item = { id: string; kind: 'row' | 'past'; b: Booking; month: string | null };
-  const items: Item[] = !ready ? [] : tab === 'upcoming' ? laterRows.map((b) => ({ id: b.id, kind: 'row' as const, b, month: null }))
+  const items: Item[] = !hasData ? [] : tab === 'upcoming' ? laterRows.map((b) => ({ id: b.id, kind: 'row' as const, b, month: null }))
     : pastShown.map((b, i) => { const m = monthName(parseIso(b.date)); return { id: b.id, kind: 'past' as const, b, month: i === 0 || monthName(parseIso(pastShown[i - 1].date)) !== m ? m : null }; });
   const header = (
     <>
@@ -100,25 +101,25 @@ export default function Bookings() {
           const on = tab === k;
           return (
             <Pressable key={k} onPress={() => setTab(k)} accessibilityRole="tab" accessibilityState={{ selected: on }} style={{ flex: 1, height: 38, borderRadius: 999, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? t.surface : 'transparent' }}>
-              <Text style={{ fontFamily: font.b, fontSize: 14, color: on ? t.ink : t.muted }}>{k === 'upcoming' ? `${tr('bkTabUpcoming')} · ${upcoming.length}` : tr('bkTabPast')}</Text>
+              <Text style={{ fontFamily: font.b, fontSize: 14, color: on ? t.ink : t.muted }}>{k === 'upcoming' ? (rows ? `${tr('bkTabUpcoming')} · ${upcoming.length}` : tr('bkTabUpcoming')) : tr('bkTabPast')}</Text>
             </Pressable>
           );
         })}
       </View>
 
-      {rows === null ? (
-        <View style={{ marginTop: 16, gap: 12 }}><Skeleton w="100%" h={200} r={28} /><Skeleton w="100%" h={70} r={22} /></View>
-      ) : rows === 'error' ? (
-        <View style={{ marginTop: 24, gap: 12 }}>
-          <Text style={{ fontFamily: font.s, fontSize: 14, color: t.gink }}>{tr('error')}</Text>
-          <Button kind="outline" label={tr('bkRetry')} onPress={load} style={{ alignSelf: 'flex-start' }} />
-        </View>
+      {rows !== null && fail && <StaleBanner kind={fail} onRetry={load} />}
+      {rows === null && !fail ? (
+        <SkeletonCards />
+      ) : rows === null ? (
+        <ErrorBlock kind={fail!} onRetry={load} />
       ) : list.length === 0 ? (
         <Empty />
+      ) : tab === 'upcoming' && upcoming.length === 0 ? (
+        <UpcomingEmpty last={lastVisit} />
       ) : tab === 'upcoming' ? (
         <View style={{ marginTop: 16, gap: 10 }}>
           {next && nextIsToday && (
-            <View style={{ borderRadius: 24, backgroundColor: t.ink, padding: 18, gap: 8 }}>
+            <View style={{ borderRadius: 24, backgroundColor: cardBg, padding: 18, gap: 8 }}>
               <View style={{ position: 'absolute', right: 14, top: 14 }}>
                 <Ring size={46} uri={staffAvatar} name={next.staffName ?? next.salonName} />
               </View>
@@ -142,8 +143,11 @@ export default function Bookings() {
             </View>
           )}
           {next && !nextIsToday && <NextCard b={next} days={daysUntil(next.date, today)} />}
+          {fail === 'offline' && <Text style={{ fontFamily: font.s, fontSize: 13.5, lineHeight: 19, color: t.muted, textAlign: 'center', marginTop: 8 }}>{tr('bkOfflineS')}</Text>}
           {upcoming.slice(nextIsToday ? 0 : 1).length > 0 && <Text style={{ fontFamily: font.b, fontSize: 16, color: t.ink, marginTop: 10 }}>{tr('bkLater')}</Text>}
         </View>
+      ) : past.length === 0 ? (
+        <PastEmpty />
       ) : (
         <View style={{ marginTop: 16 }}>
           <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
@@ -163,6 +167,8 @@ export default function Bookings() {
     </>
   );
   return (
+    <View style={{ flex: 1, backgroundColor: t.canvas }}>
+    <MeshBg height={300} />
     <FlashList
       data={items}
       keyExtractor={(it) => it.id}
@@ -174,19 +180,20 @@ export default function Bookings() {
           <PastCard b={item.b} />
         </View>
       )}
-      refreshControl={<RefreshControl refreshing={rows === null && !!sess?.token} onRefresh={load} tintColor={t.violet} colors={[t.violet]} />}
+      refreshControl={<RefreshControl refreshing={pulling} onRefresh={pull} tintColor={t.violet} colors={[t.violet]} />}
       showsVerticalScrollIndicator={false}
       overScrollMode="never"
-      style={{ flex: 1, backgroundColor: t.canvas }}
+      style={{ flex: 1 }}
       contentContainerStyle={{ paddingTop: ins.top + 10, paddingHorizontal: 16, paddingBottom: dockPad }}
     />
+    </View>
   );
 }
 
 function NextCard({ b, days }: { b: Booking; days: number }) {
   const { t } = useTheme(); const { t: tr } = useI18n();
   return (
-    <View style={{ borderRadius: 24, backgroundColor: t.ink, padding: 18, marginTop: 6 }}>
+    <View style={{ borderRadius: 24, backgroundColor: t.dark ? '#2a2340' : t.ink, padding: 18, marginTop: 6 }}>
       <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
         <Text style={{ fontFamily: font.x, fontSize: 40, color: '#fff', letterSpacing: -1 }}>{`${days} ${tr('bkDaysUnit')}`}</Text>
         <Text style={{ fontFamily: font.s, fontSize: 15, color: '#cfc7e6' }}>{tr('bkLeft')}</Text>
@@ -250,38 +257,192 @@ const PastCard = React.memo(function PastCard({ b }: { b: Booking }) {
   );
 });
 
-/** F25 / W19: a fan of real salon photos (brand gradients when none), a headline, text and two CTAs. No stock images, no fake rows. */
-function Empty() {
-  const { t } = useTheme(); const { t: tr } = useI18n();
+/** Open-now salons for the rails (api.showcase, no invented data). */
+function useOpenNow() {
   const [salons, setSalons] = useState<Salon[]>([]);
   useEffect(() => { api.showcase(6).then(setSalons).catch(() => {}); }, []);
-  const open = salons.filter((x) => x.openNow === true).slice(0, 3);
+  return salons;
+}
+
+function OpenNowRail({ salons }: { salons: Salon[] }) {
+  const { t } = useTheme(); const { t: tr } = useI18n();
+  const open = salons.filter((x) => x.openNow === true).slice(0, 5);
+  if (open.length === 0) return null;
+  return (
+    <View style={{ marginTop: 18 }}>
+      <Text style={{ fontFamily: font.x, fontSize: 17, color: t.ink, marginBottom: 10 }}>{tr('hOpenNow')}</Text>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -16 }} contentContainerStyle={{ paddingHorizontal: 16, gap: 10 }}>
+        {open.map((x) => (
+          <Pressable key={x.id} onPress={() => router.push({ pathname: '/salon/[id]', params: { id: x.id } } as any)} accessibilityRole="button" accessibilityLabel={x.name} style={{ width: 132, height: 112, borderRadius: 16, overflow: 'hidden', backgroundColor: t.fill2 }}>
+            <Photo uri={x.photos[0] ?? x.coverImageUrl} name={x.name} category={x.category} w={264} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }} />
+            <LinearGradient colors={['rgba(29,23,48,0)', 'rgba(29,23,48,.78)']} locations={[0.35, 1]} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }} />
+            <View style={{ position: 'absolute', left: 8, top: 8, height: 22, paddingHorizontal: 8, borderRadius: 11, backgroundColor: 'rgba(255,255,255,.92)', justifyContent: 'center' }}>
+              <Text style={{ fontFamily: font.b, fontSize: 10.5, color: '#12704b' }}>{tr('bkOpenTag')}</Text>
+            </View>
+            <View style={{ position: 'absolute', left: 10, right: 10, bottom: 9 }}>
+              <Text numberOfLines={1} style={{ fontFamily: font.b, fontSize: 14, color: '#fff' }}>{x.name}</Text>
+              <Text numberOfLines={1} style={{ fontFamily: font.s, fontSize: 11.5, color: '#fff' }}>{x.city ?? ''}</Text>
+            </View>
+          </Pressable>))}
+      </ScrollView>
+    </View>
+  );
+}
+
+/** F72 / W19: a fan of real salon photos (brand gradients when none), a headline, two CTAs, an open-now rail and a first-booking nudge. */
+function Empty() {
+  const { t } = useTheme(); const { t: tr } = useI18n();
+  const salons = useOpenNow();
   const fan = [0, 1, 2].map((i) => salons[i] ?? null);
   const names = ['booqi', 'salon', 'look'];
   return (
     <View style={{ marginTop: 6 }}>
-      <View style={{ height: 250 }}>
-        <Tile left={24} top={24} w={118} h={150} rotate="-7deg" s={fan[0]} name={names[0]} />
-        <Tile left={128} top={6} w={120} h={160} rotate="3deg" z={2} s={fan[1]} name={names[1]} />
-        <Tile left={232} top={34} w={108} h={140} rotate="8deg" s={fan[2]} name={names[2]} />
-        <View style={{ position: 'absolute', left: 0, right: 0, top: 186, alignItems: 'center' }}>
-          <Text style={{ fontFamily: font.b, fontSize: 22, letterSpacing: -0.4, color: t.ink }}>{tr('bkEmptyTitle')}</Text>
-          <Text style={{ fontFamily: font.s, fontSize: 14, color: t.muted, textAlign: 'center', marginTop: 2 }}>{tr('bkEmptyText')}</Text>
+      <View style={{ height: 172 }}>
+        <Tile left={30} top={22} w={100} h={128} rotate="-7deg" s={fan[0]} name={names[0]} />
+        <Tile left={130} top={6} w={104} h={138} rotate="3deg" z={2} s={fan[1]} name={names[1]} />
+        <Tile left={236} top={28} w={92} h={118} rotate="8deg" s={fan[2]} name={names[2]} />
+      </View>
+      <View style={{ alignItems: 'center', marginTop: 4 }}>
+        <Text style={{ fontFamily: font.x, fontSize: 22, letterSpacing: -0.4, color: t.ink }}>{tr('bkEmptyTitle')}</Text>
+        <Text style={{ fontFamily: font.s, fontSize: 14.5, color: t.muted, textAlign: 'center', marginTop: 4 }}>{tr('bkEmptyText')}</Text>
+      </View>
+      <View style={{ flexDirection: 'row', gap: 8, marginTop: 14 }}>
+        <Button label={tr('bkDiscover')} onPress={() => router.navigate('/search')} style={{ flex: 1.15, paddingHorizontal: 14 }} />
+        <Button kind="outline" label={tr('bkSeeLooks')} onPress={() => router.navigate('/looks')} style={{ flex: 1, paddingHorizontal: 14 }} />
+      </View>
+      <OpenNowRail salons={salons} />
+      <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center', marginTop: 14, padding: 12, borderRadius: 18, backgroundColor: t.vsoft }}>
+        <View style={{ width: 34, height: 34, borderRadius: 12, backgroundColor: t.surface, alignItems: 'center', justifyContent: 'center' }}><Icon name="check" size={18} color={t.vtext} /></View>
+        <View style={{ flex: 1 }}>
+          <Text style={{ fontFamily: font.b, fontSize: 14, color: t.ink }}>{tr('bkNudgeT')}</Text>
+          <Text style={{ fontFamily: font.s, fontSize: 12.5, lineHeight: 17, color: t.muted }}>{tr('bkNudgeS')}</Text>
         </View>
       </View>
-      <Button label={tr('bkDiscover')} onPress={() => router.navigate('/search')} style={{ width: '100%', marginTop: 8 }} />
-      <Button kind="outline" label={tr('tabHome')} onPress={() => router.navigate('/')} style={{ width: '100%', marginTop: 10 }} />
-      <Button kind="soft" label={tr('bkSeeLooks')} onPress={() => router.navigate('/looks')} style={{ width: '100%', marginTop: 10 }} />
-      {open.length > 0 && (
-        <View style={{ marginTop: 24, gap: 10 }}>
-          <Text style={{ fontFamily: font.x, fontSize: 18, color: t.ink }}>{tr('hOpenNow')}</Text>
-          {open.map((x) => (
-            <Pressable key={x.id} onPress={() => router.push({ pathname: '/salon/[id]', params: { id: x.id } } as any)} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, borderRadius: 18, backgroundColor: t.surface }}>
-              <Photo uri={x.photos[0] ?? x.coverImageUrl} name={x.name} category={x.category} w={96} style={{ width: 48, height: 48, borderRadius: 24 }} />
-              <View style={{ flex: 1 }}><Text numberOfLines={1} style={{ fontFamily: font.b, fontSize: 15, color: t.ink }}>{x.name}</Text><Text numberOfLines={1} style={{ fontFamily: font.s, fontSize: 12.5, color: t.muted }}>{x.city ?? ''}</Text></View>
-            </Pressable>))}
-        </View>
+    </View>
+  );
+}
+
+function InfoCard({ icon, title, text }: { icon: string; title: string; text: string }) {
+  const { t } = useTheme();
+  return (
+    <View style={{ flexDirection: 'row', gap: 14, alignItems: 'center', marginTop: 16, padding: 16, borderRadius: 22, backgroundColor: t.surface, borderWidth: 1, borderColor: t.line }}>
+      <View style={{ width: 48, height: 48, borderRadius: 16, backgroundColor: t.vsoft, alignItems: 'center', justifyContent: 'center' }}><Icon name={icon} size={24} color={t.vtext} /></View>
+      <View style={{ flex: 1 }}>
+        <Text style={{ fontFamily: font.x, fontSize: 16, color: t.ink }}>{title}</Text>
+        <Text style={{ fontFamily: font.s, fontSize: 13.5, lineHeight: 18, color: t.muted }}>{text}</Text>
+      </View>
+    </View>
+  );
+}
+
+/** F74: the upcoming tab is empty but there are past visits: a compact card, a rebook row for the last salon, discover, open-now. */
+function UpcomingEmpty({ last }: { last?: Booking }) {
+  const { t } = useTheme(); const { t: tr } = useI18n();
+  const salons = useOpenNow();
+  return (
+    <View>
+      <InfoCard icon="cal" title={tr('bkUpEmptyT')} text={tr('bkUpEmptyS')} />
+      {last && (
+        <>
+          <Text style={{ fontFamily: font.x, fontSize: 17, color: t.ink, marginTop: 20, marginBottom: 10 }}>{tr('bkRebookH')}</Text>
+          <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center', padding: 10, borderRadius: 22, backgroundColor: t.surface, borderWidth: 1, borderColor: t.line }}>
+            <Photo uri={last.coverUrl} name={last.salonName} w={160} style={{ width: 52, height: 52, borderRadius: 16 }} />
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text numberOfLines={1} style={{ fontFamily: font.b, fontSize: 14.5, color: t.ink }}>{last.salonName}</Text>
+              <Text numberOfLines={2} style={{ fontFamily: font.s, fontSize: 12.5, lineHeight: 16, color: t.muted }}>{`${fill(tr('bkLastVisit'), { d: dateLabel(last.date) })} · ${last.serviceName}`}</Text>
+            </View>
+            <Button kind="soft" size="md" label={tr('bkRebookBtn')} onPress={() => router.push(`/book/${last.salonId}` as any)} />
+          </View>
+        </>
       )}
+      <Button kind="outline" label={tr('bkDiscover')} onPress={() => router.navigate('/search')} style={{ width: '100%', marginTop: 14 }} />
+      <OpenNowRail salons={salons} />
+    </View>
+  );
+}
+
+/** F76: no past visits yet. Short text only. */
+function PastEmpty() {
+  const { t: tr } = useI18n();
+  return <InfoCard icon="clock" title={tr('bkPastEmptyT')} text={tr('bkPastEmptyS')} />;
+}
+
+/** F78: same sizes as the real cards (200 and 70, r 28 and 22) so nothing jumps. */
+function SkeletonCards() {
+  return <View style={{ marginTop: 16, gap: 12 }}><Skeleton w="100%" h={200} r={28} /><Skeleton w="100%" h={70} r={22} /><Skeleton w="100%" h={70} r={22} style={{ opacity: 0.7 }} /></View>;
+}
+
+/** F80 error / F82 offline, when there is nothing to show yet. */
+function ErrorBlock({ kind, onRetry }: { kind: 'offline' | 'error'; onRetry: () => void }) {
+  const { t } = useTheme(); const { t: tr } = useI18n();
+  return (
+    <View style={{ alignItems: 'center', marginTop: 70, paddingHorizontal: 18 }}>
+      <View style={{ width: 72, height: 72, borderRadius: 36, backgroundColor: t.vsoft, alignItems: 'center', justifyContent: 'center' }}><Icon name={kind === 'offline' ? 'wifioff' : 'refresh'} size={30} color={t.vtext} /></View>
+      <Text style={{ fontFamily: font.x, fontSize: 22, letterSpacing: -0.4, color: t.ink, marginTop: 18, textAlign: 'center' }}>{kind === 'offline' ? tr('bkOffline') : tr('bkErrT')}</Text>
+      <Text style={{ fontFamily: font.s, fontSize: 14.5, lineHeight: 20, color: t.muted, textAlign: 'center', marginTop: 6 }}>{kind === 'offline' ? tr('bkOfflineS') : tr('bkErrS')}</Text>
+      <Button label={tr('bkRetry')} onPress={onRetry} style={{ marginTop: 20, paddingHorizontal: 28 }} />
+      <Text style={{ fontFamily: font.s, fontSize: 12.5, color: t.muted, textAlign: 'center', marginTop: 14 }}>{tr('bkPullHint')}</Text>
+    </View>
+  );
+}
+
+/** F82: last loaded data stays on screen; a pill says why it may be stale. */
+function StaleBanner({ kind, onRetry }: { kind: 'offline' | 'error'; onRetry: () => void }) {
+  const { t } = useTheme(); const { t: tr } = useI18n();
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, height: 40, paddingHorizontal: 14, borderRadius: 999, backgroundColor: t.dark ? '#2a2340' : t.ink, marginTop: 8 }}>
+      <Icon name={kind === 'offline' ? 'wifioff' : 'refresh'} size={18} color="#ffc2cf" />
+      <Text style={{ flex: 1, fontFamily: font.b, fontSize: 13, color: '#fff' }}>{kind === 'offline' ? tr('bkOffline') : tr('bkErrT')}</Text>
+      <Pressable onPress={onRetry} accessibilityRole="button" hitSlop={8}><Text style={{ fontFamily: font.b, fontSize: 13, color: '#cdbfff' }}>{tr('bkRetry')}</Text></Pressable>
+    </View>
+  );
+}
+
+/** F70: signed out. No list, no private API call: a ghost preview of the next-visit card, three benefits, sign in (returns here), sign up, browse. */
+function Guest({ dockPad, top }: { dockPad: number; top: number }) {
+  const { t } = useTheme(); const { t: tr } = useI18n();
+  const [busy, setBusy] = useState(false);
+  const fade = t.dark ? 'rgba(20,17,29,0)' : 'rgba(251,247,242,0)';
+  const ben = (icon: string, bg: string, fg: string, h: string, p: string) => (
+    <View key={h} style={{ flexDirection: 'row', gap: 12, alignItems: 'center', paddingVertical: 8 }}>
+      <View style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }}><Icon name={icon} size={22} color={fg} /></View>
+      <View style={{ flex: 1 }}><Text style={{ fontFamily: font.b, fontSize: 14.5, color: t.ink }}>{h}</Text><Text style={{ fontFamily: font.s, fontSize: 12.5, lineHeight: 17, color: t.muted }}>{p}</Text></View>
+    </View>
+  );
+  const bar = (w: string, mt: number) => <View style={{ width: w as any, height: 11, borderRadius: 6, backgroundColor: t.fill2, marginTop: mt }} />;
+  return (
+    <View style={{ flex: 1, backgroundColor: t.canvas }}>
+      <MeshBg height={300} />
+      <ScrollView
+        refreshControl={<RefreshControl refreshing={busy} onRefresh={() => { setBusy(true); void loadSession().finally(() => setBusy(false)); }} tintColor={t.violet} colors={[t.violet]} />}
+        showsVerticalScrollIndicator={false} overScrollMode="never"
+        contentContainerStyle={{ paddingTop: top + 10, paddingHorizontal: 16, paddingBottom: dockPad }}>
+        <Text style={{ fontFamily: font.x, fontSize: 30, letterSpacing: -1, color: t.ink, paddingVertical: 8 }}>{tr('tabBookings')}</Text>
+        <Text style={{ fontFamily: font.x, fontSize: 26, letterSpacing: -0.8, lineHeight: 30, color: t.ink, marginTop: 2 }}>{tr('bkGuestH')}</Text>
+        <Text style={{ fontFamily: font.s, fontSize: 14.5, lineHeight: 20, color: t.muted, marginTop: 8 }}>{tr('bkGuestP')}</Text>
+        <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ marginTop: 16, height: 138, borderRadius: 24, borderWidth: 1.5, borderStyle: 'dashed', borderColor: 'rgba(91,63,214,.35)', backgroundColor: t.surface, padding: 16, overflow: 'hidden' }}>
+          <View style={{ position: 'absolute', right: 14, top: 14, height: 24, paddingHorizontal: 9, borderRadius: 12, backgroundColor: t.fill2, justifyContent: 'center' }}><Text style={{ fontFamily: font.b, fontSize: 11.5, color: t.muted }}>{tr('bkGhostTag')}</Text></View>
+          <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
+            <Text style={{ fontFamily: font.x, fontSize: 40, letterSpacing: -1.6, color: t.ink, opacity: 0.38 }}>{`3 ${tr('bkDaysUnit')}`}</Text>
+            <Text style={{ fontFamily: font.s, fontSize: 15, color: t.muted }}>{tr('bkLeft')}</Text>
+          </View>
+          {bar('62%', 12)}{bar('44%', 7)}
+          <View style={{ flexDirection: 'row', gap: 8, marginTop: 16 }}>{[0, 1, 2].map((i) => <View key={i} style={{ flex: 1, height: 36, borderRadius: 18, backgroundColor: t.fill2 }} />)}</View>
+          <LinearGradient pointerEvents="none" colors={[fade, t.canvas]} locations={[0.55, 1]} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }} />
+        </View>
+        <View style={{ marginTop: 6 }}>
+          {ben('bell', t.vsoft, t.vtext, tr('bkBenRemT'), tr('bkBenRemS'))}
+          {ben('route', t.gsoft, t.gink, tr('bkBenRouteT'), tr('bkBenRouteS'))}
+          {ben('cal', t.dark ? 'rgba(251,200,120,.18)' : '#fbecd6', t.dark ? '#f3c377' : '#8a5a00', tr('bkBenMoveT'), tr('bkBenMoveS'))}
+        </View>
+        <View style={{ marginTop: 12, gap: 8 }}>
+          <Button label={tr('signIn')} onPress={() => router.push('/auth?next=%2Fbookings' as any)} style={{ width: '100%' }} />
+          <Button kind="outline" label={tr('bkSignUp')} onPress={() => router.push('/auth/signup?next=%2Fbookings' as any)} style={{ width: '100%' }} />
+        </View>
+        <Pressable onPress={() => router.navigate('/search')} accessibilityRole="link" style={{ minHeight: 44, alignItems: 'center', justifyContent: 'center', marginTop: 4 }}>
+          <Text style={{ fontFamily: font.b, fontSize: 15, color: t.vtext }}>{tr('bkBrowse')}</Text>
+        </Pressable>
+      </ScrollView>
     </View>
   );
 }

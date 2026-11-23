@@ -24,7 +24,7 @@ export default function Saved() {
   const { t } = useTheme(); const { t: tr } = useI18n(); const s = useSession(); const q = useLocalSearchParams<{ tab?: string }>();
   const [tab, setTab] = useState<'salons' | 'looks'>(q.tab === 'looks' ? 'looks' : 'salons');
   const salons = useLoad(A.favorites); const looks = useLoad(A.savedLooks);
-  if (!s) return <SignedOut title={tr('acSaved')} />;
+  if (!s) return <SignedOut title={tr('acSaved')} icon="heart" h={tr('acSoSavedH')} p={tr('acSoSavedS')} />;
   const sl = salons.d ?? []; const lk = looks.d ?? [];
   const open = (id: string) => router.push(`/salon/${id}` as any);
   return (

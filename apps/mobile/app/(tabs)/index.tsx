@@ -73,7 +73,7 @@ export default function Home() {
           <Text style={{ fontFamily: font.s, fontSize: 14, color: t.muted }}>{first ? `${tr('hello')}, ${first}` : tr('hello')}</Text>
           <Text style={{ fontFamily: font.x, fontSize: 28, letterSpacing: -0.8, lineHeight: 32, color: t.ink }}>{tr('today')}</Text>
         </View>
-        <Pressable accessibilityLabel="Notifications" onPress={() => router.push((sess ? '/account/settings' : '/auth') as any)}
+        <Pressable accessibilityLabel="Notifications" onPress={() => router.push((sess ? '/account/notifications' : '/auth') as any)}
           style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: t.surface, alignItems: 'center', justifyContent: 'center', ...circShadow }}>
           <Icon name="bell" size={20} color={t.ink} />
           <View style={{ position: 'absolute', top: 9, right: 10, width: 8, height: 8, borderRadius: 4, backgroundColor: t.guava, borderWidth: 2, borderColor: t.surface }} />

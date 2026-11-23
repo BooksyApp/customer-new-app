@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { ScrollView, StyleProp, TextInput, TextInputProps, View, ViewStyle } from 'react-native';
-import { router } from 'expo-router';
+import { router, usePathname } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Pressable } from '@/components/Pressable';
 import { Text } from '@/components/Text';
@@ -141,10 +141,23 @@ export function Empty({ icon, title, text, cta, onCta }: { icon: string; title: 
     </View>
   );
 }
-/** Signed-out state of every account page: sign-in CTA (the booking-requires-registration rule). */
-export function SignedOut({ title }: { title: string }) {
-  const { t: tr } = useI18n();
-  return <Page title={title}><Empty icon="user" title={tr('acNeedSignIn')} text={tr('bkGuestText')} cta={tr('signIn')} onCta={() => router.push('/auth' as any)} /></Page>;
+/** Signed-out state of every account page (F84, F87, F89, F91): a mesh icon tile, one promise, sign in + sign up. Both return to this page through ?next. */
+export function SignedOut({ title, icon = 'user', h, p }: { title: string; icon?: string; h?: string; p?: string }) {
+  const { t } = useTheme(); const { t: tr } = useI18n(); const path = usePathname();
+  const nx = encodeURIComponent(path || '/');
+  return (
+    <Page title={title} mesh>
+      <View style={{ alignItems: 'center', paddingTop: 72 }}>
+        <View style={{ width: 84, height: 84, borderRadius: 28, backgroundColor: t.vsoft, alignItems: 'center', justifyContent: 'center' }}><Icon name={icon} size={36} color={t.vtext} /></View>
+        <Text style={{ fontFamily: font.x, fontSize: 22, letterSpacing: -0.4, color: t.ink, textAlign: 'center', marginTop: 22 }}>{h ?? tr('acNeedSignIn')}</Text>
+        <Text style={{ fontFamily: font.s, fontSize: 14.5, lineHeight: 20, color: t.muted, textAlign: 'center', marginTop: 6, paddingHorizontal: 14 }}>{p ?? tr('bkGuestText')}</Text>
+        <View style={{ alignSelf: 'stretch', marginTop: 20, gap: 8 }}>
+          <Button label={tr('signIn')} onPress={() => router.push(`/auth?next=${nx}` as any)} style={{ width: '100%' }} />
+          <Button kind="outline" label={tr('signUp')} onPress={() => router.push(`/auth/signup?next=${nx}` as any)} style={{ width: '100%' }} />
+        </View>
+      </View>
+    </Page>
+  );
 }
 /** Runs a loader for the signed-in token; exposes data / error / reload. */
 export function useLoad<T>(fn: (tk: string) => Promise<T>, deps: React.DependencyList = []) {

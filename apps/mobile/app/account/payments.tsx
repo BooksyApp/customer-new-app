@@ -19,7 +19,7 @@ export default function Payments() {
   const cards = useLoad((tk) => A.cards(tk).catch(() => [] as A.SavedCard[]));
   const [more, setMore] = useState<A.Payment[]>([]); const [page, setPage] = useState(0); const [hasMore, setHasMore] = useState(false);
   useEffect(() => { if (pay.d) setHasMore(pay.d.hasMore); }, [pay.d]);
-  if (!s) return <SignedOut title={tr('acPayments')} />;
+  if (!s) return <SignedOut title={tr('acPayments')} icon="receipt" h={tr('acSoPayH')} p={tr('acSoPayS')} />;
   const rows = [...(pay.d?.items ?? []), ...more];
   const loadMore = async () => { const p = page + 1; const r = await A.payments(s.token, p).catch(() => null); if (r) { setMore((m) => [...m, ...r.items]); setPage(p); setHasMore(r.hasMore); } };
   const receipt = async (p: A.Payment) => { try { openReceipt(await A.receiptHtml(s.token, p.receiptUrl), `${tr('acReceipt')} · ${p.salonName}`); } catch {} };

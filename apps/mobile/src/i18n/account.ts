@@ -3,6 +3,11 @@ type Row = Record<Lang, string>;
 const r = (az: string, en: string, ru: string): Row => ({ az, en, ru });
 /** Account screens: Mən hub, personal info, settings, payments, gifts, loyalty, invite, saved, messages, support. */
 export const ACCOUNT: Record<string, Row> = {
+  acNotifEmpty: r('Hələ bildiriş yoxdur', 'No notifications yet', 'Уведомлений пока нет'), acNotifEmptyS: r('Rezerv xatırlatmaları və salon xəbərləri burada görünəcək.', 'Booking reminders and salon news will show up here.', 'Напоминания о записях и новости салонов появятся здесь.'), acNotifSettings: r('Bildiriş ayarları', 'Notification settings', 'Настройки уведомлений'),
+  acSoSavedH: r('Bəyəndiklərinizi saxlayın', 'Keep what you love', 'Сохраняйте понравившееся'), acSoSavedS: r('Salonları və görünüşləri ürəklə qeyd edin, sonra bir toxunuşla tapın.', 'Heart salons and looks, then find them again in one tap.', 'Отмечайте салоны и образы сердцем и находите их в одно касание.'),
+  acSoMsgH: r('Salonla yazışın', 'Message your salon', 'Пишите салону'), acSoMsgS: r('Rezerv barədə sualınız varsa, salona birbaşa yazın.', 'Got a question about a booking? Write to the salon directly.', 'Есть вопрос о записи? Напишите салону напрямую.'),
+  acSoPayH: r('Ödənişlərinizi izləyin', 'Track your payments', 'Следите за платежами'), acSoPayS: r('Salonda ödədiyiniz rezervlər və qəbzlər hesabınızda toplanır.', 'Visits paid at the salon and their receipts are kept on your account.', 'Визиты, оплаченные в салоне, и чеки хранятся в вашем аккаунте.'),
+  acSoGiftH: r('Hədiyyə kartlarınız burada', 'Your gift cards live here', 'Ваши подарочные карты здесь'), acSoGiftS: r('Kodla kart əlavə edin və ya salon üçün hədiyyə kartı alın.', 'Add a card with a code or buy one for a salon.', 'Добавьте карту по коду или купите её для салона.'),
   acStatVisits: r('görüş', 'visits', 'визитов'), acStatSalons: r('salon', 'salons', 'салонов'), acStatSaved: r('saxlanan', 'saved', 'сохранено'),
   acSince: r('booqi-də {m} {y}-dən bəri', 'on booqi since {m} {y}', 'на booqi с {m} {y}'),
   acSavedLooks: r('Saxladığım görünüşlər', 'Looks I saved', 'Сохранённые образы'), acGifts: r('Hədiyyə kartlarım', 'My gift cards', 'Мои подарочные карты'),

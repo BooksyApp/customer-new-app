@@ -15,11 +15,15 @@ async function set(k: string, v: string | null) {
 export type Session = { token: string; refresh?: string; name: string; email: string };
 const listeners = new Set<(s: Session | null) => void>();
 let current: Session | null = null;
+let ready = false;
+/** False until the stored token has been read once; screens show a skeleton, never the signed-out state, until then. */
+export const isSessionReady = () => ready;
 export const onSession = (f: (s: Session | null) => void) => { listeners.add(f); return () => { listeners.delete(f); }; };
 export const getSession = () => current;
 export async function loadSession() {
   const token = await get(K.token);
   current = token ? { token, refresh: (await get(K.refresh)) ?? undefined, name: (await get(K.name)) ?? '', email: (await get(K.email)) ?? '' } : null;
+  ready = true;
   listeners.forEach((f) => f(current));
   return current;
 }
