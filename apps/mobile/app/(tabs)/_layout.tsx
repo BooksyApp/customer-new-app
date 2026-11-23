@@ -47,7 +47,7 @@ const DockItem = memo(function DockItem({ icon, label, on, badge, dot, pal, idle
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: H / 2, backgroundColor: pal.pill, borderWidth: 1, borderColor: pal.pillLine }, bg]} />
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: H / 2, backgroundColor: pal.press }, prs]} />
       <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: 0, top: (H - ICON) / 2, width: ICON, height: ICON }, ic]}>
-        <Icon name={icon} filled={on} size={ICON} color={col} bold={on && icon === 'search'} />
+        <Icon name={icon} filled={on} size={ICON} color={col} />
         {badge > 0 && (
           <View style={{ position: 'absolute', top: -6, right: -9, minWidth: 16, height: 16, paddingHorizontal: 4, borderRadius: 8, backgroundColor: '#d9304a', alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: pal.ring, boxSizing: 'content-box' } as any}>
             <Text style={{ fontFamily: font.b, fontSize: 10, lineHeight: 12, color: '#fff' }}>{badge > 99 ? '99+' : badge}</Text>

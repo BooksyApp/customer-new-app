@@ -19,7 +19,7 @@ const CH: [keyof A.NotifChannels, string][] = [['push', 'acChPush'], ['email', '
 export default function Settings() {
   const { t, mode, setMode } = useTheme(); const { t: tr, lang, setLang } = useI18n(); const s = useSession();
   const prefs = useLoad(A.notifPrefs); const cons = useLoad(A.consent);
-  const [sheet, setSheet] = useState<null | 'pw' | 'privacy'>(null);
+  const [sheet, setSheet] = useState<null | 'pw' | 'privacy' | 'licenses'>(null);
   const [cur, setCur] = useState(''); const [nw, setNw] = useState(''); const [m, setM] = useState<string | null>(null);
   const tk = s?.token;
   const setCh = async (k: A.NotifKey, ch: keyof A.NotifChannels, v: boolean) => {
@@ -79,6 +79,16 @@ export default function Settings() {
           </Group>
         </>
       ) : null}
+      <GLbl>Haqqında</GLbl>
+      <Group>
+        <Row icon="info" label="Lisenziyalar" onPress={() => setSheet('licenses')} />
+      </Group>
+      <BottomSheet open={sheet === 'licenses'} onClose={() => setSheet(null)}>
+        <View style={{ padding: 20, gap: 10 }}>
+          <Text style={{ fontFamily: font.x, fontSize: 22, color: t.ink }}>Lisenziyalar</Text>
+          <Text style={{ fontFamily: font.s, fontSize: 13, lineHeight: 18, color: t.muted }}>{'"Solar Icon Set by 480 Design (figma.com/community/file/1166831539721848736), licensed CC BY 4.0"'}</Text>
+        </View>
+      </BottomSheet>
       <BottomSheet open={sheet === 'pw'} onClose={() => setSheet(null)}>
         <View style={{ padding: 20, gap: 4 }}>
           <Text style={{ fontFamily: font.x, fontSize: 22, color: t.ink }}>{tr('acChangePw')}</Text>
