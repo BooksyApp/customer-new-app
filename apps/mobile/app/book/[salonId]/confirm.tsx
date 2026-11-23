@@ -8,6 +8,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@/theme/ThemeContext';
 import { useI18n } from '@/i18n';
+import { BottomSheet } from '@/components/BottomSheet';
 import { Icon } from '@/components/Icon';
 import { AuthForm } from '@/components/AuthForm';
 import { Button, Photo, Ring } from '@/components/ui';
@@ -142,10 +143,7 @@ export default function Confirm() {
         <Button label={tr('bkBook')} onPress={submit} disabled={busy} style={{ width: '100%' }} />
       </View>
 
-      {!sess && (
-        <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, top: 0, backgroundColor: 'rgba(20,14,36,.55)', justifyContent: 'flex-end' }}>
-          <View style={{ backgroundColor: t.canvas, borderTopLeftRadius: 32, borderTopRightRadius: 32, paddingHorizontal: 20, paddingTop: 10, paddingBottom: ins.bottom + 28, gap: 12 }}>
-            <View style={{ width: 40, height: 5, borderRadius: 3, backgroundColor: t.line, alignSelf: 'center', marginBottom: 6 }} />
+      <BottomSheet open={!sess} onClose={() => router.back()} contentStyle={{ paddingHorizontal: 20, paddingBottom: ins.bottom + 28, gap: 12 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, borderRadius: 20, backgroundColor: '#f6f2ff' }}>
               <Ring uri={null} name={bk.staffName ?? bk.salon?.name ?? ''} size={52} />
               <View style={{ flex: 1, minWidth: 0 }}>
@@ -160,9 +158,7 @@ export default function Confirm() {
             <Text style={{ fontFamily: font.x, fontSize: 24, letterSpacing: -0.6, color: t.ink }}>{FORM_HEAD}</Text>
             <AuthForm mode="signin" variant="sheet" intro={FORM_INTRO} onAuthed={() => {}} onGuest={() => router.back()} />
             <Text style={{ fontFamily: font.s, fontSize: 11.5, color: t.muted, textAlign: 'center', marginTop: 2 }}>{FORM_LEGAL}</Text>
-          </View>
-        </View>
-      )}
+      </BottomSheet>
 
       {held && (
         <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, top: 0, backgroundColor: 'rgba(20,14,36,.55)', justifyContent: 'flex-end' }}>

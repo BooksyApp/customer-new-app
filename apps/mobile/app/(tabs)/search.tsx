@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { FlatList, ScrollView, TextInput, View } from 'react-native';
+import { FlatList, ScrollView, Switch, TextInput, View } from 'react-native';
 import { Pressable } from '@/components/Pressable';
 import { Text } from '@/components/Text';
 import { router } from 'expo-router';
@@ -9,6 +9,7 @@ import { useTheme } from '@/theme/ThemeContext';
 import { useI18n } from '@/i18n';
 import { font } from '@/theme/tokens';
 import { Icon } from '@/components/Icon';
+import { BottomSheet } from '@/components/BottomSheet';
 import { Skeleton } from '@/components/ui';
 import { MapPanel } from '@/components/Map';
 import { SearchResultCard } from '@/components/search/SearchResultCard';
@@ -41,6 +42,7 @@ export default function Search() {
   const [near, setNear] = useState(false);
   const [byPrice, setByPrice] = useState(false);
   const [mapMode, setMapMode] = useState(false);
+  const [fOpen, setFOpen] = useState(false);
   const [pos, setPos] = useState<Pos | null>(null);
   const [salons, setSalons] = useState<SearchSalon[] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -95,6 +97,22 @@ export default function Search() {
 
   const open = useCallback((id: string) => router.push({ pathname: '/salon/[id]', params: { id } } as any), []);
 
+  const filterSheet = (
+    <BottomSheet open={fOpen} onClose={() => setFOpen(false)} radius={28} contentStyle={{ paddingBottom: ins.bottom + 24, gap: 4 }}>
+      <Text style={{ fontFamily: font.x, fontSize: 22, color: t.ink, marginBottom: 8 }}>Filtrlər</Text>
+      {([['Bu gün boş vaxtı olan', today, setToday], ['Reytinq 4,5+', rated, setRated], ['Qiymətə görə', byPrice, setByPrice]] as const).map(([label, v, set]) => (
+        <View key={label} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', height: 52 }}>
+          <Text style={{ fontFamily: font.s, fontSize: 15, color: t.ink }}>{label}</Text>
+          <Switch value={v} onValueChange={set} accessibilityLabel={label} trackColor={{ true: t.violet, false: t.line }} />
+        </View>
+      ))}
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', height: 52 }}>
+        <Text style={{ fontFamily: font.s, fontSize: 15, color: t.ink }}>Yaxınlıq</Text>
+        <Switch value={near} onValueChange={toggleNear} accessibilityLabel="Yaxınlıq" trackColor={{ true: t.violet, false: t.line }} />
+      </View>
+    </BottomSheet>
+  );
+
   const header = (
     <View>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingTop: ins.top + 8, paddingBottom: 12 }}>
@@ -124,11 +142,18 @@ export default function Search() {
         <Text style={{ flexShrink: 1, fontFamily: font.s, fontSize: 13.5, color: t.muted }}>
           {salons ? `${rows.length} salon${today ? ', bu gün boş vaxtı olan' : ''}` : ' '}
         </Text>
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+        <Pressable onPress={() => setFOpen(true)} accessibilityRole="button" accessibilityLabel="Filtrlər" hitSlop={6}
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 32, paddingHorizontal: 12, borderRadius: 999, backgroundColor: t.surface, borderWidth: 1, borderColor: t.line }}>
+          <Icon name="sliders" size={16} color={t.ink} />
+          <Text style={{ fontFamily: font.s, fontSize: 13, color: t.ink }}>Filtrlər</Text>
+        </Pressable>
         <Pressable onPress={() => setMapMode((v) => !v)} accessibilityRole="button" accessibilityLabel={mapMode ? 'Siyahı' : 'Xəritə'} hitSlop={6}
           style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 32, paddingHorizontal: 12, borderRadius: 999, backgroundColor: t.surface, borderWidth: 1, borderColor: t.line }}>
           <Icon name={mapMode ? 'grid' : 'map'} size={16} color={t.ink} />
           <Text style={{ fontFamily: font.s, fontSize: 13, color: t.ink }}>{mapMode ? 'Siyahı' : 'Xəritə'}</Text>
         </Pressable>
+        </View>
       </View>
     </View>
   );
@@ -151,7 +176,7 @@ export default function Search() {
     const center = pos ?? (pts[0] ? { latitude: pts[0].latitude!, longitude: pts[0].longitude! } : { latitude: 40.4093, longitude: 49.8671 });
     return (
       <View style={{ flex: 1, backgroundColor: t.canvas, paddingHorizontal: 16 }}>
-        {header}
+        {header}{filterSheet}
         <MapPanel style={{ flex: 1, marginBottom: 110 }} center={center} onMarkerPress={open}
           markers={pts.map((s) => ({ id: s.id, latitude: s.latitude!, longitude: s.longitude!, title: s.name, image: s.coverImageUrl ?? s.photos[0] ?? null }))} />
       </View>
@@ -166,7 +191,7 @@ export default function Search() {
       keyExtractor={(s) => s.id}
       keyboardShouldPersistTaps="handled"
       showsVerticalScrollIndicator={false}
-      ListHeaderComponent={header}
+      ListHeaderComponent={<>{header}{filterSheet}</>}
       ListEmptyComponent={placeholder}
       renderItem={({ item }) => (
         <SearchResultCard s={item} slots={slots[item.id]} distanceKm={distTo(item, pos) ?? undefined} liked={!!liked[item.id]}

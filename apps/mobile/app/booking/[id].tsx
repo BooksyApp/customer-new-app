@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Linking, Modal, ScrollView, Share, Switch, TextInput, View } from 'react-native';
+import { Linking, ScrollView, Share, Switch, TextInput, View } from 'react-native';
 import { Pressable } from '@/components/Pressable';
 import { Text } from '@/components/Text';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -7,6 +7,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@/theme/ThemeContext';
 import { useI18n } from '@/i18n';
+import { BottomSheet } from '@/components/BottomSheet';
 import { Icon } from '@/components/Icon';
 import { Button, Photo, Ring, Skeleton } from '@/components/ui';
 import { BackCircle, dateLabel, dayShort, fill, fmtDur, fmtPrice, isoDate, monthName, parseIso } from '@/components/booking-ui';
@@ -162,10 +163,7 @@ function LateSheet({ open, booking, onClose, onReschedule, onSent, token }: { op
     finally { setBusy(false); }
   };
   return (
-    <Modal visible={open} transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable onPress={onClose} style={{ flex: 1, backgroundColor: 'rgba(20,14,36,.45)' }} accessibilityLabel={tr('bkClose')} />
-      <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: t.canvas, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingTop: 10, paddingHorizontal: 18, paddingBottom: ins.bottom + 28, gap: 10 }}>
-        <View style={{ width: 40, height: 5, borderRadius: 3, backgroundColor: t.line, alignSelf: 'center', marginBottom: 8 }} />
+    <BottomSheet open={open} onClose={onClose} radius={24} contentStyle={{ paddingHorizontal: 18, paddingBottom: ins.bottom + 28, gap: 10 }}>
         <Text style={{ fontFamily: font.x, fontSize: 22, color: t.ink }}>{tr('bkLateTitle')}</Text>
         <Text style={{ fontFamily: font.s, fontSize: 13.5, color: t.muted }}>{fill(tr('bkLateText'), { who: booking.staffName ?? booking.salonName })}</Text>
         <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>
@@ -193,8 +191,7 @@ function LateSheet({ open, booking, onClose, onReschedule, onSent, token }: { op
             <Icon name="chev" size={20} color="#b3a899" />
           </Pressable>
         ) : null}
-      </View>
-    </Modal>
+      </BottomSheet>
   );
 }
 
@@ -202,15 +199,11 @@ function LateSheet({ open, booking, onClose, onReschedule, onSent, token }: { op
 function ActionSheet({ open, onClose, title, text, children }: { open: boolean; onClose: () => void; title: string; text?: string; children: React.ReactNode }) {
   const { t } = useTheme(); const ins = useSafeAreaInsets();
   return (
-    <Modal visible={open} transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable onPress={onClose} style={{ flex: 1, backgroundColor: 'rgba(20,14,36,.45)' }} />
-      <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: t.canvas, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingTop: 10, paddingHorizontal: 18, paddingBottom: ins.bottom + 28, gap: 10 }}>
-        <View style={{ width: 40, height: 5, borderRadius: 3, backgroundColor: t.line, alignSelf: 'center', marginBottom: 8 }} />
+    <BottomSheet open={open} onClose={onClose} radius={24} contentStyle={{ paddingHorizontal: 18, paddingBottom: ins.bottom + 28, gap: 10 }}>
         <Text style={{ fontFamily: font.x, fontSize: 22, color: t.ink }}>{title}</Text>
         {text ? <Text style={{ fontFamily: font.s, fontSize: 13.5, color: t.muted }}>{text}</Text> : null}
         {children}
-      </View>
-    </Modal>
+      </BottomSheet>
   );
 }
 
@@ -229,10 +222,7 @@ function CancelSheet({ open, booking, token, onClose, onDone, onReschedule }: { 
     finally { setBusy(false); }
   };
   return (
-    <Modal visible={open} transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable onPress={onClose} style={{ flex: 1, backgroundColor: 'rgba(20,14,36,.45)' }} />
-      <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: t.canvas, borderTopLeftRadius: 32, borderTopRightRadius: 32, paddingTop: 10, paddingHorizontal: 20, paddingBottom: ins.bottom + 40 }}>
-        <View style={{ width: 40, height: 5, borderRadius: 3, backgroundColor: t.line, alignSelf: 'center', marginBottom: 16 }} />
+    <BottomSheet open={open} onClose={onClose} radius={32} contentStyle={{ paddingHorizontal: 20, paddingBottom: ins.bottom + 40 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, borderRadius: 20, backgroundColor: t.vsoft }}>
           <View style={{ width: 52, height: 52, borderRadius: 14, overflow: 'hidden' }}>
             <Photo uri={booking.coverUrl} name={booking.salonName} w={300} style={{ flex: 1 }} />
@@ -264,8 +254,7 @@ function CancelSheet({ open, booking, token, onClose, onDone, onReschedule }: { 
         <Text style={{ fontFamily: font.s, fontSize: 11.5, color: t.muted, textAlign: 'center', marginTop: 14 }}>
           {tr('bkWantChange')} <Text onPress={() => { onClose(); onReschedule(); }} accessibilityRole="link" style={{ color: t.ink, textDecorationLine: 'underline' }}>{tr('bkRescheduleTitle')}</Text>
         </Text>
-      </View>
-    </Modal>
+      </BottomSheet>
   );
 }
 
@@ -365,10 +354,7 @@ function ReviewSheet({ open, booking, token, onClose, onDone }: { open: boolean;
     finally { setBusy(false); }
   };
   return (
-    <Modal visible={open} transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable onPress={onClose} style={{ flex: 1, backgroundColor: 'rgba(20,14,36,.45)' }} />
-      <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: t.canvas, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingTop: 10, paddingHorizontal: 18, paddingBottom: ins.bottom + 28, gap: 10 }}>
-        <View style={{ width: 40, height: 5, borderRadius: 3, backgroundColor: t.line, alignSelf: 'center', marginBottom: 8 }} />
+    <BottomSheet open={open} onClose={onClose} radius={24} contentStyle={{ paddingHorizontal: 18, paddingBottom: ins.bottom + 28, gap: 10 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           <View style={{ width: 52, height: 52, borderRadius: 12, overflow: 'hidden' }}>
             <Photo uri={booking.coverUrl} name={booking.salonName} w={300} style={{ flex: 1 }} />
@@ -409,7 +395,6 @@ function ReviewSheet({ open, booking, token, onClose, onDone }: { open: boolean;
         </View>
         {err ? <Text accessibilityRole="alert" style={{ fontFamily: font.s, fontSize: 13, color: t.gink }}>{err}</Text> : null}
         <Button kind="hot" label={tr('bkReviewSend')} disabled={stars === 0 || busy} onPress={send} style={{ width: '100%' }} />
-      </View>
-    </Modal>
+      </BottomSheet>
   );
 }

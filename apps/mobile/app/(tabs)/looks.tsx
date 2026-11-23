@@ -3,7 +3,7 @@ import { Share, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { runOnJS, useAnimatedStyle, useSharedValue, withDelay, withSequence, withSpring, withTiming } from 'react-native-reanimated';
-import { router, useFocusEffect } from 'expo-router';
+import { router } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -121,7 +121,6 @@ export default function Looks() {
   const tabH = 58 + ins.bottom;
   const load = useCallback((m: number) => { setLoaded(false); api.looks(MODES[m], 24).then((r) => { setRows(r); setRx((c) => { const n = { ...c }; r.forEach((l) => { if (!n[l.id]) n[l.id] = { liked: false, saved: l.savedByMe }; }); return n; }); }).finally(() => setLoaded(true)); }, []);
   useEffect(() => { load(mode); }, [mode, load]);
-  useFocusEffect(useCallback(() => undefined, []));
 
   const react = useCallback((l: Look, kind: 'like' | 'save', force?: boolean) => {
     const tok = getSession()?.token;
