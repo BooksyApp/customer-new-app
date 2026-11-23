@@ -12,7 +12,7 @@ import { font } from '@/theme/tokens';
 import { FlashList } from '@shopify/flash-list';
 import { Icon } from '@/components/Icon';
 import { BottomSheet } from '@/components/BottomSheet';
-import { Skeleton } from '@/components/ui';
+import { Button, Skeleton } from '@/components/ui';
 import { MapPanel } from '@/components/Map';
 import { SearchResultCard } from '@/components/search/SearchResultCard';
 import { searchSalons, nextFreeSlots, type SearchSalon } from '@/lib/api-search';
@@ -167,12 +167,20 @@ export default function Search() {
   const placeholder = salons === null ? (
     <View>{[0, 1].map((i) => <Skeleton key={i} w="100%" h={262} r={26} style={{ marginBottom: 14 }} />)}</View>
   ) : (
-    <View style={{ paddingVertical: 40, alignItems: 'center' }}>
-      <Text style={{ fontFamily: font.s, fontSize: 15, color: t.muted, textAlign: 'center' }}>{failed ? tr('error') : 'Nəticə tapılmadı'}</Text>
-      {failed && (
-        <Pressable onPress={() => setAttempt((n) => n + 1)} accessibilityRole="button" accessibilityLabel="Yenidən cəhd et" style={{ marginTop: 12, height: 44, paddingHorizontal: 18, justifyContent: 'center' }}>
-          <Text style={{ fontFamily: font.b, fontSize: 15, color: t.vtext }}>Yenidən cəhd et</Text>
-        </Pressable>
+    <View style={{ paddingVertical: 40, paddingHorizontal: 12, alignItems: 'center', gap: 8 }}>
+      <View style={{ width: 64, height: 64, borderRadius: 20, backgroundColor: t.vsoft, alignItems: 'center', justifyContent: 'center', marginBottom: 6 }}><Icon name="search" size={28} color={t.vtext} /></View>
+      <Text style={{ fontFamily: font.x, fontSize: 20, color: t.ink, textAlign: 'center' }}>{failed ? tr('error') : tr('srNone')}</Text>
+      {!failed && <Text style={{ fontFamily: font.s, fontSize: 14, lineHeight: 20, color: t.muted, textAlign: 'center' }}>{tr('srNoneText')}</Text>}
+      {failed ? <Button size="md" label={tr('srRetry')} onPress={() => setAttempt((n) => n + 1)} style={{ marginTop: 10 }} /> : (
+        <>
+          {(q || input || today || rated || near || byPrice) ? <Button size="md" label={tr('srClear')} onPress={() => { setInput(''); setQ(''); setToday(false); setRated(false); setNear(false); setByPrice(false); }} style={{ marginTop: 10 }} /> : null}
+          <Text style={{ fontFamily: font.b, fontSize: 13, color: t.muted, marginTop: 14 }}>{tr('srTry')}</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'center' }}>
+            {['Saç', 'Dırnaq', 'Kirpik', 'Barber'].map((c) => (
+              <Pressable key={c} onPress={() => { setInput(c); setQ(c); }} accessibilityRole="button" style={{ height: 38, paddingHorizontal: 16, borderRadius: 999, justifyContent: 'center', backgroundColor: t.surface, borderWidth: 1, borderColor: t.line }}>
+                <Text style={{ fontFamily: font.b, fontSize: 14, color: t.ink }}>{c}</Text></Pressable>))}
+          </View>
+        </>
       )}
     </View>
   );

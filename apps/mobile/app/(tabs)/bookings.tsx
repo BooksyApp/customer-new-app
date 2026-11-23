@@ -16,6 +16,7 @@ import { Button, Photo, Ring, Skeleton } from '@/components/ui';
 import { dateLabel, fill, fmtPrice, isoDate, monthName, parseIso } from '@/components/booking-ui';
 import { bookingEta, listBookings, salonProfile, type Booking, type BookingEta } from '@/lib/api-booking';
 import { getSession, onSession } from '@/lib/session';
+import { api, type Salon } from '@/lib/api';
 import { font } from '@/theme/tokens';
 
 type Tab = 'upcoming' | 'past';
@@ -249,28 +250,47 @@ const PastCard = React.memo(function PastCard({ b }: { b: Booking }) {
   );
 });
 
+/** F25 / W19: a fan of real salon photos (brand gradients when none), a headline, text and two CTAs. No stock images, no fake rows. */
 function Empty() {
   const { t } = useTheme(); const { t: tr } = useI18n();
+  const [salons, setSalons] = useState<Salon[]>([]);
+  useEffect(() => { api.showcase(6).then(setSalons).catch(() => {}); }, []);
+  const open = salons.filter((x) => x.openNow === true).slice(0, 3);
+  const fan = [0, 1, 2].map((i) => salons[i] ?? null);
+  const names = ['booqi', 'salon', 'look'];
   return (
     <View style={{ marginTop: 6 }}>
       <View style={{ height: 250 }}>
-        <Tile left={24} top={24} w={118} h={150} rotate="-7deg" />
-        <Tile left={128} top={6} w={120} h={160} rotate="3deg" z={2} />
-        <Tile left={232} top={34} w={108} h={140} rotate="8deg" />
+        <Tile left={24} top={24} w={118} h={150} rotate="-7deg" s={fan[0]} name={names[0]} />
+        <Tile left={128} top={6} w={120} h={160} rotate="3deg" z={2} s={fan[1]} name={names[1]} />
+        <Tile left={232} top={34} w={108} h={140} rotate="8deg" s={fan[2]} name={names[2]} />
         <View style={{ position: 'absolute', left: 0, right: 0, top: 186, alignItems: 'center' }}>
           <Text style={{ fontFamily: font.b, fontSize: 22, letterSpacing: -0.4, color: t.ink }}>{tr('bkEmptyTitle')}</Text>
           <Text style={{ fontFamily: font.s, fontSize: 14, color: t.muted, textAlign: 'center', marginTop: 2 }}>{tr('bkEmptyText')}</Text>
         </View>
       </View>
-      <Button label={tr('bkSeeLooks')} onPress={() => router.navigate('/looks')} style={{ width: '100%', marginTop: 8 }} />
+      <Button label={tr('bkDiscover')} onPress={() => router.navigate('/search')} style={{ width: '100%', marginTop: 8 }} />
+      <Button kind="outline" label={tr('tabHome')} onPress={() => router.navigate('/')} style={{ width: '100%', marginTop: 10 }} />
+      <Button kind="soft" label={tr('bkSeeLooks')} onPress={() => router.navigate('/looks')} style={{ width: '100%', marginTop: 10 }} />
+      {open.length > 0 && (
+        <View style={{ marginTop: 24, gap: 10 }}>
+          <Text style={{ fontFamily: font.x, fontSize: 18, color: t.ink }}>{tr('hOpenNow')}</Text>
+          {open.map((x) => (
+            <Pressable key={x.id} onPress={() => router.push({ pathname: '/salon/[id]', params: { id: x.id } } as any)} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, borderRadius: 18, backgroundColor: t.surface }}>
+              <Photo uri={x.photos[0] ?? x.coverImageUrl} name={x.name} category={x.category} w={96} style={{ width: 48, height: 48, borderRadius: 24 }} />
+              <View style={{ flex: 1 }}><Text numberOfLines={1} style={{ fontFamily: font.b, fontSize: 15, color: t.ink }}>{x.name}</Text><Text numberOfLines={1} style={{ fontFamily: font.s, fontSize: 12.5, color: t.muted }}>{x.city ?? ''}</Text></View>
+            </Pressable>))}
+        </View>
+      )}
     </View>
   );
 }
 
-/** Collage tile of the empty state. No photo source here, so it stays a placeholder. */
-function Tile({ left, top, w, h, rotate, z }: { left: number; top: number; w: number; h: number; rotate: string; z?: number }) {
+function Tile({ left, top, w, h, rotate, z, s, name }: { left: number; top: number; w: number; h: number; rotate: string; z?: number; s: Salon | null; name: string }) {
   const { t } = useTheme();
   return (
-    <View style={{ position: 'absolute', left, top, width: w, height: h, borderRadius: 24, borderWidth: 4, borderColor: t.dark ? t.canvas : '#fff', overflow: 'hidden', backgroundColor: t.fill2, transform: [{ rotate }], zIndex: z }} />
+    <View style={{ position: 'absolute', left, top, width: w, height: h, borderRadius: 24, borderWidth: 4, borderColor: t.dark ? t.canvas : '#fff', overflow: 'hidden', backgroundColor: t.fill2, transform: [{ rotate }], zIndex: z }}>
+      <Photo uri={s ? (s.photos[0] ?? s.coverImageUrl) : null} name={s?.name ?? name} category={s?.category} w={w * 2} style={{ width: '100%', height: '100%' }} />
+    </View>
   );
 }
