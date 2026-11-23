@@ -240,6 +240,7 @@
         "mobile:app/book/[salonId]/confirm",
         "mobile:app/book/[salonId]/index",
         "mobile:app/book/success",
+        "mobile:src/components/AuthForm",
         "web:W03",
         "web:W05",
         "web:W06",
@@ -362,7 +363,6 @@
       "bold": "svg/eye-bold.svg",
       "category": "status",
       "usedIn": [
-        "mobile:src/components/AuthForm",
         "web:W16"
       ]
     },
@@ -649,6 +649,7 @@
       "category": "social",
       "usedIn": [
         "mobile:app/account/settings",
+        "mobile:src/components/AuthForm",
         "mobile:src/components/salon/AboutTab",
         "web:W13",
         "web:W20",
@@ -852,6 +853,7 @@
         "mobile:app/(tabs)/me",
         "mobile:app/account/saved",
         "mobile:app/book/[salonId]/time",
+        "mobile:src/components/home-blocks",
         "web:W01",
         "web:W02",
         "web:W03",
@@ -895,6 +897,7 @@
         "mobile:app/booking/[id]",
         "mobile:app/salon/[id]",
         "mobile:src/components/SalonCard",
+        "mobile:src/components/home-blocks",
         "mobile:src/components/salon/TeamTab",
         "mobile:src/components/search/SearchResultCard",
         "web:W01",
