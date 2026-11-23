@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { ACCOUNT } from './account';
 
 export type Lang = 'az' | 'en' | 'ru';
 const D: Record<string, Record<Lang, string>> = {
@@ -153,6 +154,7 @@ const D: Record<string, Record<Lang, string>> = {
   noLooks: { az: 'Hələ görünüş yoxdur', en: 'No looks yet', ru: 'Образов пока нет' },
   bkStaffFreeToday: { az: '{who} bu gün {t}-da da boşdur', en: '{who} is also free today at {t}', ru: '{who} сегодня свободен в {t}' },
 };
+Object.assign(D, ACCOUNT);
 const Ctx = createContext<{ lang: Lang; setLang: (l: Lang) => void; t: (k: string) => string }>({ lang: 'az', setLang: () => {}, t: (k) => k });
 export const useI18n = () => useContext(Ctx);
 export function I18nProvider({ children }: { children: React.ReactNode }) {

@@ -1,0 +1,119 @@
+import { ApiError, assetUrl, num, request, str, type Id } from './api';
+import { API_BASE } from './config';
+import { getSession } from './session';
+
+/** Account-side calls, copied from apps/web/src/lib (api-account, api-messaging, api-support, api.ts). Ids are strings. */
+const get = <T,>(p: string, tk: string) => request<T>(p, 'GET', undefined, tk);
+
+export type Profile = { email: string; firstName: string | null; lastName: string | null; fullName: string; phone: string | null; photoUrl: string | null; createdAt: string | null };
+const normProfile = (r: any): Profile => ({
+  email: String(r?.email ?? ''), firstName: str(r?.firstName), lastName: str(r?.lastName), fullName: str(r?.fullName) ?? `${str(r?.firstName) ?? ''} ${str(r?.lastName) ?? ''}`.trim(),
+  phone: str(r?.phone), photoUrl: assetUrl(str(r?.photoUrl)), createdAt: str(r?.createdAt),
+});
+export const profile = (tk: string) => get<any>('/api/auth/me', tk).then(normProfile);
+export const updateProfile = (tk: string, b: { firstName?: string; lastName?: string; phone?: string; preferredLocale?: string }) => request<any>('/api/auth/me', 'PUT', b, tk).then(normProfile);
+export const deleteAccount = (tk: string, password: string) => request<{ deleted: boolean }>('/api/auth/me', 'DELETE', { password }, tk);
+export const removePhoto = (tk: string) => request<void>('/api/auth/me/photo', 'DELETE', undefined, tk);
+/** JPEG or PNG up to 5 MB. `file` is a Blob on web or `{ uri, name, type }` on native (FormData part). */
+export async function setPhoto(tk: string, file: any): Promise<string | null> {
+  const fd = new FormData();
+  fd.append('file', file);
+  const res = await fetch(`${API_BASE}/api/auth/me/photo`, { method: 'POST', headers: { Authorization: `Bearer ${tk}` }, body: fd });
+  if (!res.ok) throw new ApiError(`photo ${res.status}`, res.status);
+  return assetUrl(str((await res.json().catch(() => ({})))?.photoUrl));
+}
+
+export type NotifChannels = { email: boolean; sms: boolean; push: boolean };
+export type NotifKey = 'BOOKING_REMINDER' | 'BOOKING_CHANGE' | 'SALON_NEWS' | 'LOOKS_STORIES' | 'MESSAGES' | 'SUPPORT_REPLY';
+export type NotifPrefs = Record<NotifKey, NotifChannels>;
+export const notifPrefs = (tk: string) => get<NotifPrefs>('/api/customer/notification-preferences', tk);
+export const setNotifPrefs = (tk: string, b: Partial<Record<NotifKey, Partial<NotifChannels>>>) => request<NotifPrefs>('/api/customer/notification-preferences', 'PUT', b, tk);
+export type Consent = { allowMarketingEmails: boolean; allowSmsNotifications: boolean; salonCount: number };
+export const consent = (tk: string) => get<Consent>('/api/customer/privacy/consent', tk);
+export const setConsent = (tk: string, b: Partial<Consent>) => request<Consent>('/api/customer/privacy/consent', 'PUT', b, tk);
+export const changePassword = (tk: string, currentPassword: string, newPassword: string) => request<{ changed: boolean }>('/api/auth/change-password', 'POST', { currentPassword, newPassword }, tk);
+export const eraseMyData = (tk: string) => request<{ erasedSalonRecords: number }>('/api/customer/privacy/erase', 'POST', { confirm: 'ERASE' }, tk);
+export async function exportMyData(tk: string): Promise<string> {
+  const res = await fetch(`${API_BASE}/api/customer/privacy/export`, { headers: { Authorization: `Bearer ${tk}` } });
+  if (!res.ok) throw new ApiError(`export ${res.status}`, res.status);
+  return res.text();
+}
+
+export type Payment = { id: string; bookingId: string | null; salonName: string; serviceName: string | null; amount: number; currency: string | null; method: string; paidAt: string; receiptUrl: string };
+export const payments = (tk: string, page = 0) => get<{ items: Payment[]; hasMore: boolean }>(`/api/customer/payments?page=${page}`, tk).then((r) => ({ items: Array.isArray(r?.items) ? r.items : [], hasMore: !!r?.hasMore }));
+export async function receiptHtml(tk: string, url: string): Promise<string> {
+  const res = await fetch(`${API_BASE}${url}`, { headers: { Authorization: `Bearer ${tk}` } });
+  if (!res.ok) throw new ApiError(`receipt ${res.status}`, res.status);
+  return res.text();
+}
+export type SavedCard = { id: string; brand: string | null; last4: string | null; exp_month: number | null; exp_year: number | null; is_default: boolean };
+export const cards = (tk: string) => get<SavedCard[]>('/api/customer/payment-methods', tk).then((r) => (Array.isArray(r) ? r : []));
+export const removeCard = (tk: string, id: string) => request<void>(`/api/customer/payment-methods/${encodeURIComponent(id)}`, 'DELETE', undefined, tk);
+export const makeCardDefault = (tk: string, id: string) => request<void>(`/api/customer/payment-methods/${encodeURIComponent(id)}/default`, 'PUT', undefined, tk);
+export type OnlineSales = { enabled: boolean; currency: string; giftCards: { enabled: boolean; min?: number; max?: number; presets?: number[] }; wallet: { enabled: boolean } };
+export const onlineSales = (salonId: Id) => request<OnlineSales>(`/api/public/salons/${encodeURIComponent(salonId)}/online-sales`);
+
+export type WalletGift = { code: string; balance: number; initialAmount: number; status: string | null; expiresAt: string | null; businessName: string | null; businessId: string | null; currency: string | null };
+export type Points = { businessId: string | null; businessName: string | null; points: number; worth: number | null; tier: { name: string | null; nextName: string | null; nextAtPoints: number | null; lifetimePoints: number } | null };
+export type Wallet = { totalPoints: number; giftCards: WalletGift[]; points: Points[]; packages: any[] };
+export const wallet = (tk: string): Promise<Wallet> => get<any>('/api/customer/wallet', tk).then((r) => ({
+  totalPoints: num(r?.totalPoints) ?? 0,
+  giftCards: (Array.isArray(r?.giftCards) ? r.giftCards : []).map((g: any): WalletGift => ({ code: String(g.code), balance: num(g.balance) ?? 0, initialAmount: num(g.initialAmount) ?? 0, status: str(g.status), expiresAt: str(g.expiresAt), businessName: str(g.businessName), businessId: g.businessId == null ? null : String(g.businessId), currency: str(g.currency) })),
+  points: (Array.isArray(r?.loyalty) ? r.loyalty : Array.isArray(r?.points) ? r.points : Array.isArray(r?.balances) ? r.balances : []).map((p: any): Points => ({
+    businessId: p.businessId == null ? null : String(p.businessId), businessName: str(p.businessName), points: num(p.points) ?? num(p.balance) ?? 0, worth: num(p.worth),
+    tier: p.tier ? { name: str(p.tier.name), nextName: str(p.tier.nextName), nextAtPoints: num(p.tier.nextAtPoints), lifetimePoints: num(p.tier.lifetimePoints) ?? 0 } : null,
+  })),
+  packages: Array.isArray(r?.packages) ? r.packages : [],
+}));
+export const giftCheckout = (tk: string, salonId: Id, b: { amount: number; recipientName: string; recipientEmail: string; message?: string; locale: string; successUrl: string; cancelUrl: string }) =>
+  request<{ checkoutUrl: string }>(`/api/customer/salons/${encodeURIComponent(salonId)}/gift-cards/checkout`, 'POST', b, tk);
+export const claimGift = (tk: string, code: string) => request<{ code: string; balance: number; businessName: string | null }>('/api/customer/wallet/gift-card/claim', 'POST', { code }, tk);
+
+export type LoyaltyCard = { id: string; name: string; visitsRequired: number; stamps: number; rewards: number; validUntil: string | null; reward: string | null; salon: string | null };
+export const loyaltyCards = (tk: string) => get<any[]>('/api/customer/loyalty-cards', tk).then((r) => (Array.isArray(r) ? r : []).map((c): LoyaltyCard => ({
+  id: String(c.card_id), name: String(c.name ?? ''), visitsRequired: num(c.visits_required) ?? 0, stamps: num(c.stamps) ?? 0, rewards: num(c.rewards_available) ?? 0, validUntil: str(c.valid_until), reward: str(c.reward_service_name), salon: str(c.business_name),
+})));
+export type Referral = { code: string; link: string; referrerPoints: number; newUserPoints: number; pending: number; qualified: number; pointsEarned: number; invites: { name: string; type: string; status: string; reward_points: number }[] };
+export const referral = (tk: string) => get<any>('/api/referral/me', tk).then((r): Referral => ({
+  code: String(r?.code ?? ''), link: String(r?.link ?? ''), referrerPoints: num(r?.referrerPoints) ?? 0, newUserPoints: num(r?.newUserPoints) ?? 0, pending: num(r?.pending) ?? 0, qualified: num(r?.qualified) ?? 0,
+  pointsEarned: num(r?.pointsEarned) ?? 0, invites: Array.isArray(r?.invites) ? r.invites : [],
+}));
+
+export type SavedSalon = { id: string; name: string; address: string | null; category: string | null; coverUrl: string | null; rating: number | null; reviews: number };
+export const favorites = (tk: string) => get<any[]>('/api/customer/favorites', tk).then((r) => (Array.isArray(r) ? r : []).map((x): SavedSalon => ({
+  id: String(x.businessId ?? x.business_id ?? ''), name: str(x.name) ?? 'Salon', address: str(x.address) ?? str(x.businessAddress), category: str(x.category),
+  coverUrl: assetUrl(str(x.coverImageUrl) ?? str(x.cover_image_url)), rating: num(x.ratingAverage) ?? num(x.rating_average), reviews: Number(x.reviewCount ?? x.review_count ?? 0),
+})).filter((s) => s.id));
+export const unfavorite = (tk: string, id: Id) => request<void>(`/api/customer/favorites/${encodeURIComponent(id)}`, 'DELETE', undefined, tk);
+export const savedLooks = (tk: string) => get<any>('/api/customer/saved-looks?limit=50', tk).then((p) => (Array.isArray(p?.items) ? p.items : []).filter((x: any) => x?.photoUrl).map((r: any) => ({
+  id: String(r.id), salonId: String(r.salonId ?? ''), salonName: String(r.salonName ?? ''), photoUrl: assetUrl(str(r.photoUrl)) ?? '', title: str(r.title), priceFrom: num(r.priceFrom), currency: str(r.currency),
+})) as { id: string; salonId: string; salonName: string; photoUrl: string; title: string | null; priceFrom: number | null; currency: string | null }[]);
+export const unsaveLook = (tk: string, id: string) => request<void>(`/api/customer/looks/${encodeURIComponent(id)}/save`, 'DELETE', undefined, tk);
+
+export type Conversation = { conversationId: string; salonName: string; unread: number; lastMessageAt: string | null };
+export type Message = { messageId: string; fromSalon: boolean; body: string; sentAt: string; status?: 'sending' | 'failed' };
+export type Thread = { conversationId: string; salonName: string; canSend: boolean; messages: Message[] };
+export const MESSAGE_MAX = 1000;
+export const msg = {
+  list: (tk: string) => get<Conversation[]>('/api/messaging/conversations', tk).then((r) => (Array.isArray(r) ? r : [])),
+  get: (tk: string, id: string) => get<Thread>(`/api/messaging/conversations/${encodeURIComponent(id)}`, tk),
+  open: (tk: string, salonId: Id) => request<Thread>(`/api/messaging/salons/${encodeURIComponent(salonId)}/conversation`, 'POST', {}, tk),
+  send: (tk: string, id: string, body: string) => request<Message>(`/api/messaging/conversations/${encodeURIComponent(id)}/messages`, 'POST', { body }, tk),
+  unread: (tk: string) => get<{ unread: number }>('/api/messaging/unread-count', tk).then((r) => r?.unread ?? 0).catch(() => 0),
+  read: (tk: string, id: string) => request<void>(`/api/messaging/conversations/${encodeURIComponent(id)}/read`, 'POST', undefined, tk),
+};
+
+export type TicketCategory = 'BOOKING' | 'PAYMENT' | 'ACCOUNT' | 'BUG' | 'FEEDBACK' | 'OTHER';
+export type TicketStatus = 'NEW' | 'OPEN' | 'WAITING_ON_USER' | 'RESOLVED' | 'CLOSED';
+export type Ticket = { ref: string; category: TicketCategory; subject: string; status: TicketStatus; createdAt: string; lastMessageAt: string };
+export type TicketMsg = { id: string; authorType: 'USER' | 'ADMIN' | 'SYSTEM'; authorName: string | null; body: string; createdAt: string };
+export const support = {
+  create: (tk: string, b: { category: TicketCategory; subject: string; message: string; locale?: string }) => request<Ticket>('/api/support/tickets', 'POST', b, tk),
+  list: (tk: string) => get<Ticket[]>('/api/support/tickets', tk).then((r) => (Array.isArray(r) ? r : [])),
+  get: (tk: string, ref: string) => get<{ ticket: Ticket; messages: TicketMsg[] }>(`/api/support/tickets/${encodeURIComponent(ref)}`, tk),
+  reply: (tk: string, ref: string, body: string) => request<{ ticket: Ticket; messages: TicketMsg[] }>(`/api/support/tickets/${encodeURIComponent(ref)}/replies`, 'POST', { body }, tk),
+  faq: (locale: string) => request<{ title: string; body: string }[]>(`/api/public/content?kind=faq&locale=${locale}`).then((r) => (Array.isArray(r) ? r : [])).catch(() => [] as { title: string; body: string }[]),
+};
+
+/** Stats on the Mən hub come from the bookings list (visits, distinct salons) and the saved lists. */
+export const token = () => getSession()?.token ?? null;
