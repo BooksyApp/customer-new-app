@@ -49,8 +49,10 @@ function auth(raw: any, email: string): AuthResult {
 
 export const api = {
   login: (email: string, password: string) => request('/api/public/auth/login', 'POST', { emailOrPhone: email, password, app: 'app' }).then((r) => auth(r, email)),
-  register: (email: string, password: string, fullName?: string) =>
-    request('/api/public/auth/register/customer', 'POST', { email, password, role: 'CUSTOMER', ...(fullName ? { fullName } : {}), consent: { acceptTerms: true, termsVersion: 'app', source: 'app_signup' } }).then((r) => auth(r, email)),
+  /** /register/customer takes firstName/lastName/phone (all optional for a customer), consent and role is forced to CUSTOMER server-side. Password 8-128. */
+  register: (b: { email: string; password: string; firstName?: string; lastName?: string; phone?: string; marketingOptIn?: boolean }) =>
+    request('/api/public/auth/register/customer', 'POST', { email: b.email, password: b.password, role: 'CUSTOMER', ...(b.firstName ? { firstName: b.firstName } : {}), ...(b.lastName ? { lastName: b.lastName } : {}), ...(b.phone ? { phone: b.phone } : {}),
+      consent: { acceptTerms: true, termsVersion: 'app', marketingOptIn: b.marketingOptIn === true, source: 'app_signup' } }).then((r) => auth(r, b.email)),
   forgot: (email: string) => request('/api/public/auth/password/forgot', 'POST', { email }),
   showcase: (limit = 8) => request<unknown[]>(`/api/public/salons/showcase?limit=${limit}`).then(salons).catch(() => [] as Salon[]),
   campaigns: (kind: string, limit = 8) => request<unknown[]>(`/api/public/salons/campaigns?kind=${kind}&limit=${limit}`).then(salons).catch(() => [] as Salon[]),
