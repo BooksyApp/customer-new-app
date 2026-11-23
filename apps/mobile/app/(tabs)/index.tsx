@@ -90,7 +90,7 @@ export default function Home() {
         ListHeaderComponent={<Pressable onPress={() => router.navigate('/looks')} style={{ width: 68, alignItems: 'center', marginRight: 12 }}>
           <Ring flat uri={undefined}><View style={{ flex: 1, alignSelf: 'stretch', backgroundColor: t.vsoft, alignItems: 'center', justifyContent: 'center' }}><Icon name="spark" size={26} color={t.violet} /></View></Ring>
           <Text style={{ fontFamily: font.s, fontSize: 11.5, color: t.ink, marginTop: 6 }}>{tr('forYou')}</Text></Pressable>}
-        renderItem={({ item }) => <Pressable style={{ width: 68, alignItems: 'center' }} onPress={() => (item.items.length ? router.push({ pathname: '/looks', params: { story: item.salonId } } as any) : router.push({ pathname: '/salon/[id]', params: { id: item.salonId } } as any))}>
+        renderItem={({ item }) => <Pressable style={{ width: 68, alignItems: 'center' }} onPress={() => (item.items.length ? router.push({ pathname: '/story', params: { salonId: item.salonId } } as any) : router.push({ pathname: '/salon/[id]', params: { id: item.salonId } } as any))}>
           <Ring uri={item.coverUrl} name={item.name} seen={item.seenByMe} /><Text numberOfLines={1} style={{ fontFamily: font.s, fontSize: 11.5, color: t.ink, marginTop: 6, maxWidth: 68 }}>{item.name}</Text></Pressable>} />
 
       {look === undefined ? <Skeleton w="100%" h={262} r={24} style={{ marginTop: 18 }} /> : look ? (

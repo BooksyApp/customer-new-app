@@ -18,6 +18,7 @@ function Shell() {
       <StatusBar style={t.dark ? 'light' : 'dark'} />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: t.canvas }, animation: 'slide_from_right', gestureEnabled: true, fullScreenGestureEnabled: true, animationDuration: 260 }}>
         <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="story" options={{ presentation: 'transparentModal', animation: 'fade', gestureEnabled: false, contentStyle: { backgroundColor: 'transparent' } }} />
         <Stack.Screen name="auth" options={{ presentation: 'modal', animation: 'slide_from_bottom', gestureDirection: 'vertical' }} />
       </Stack>
     </>

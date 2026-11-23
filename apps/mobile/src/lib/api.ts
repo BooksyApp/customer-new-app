@@ -63,6 +63,8 @@ export const api = {
         salonId: String(r.salonId), name: String(r.name ?? ''), coverUrl: assetUrl(str(r.coverUrl) ?? str(r.logoUrl)), seenByMe: r.seenByMe === true,
         items: (Array.isArray(r.items) ? r.items : []).map((i: any) => ({ id: String(i.id), url: assetUrl(str(i.url)) ?? '', kind: i.kind === 'VIDEO' ? 'VIDEO' as const : 'PHOTO' as const, caption: str(i.caption) })).filter((i: any) => i.url),
       })).filter((r) => r.items.length)).catch(() => [] as StoryRing[]),
+  storySeen: (token: string, storyId: string) => request(`/api/customer/stories/v2/${storyId}/seen`, 'POST', undefined, token).catch(() => {}),
+  lookReact: (token: string, id: string, kind: 'like' | 'save', on: boolean) => request(`/api/customer/looks/${id}/${kind}`, on ? 'POST' : 'DELETE', undefined, token),
   categories: (locale?: string) => request<{ name: string; label?: string }[]>(`/api/public/business-categories${locale ? `?locale=${locale}` : ''}`).then((r) => (Array.isArray(r) ? r : []).map((x) => ({ ...x, label: x.label || x.name }))).catch(() => []),
   recommendations: (token: string, limit = 6) => request<unknown[]>(`/api/me/recommendations?limit=${limit}`, 'GET', undefined, token).then(salons).catch(() => [] as Salon[]),
   profile: (token: string) => request<any>('/api/auth/me', 'GET', undefined, token),

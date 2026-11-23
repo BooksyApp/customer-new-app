@@ -142,6 +142,15 @@ const D: Record<string, Record<Lang, string>> = {
   bkMinutes: { az: 'dəq', en: 'min', ru: 'мин' },
   bkLateSend: { az: 'Salona xəbər ver: {n} dəq', en: 'Tell the salon: {n} min', ru: 'Сообщить салону: {n} мин' },
   bkLateSent: { az: 'Salona xəbər verildi', en: 'The salon was told', ru: 'Салон уведомлен' },
+  bookIt: { az: 'Rezerv et', en: 'Book', ru: 'Записаться' },
+  stSeg1: { az: 'Sizin üçün', en: 'For you', ru: 'Для вас' },
+  stSeg2: { az: 'Yaxında', en: 'Nearby', ru: 'Рядом' },
+  stSeg3: { az: 'Trend', en: 'Trending', ru: 'Тренд' },
+  saveLbl: { az: 'Saxla', en: 'Save', ru: 'Сохранить' },
+  sendLbl: { az: 'Göndər', en: 'Send', ru: 'Отправить' },
+  closeLbl: { az: 'Bağla', en: 'Close', ru: 'Закрыть' },
+  proofWeek: { az: 'Bu həftə {n} nəfər bu görünüşə yazılıb', en: '{n} people booked this look this week', ru: 'На этот образ записались {n} чел. за неделю' },
+  noLooks: { az: 'Hələ görünüş yoxdur', en: 'No looks yet', ru: 'Образов пока нет' },
   bkStaffFreeToday: { az: '{who} bu gün {t}-da da boşdur', en: '{who} is also free today at {t}', ru: '{who} сегодня свободен в {t}' },
 };
 const Ctx = createContext<{ lang: Lang; setLang: (l: Lang) => void; t: (k: string) => string }>({ lang: 'az', setLang: () => {}, t: (k) => k });
