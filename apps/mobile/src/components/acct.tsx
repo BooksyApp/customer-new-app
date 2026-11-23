@@ -7,6 +7,7 @@ import { Text } from '@/components/Text';
 import { Icon } from '@/components/Icon';
 import { BookNav } from '@/components/booking-ui';
 import { Button, MeshBg } from '@/components/ui';
+import { ChatGuestBody, GiftGuestBody, PayGuestBody, useShowcase } from '@/components/acct-hero';
 import { useTheme } from '@/theme/ThemeContext';
 import { useI18n } from '@/i18n';
 import { cardShadow, font } from '@/theme/tokens';
@@ -142,9 +143,18 @@ export function Empty({ icon, title, text, cta, onCta }: { icon: string; title: 
   );
 }
 /** Signed-out state of every account page (F84, F87, F89, F91): a mesh icon tile, one promise, sign in + sign up. Both return to this page through ?next. */
-export function SignedOut({ title, icon = 'user', h, p }: { title: string; icon?: string; h?: string; p?: string }) {
+export function SignedOut({ title, icon = 'user', h, p, kind }: { title: string; icon?: string; h?: string; p?: string; kind?: 'chat' | 'pay' | 'gift' }) {
   const { t } = useTheme(); const { t: tr } = useI18n(); const path = usePathname();
+  const salons = useShowcase(6);
   const nx = encodeURIComponent(path || '/');
+  const onIn = () => router.push(`/auth?next=${nx}` as any); const onUp = () => router.push(`/auth/signup?next=${nx}` as any);
+  if (kind) {
+    return (
+      <Page title={title} mesh>
+        {kind === 'chat' ? <ChatGuestBody salons={salons} onIn={onIn} onUp={onUp} /> : kind === 'pay' ? <PayGuestBody onIn={onIn} onUp={onUp} /> : <GiftGuestBody salons={salons} onIn={onIn} onUp={onUp} />}
+      </Page>
+    );
+  }
   return (
     <Page title={title} mesh>
       <View style={{ alignItems: 'center', paddingTop: 72 }}>
@@ -152,8 +162,8 @@ export function SignedOut({ title, icon = 'user', h, p }: { title: string; icon?
         <Text style={{ fontFamily: font.x, fontSize: 22, letterSpacing: -0.4, color: t.ink, textAlign: 'center', marginTop: 22 }}>{h ?? tr('acNeedSignIn')}</Text>
         <Text style={{ fontFamily: font.s, fontSize: 14.5, lineHeight: 20, color: t.muted, textAlign: 'center', marginTop: 6, paddingHorizontal: 14 }}>{p ?? tr('bkGuestText')}</Text>
         <View style={{ alignSelf: 'stretch', marginTop: 20, gap: 8 }}>
-          <Button label={tr('signIn')} onPress={() => router.push(`/auth?next=${nx}` as any)} style={{ width: '100%' }} />
-          <Button kind="outline" label={tr('signUp')} onPress={() => router.push(`/auth/signup?next=${nx}` as any)} style={{ width: '100%' }} />
+          <Button label={tr('signIn')} onPress={onIn} style={{ width: '100%' }} />
+          <Button kind="outline" label={tr('signUp')} onPress={onUp} style={{ width: '100%' }} />
         </View>
       </View>
     </Page>

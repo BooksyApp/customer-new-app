@@ -6,7 +6,8 @@ import { Pressable } from '@/components/Pressable';
 import { Text } from '@/components/Text';
 import { Ring, Skeleton } from '@/components/ui';
 import { Icon } from '@/components/Icon';
-import { Empty, SignedOut, Title, useSession } from '@/components/acct';
+import { Empty, Page, SignedOut, Title, useSession } from '@/components/acct';
+import { ChatEmptyBody, useShowcase } from '@/components/acct-hero';
 import { BackCircle } from '@/components/booking-ui';
 import { useTheme } from '@/theme/ThemeContext';
 import { useI18n } from '@/i18n';
@@ -28,7 +29,10 @@ export default function Messages() {
   const [rows, setRows] = useState<A.Conversation[] | null | 'err'>(null); const [q, setQ] = useState(''); const [ref, setRef] = useState(false);
   const load = useCallback(() => { if (!s?.token) return Promise.resolve(); return A.msg.list(s.token).then(setRows).catch(() => setRows('err')); }, [s?.token]);
   useFocusEffect(useCallback(() => { load(); }, [load]));
-  if (!s) return <SignedOut title={tr('acMsgTitle')} icon="chat" h={tr('acSoMsgH')} p={tr('acSoMsgS')} />;
+  const none = Array.isArray(rows) && rows.length === 0;
+  const salons = useShowcase(6, none);
+  if (!s) return <SignedOut kind="chat" title={tr('acMsgTitle')} icon="chat" h={tr('acSoMsgH')} p={tr('acSoMsgS')} />;
+  if (none) return <Page title={tr('acMsgTitle')} mesh><ChatEmptyBody salons={salons} onBrowse={() => router.push('/(tabs)/search' as any)} /></Page>;
   const list = Array.isArray(rows) ? rows.filter((r) => r.salonName.toLowerCase().includes(q.trim().toLowerCase())) : [];
   return (
     <View style={{ flex: 1, backgroundColor: t.canvas, paddingTop: ins.top }}>

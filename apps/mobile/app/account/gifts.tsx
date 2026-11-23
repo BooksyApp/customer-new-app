@@ -5,6 +5,8 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Text } from '@/components/Text';
 import { Button, Photo, Skeleton } from '@/components/ui';
 import { Wordmark } from '@/components/Wordmark';
+import { BottomSheet } from '@/components/BottomSheet';
+import { GiftEmptyBody, useGiftSalons, useShowcase } from '@/components/acct-hero';
 import { Empty, Field, HSec, Page, SignedOut, Tag, Title, useLoad, useSession } from '@/components/acct';
 import { useTheme } from '@/theme/ThemeContext';
 import { useI18n } from '@/i18n';
@@ -18,9 +20,27 @@ export default function Gifts() {
   const { t } = useTheme(); const { t: tr } = useI18n(); const s = useSession();
   const w = useLoad(A.wallet);
   const [code, setCode] = useState(''); const [m, setM] = useState<{ ok: boolean; t: string } | null>(null);
-  if (!s) return <SignedOut title={tr('acGiftTitle')} icon="gift" h={tr('acSoGiftH')} p={tr('acSoGiftS')} />;
+  const none = !!w.d && (w.d.giftCards ?? []).length === 0;
+  const salons = useShowcase(8, none);
+  const sellers = useGiftSalons(salons);
+  const [sheet, setSheet] = useState(false);
+  if (!s) return <SignedOut kind="gift" title={tr('acGiftTitle')} icon="gift" h={tr('acSoGiftH')} p={tr('acSoGiftS')} />;
   const claim = async () => { try { await A.claimGift(s.token, code.trim()); setCode(''); setM({ ok: true, t: tr('acGiftAdded') }); w.reload(); } catch { setM({ ok: false, t: tr('error') }); } };
   const cards = w.d?.giftCards ?? [];
+  const codeField = (<>
+      <Field label={tr('acGiftCodePh')} value={code} onChangeText={setCode} autoCapitalize="characters" autoCorrect={false}
+        trailing={<Button label={tr('saveLbl')} size="sm" kind="soft" disabled={code.trim().length < 4} onPress={async () => { await claim(); setSheet(false); }} />} />
+      {m ? <Text style={{ fontFamily: font.s, fontSize: 12, color: m.ok ? t.ok : '#b42318', marginTop: 6, marginHorizontal: 4 }}>{m.t}</Text> : null}
+  </>);
+  if (none) return (
+    <Page title={tr('acGiftTitle')} mesh>
+      <GiftEmptyBody salons={salons} sellers={sellers} onBuy={() => router.push('/account/gift-buy' as any)} onAddCode={() => setSheet(true)} onSalon={() => router.push('/account/gift-buy' as any)} />
+      <BottomSheet open={sheet} onClose={() => setSheet(false)} contentStyle={{ paddingHorizontal: 18, paddingBottom: 28, gap: 8 }}>
+        <Text style={{ fontFamily: font.x, fontSize: 18, color: t.ink }}>{tr('acGiftCode')}</Text>
+        {codeField}
+      </BottomSheet>
+    </Page>
+  );
   return (
     <Page title={tr('acGiftTitle')} sub={tr('acGiftSub')}>
       {w.loading ? <Skeleton w="100%" h={216} r={20} /> : w.err ? <Empty icon="gift" title={tr('acLoadFail')} cta={tr('acRetry')} onCta={w.reload} />

@@ -4,6 +4,8 @@ import { Pressable } from '@/components/Pressable';
 import { Text } from '@/components/Text';
 import { Icon } from '@/components/Icon';
 import { Photo, Skeleton } from '@/components/ui';
+import { PayEmptyBody } from '@/components/acct-hero';
+import { router } from 'expo-router';
 import { Card, Empty, Group, HSec, Page, Row, SignedOut, Tag, useLoad, useSession } from '@/components/acct';
 import { useTheme } from '@/theme/ThemeContext';
 import { useI18n } from '@/i18n';
@@ -19,10 +21,11 @@ export default function Payments() {
   const cards = useLoad((tk) => A.cards(tk).catch(() => [] as A.SavedCard[]));
   const [more, setMore] = useState<A.Payment[]>([]); const [page, setPage] = useState(0); const [hasMore, setHasMore] = useState(false);
   useEffect(() => { if (pay.d) setHasMore(pay.d.hasMore); }, [pay.d]);
-  if (!s) return <SignedOut title={tr('acPayments')} icon="receipt" h={tr('acSoPayH')} p={tr('acSoPayS')} />;
+  if (!s) return <SignedOut kind="pay" title={tr('acPayments')} icon="receipt" h={tr('acSoPayH')} p={tr('acSoPayS')} />;
   const rows = [...(pay.d?.items ?? []), ...more];
   const loadMore = async () => { const p = page + 1; const r = await A.payments(s.token, p).catch(() => null); if (r) { setMore((m) => [...m, ...r.items]); setPage(p); setHasMore(r.hasMore); } };
   const receipt = async (p: A.Payment) => { try { openReceipt(await A.receiptHtml(s.token, p.receiptUrl), `${tr('acReceipt')} · ${p.salonName}`); } catch {} };
+  if (!pay.loading && !pay.err && rows.length === 0 && !cards.loading && (cards.d?.length ?? 0) === 0) return <Page title={tr('acPayments')} mesh><PayEmptyBody onBrowse={() => router.push('/(tabs)/search' as any)} /></Page>;
   return (
     <Page title={tr('acPayments')}>
       <View style={[{ borderRadius: 24, overflow: 'hidden', height: 210, marginTop: 6, backgroundColor: '#1d1730', justifyContent: 'flex-end' }, photoShadow as any]}>
