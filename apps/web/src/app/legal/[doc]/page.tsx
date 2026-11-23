@@ -4,12 +4,13 @@ import { notFound } from "next/navigation";
 
 import { apiBase } from "@/lib/api";
 import { legalBody, TERMS_UPDATED_BY_LOCALE, withSupportEmail, type LegalKind } from "@/lib/legal";
+import { apiFetch } from "@/lib/apiFetch";
 
 const KINDS: LegalKind[] = ["terms", "privacy", "cookies"];
 
 async function supportEmail(): Promise<string> {
   try {
-    const res = await fetch(`${apiBase()}/api/public/platform`, { next: { revalidate: 300 } });
+    const res = await apiFetch(`${apiBase()}/api/public/platform`, { next: { revalidate: 300 } });
     return res.ok ? String(((await res.json()) as { supportEmail?: string }).supportEmail ?? "").trim() : "";
   } catch { return ""; }
 }

@@ -14,6 +14,7 @@ import { NAME_KEY, announce } from "@/lib/sessionStore";
 import { act, cur, fmt, go, hide, txt } from "./dom";
 import { esc, ic } from "./h";
 import { giftTile } from "./account";
+import { apiFetch } from "../apiFetch";
 
 export type MeCtx = { id: string; tok: string; name: string; router: { push: (h: string) => void; replace: (h: string) => void }; signOut: () => void };
 
@@ -286,7 +287,7 @@ async function support(ctx: MeCtx, r: HTMLElement) {
   const fb = r.querySelector<HTMLElement>('[data-slot="faq"]')!;
   try {
     const loc = document.cookie.match(/NEXT_LOCALE=(\w+)/)?.[1] ?? "az";
-    const rows = (await (await fetch(`${apiBase()}/api/public/content?kind=faq&locale=${loc}`)).json()) as { title: string; body: string }[];
+    const rows = (await (await apiFetch(`${apiBase()}/api/public/content?kind=faq&locale=${loc}`)).json()) as { title: string; body: string }[];
     if (Array.isArray(rows) && rows.length) fb.innerHTML = rows.slice(0, 12).map((f, i) => `<div data-faq><div class="row sp" role="button" tabindex="0" aria-expanded="false" style="padding:14px 0;cursor:pointer"><b style="font-size:15px">${esc(f.title)}</b><span style="color:var(--vtext)">${ic("plus")}</span></div><div class="sm t-m" style="display:none;padding:0 0 14px;line-height:1.55;white-space:pre-wrap">${esc(f.body)}</div></div>${i < Math.min(rows.length, 12) - 1 ? LINE : ""}`).join("");
     else fb.innerHTML = `<div class="sm t-m" style="padding:16px 0">Suallar tezliklə burada olacaq. Cavab tapmasanız, «Bizə yaz» ilə yazın.</div>`;
   } catch { fb.innerHTML = `<div class="sm t-m" style="padding:16px 0">Suallar yüklənmədi. «Bizə yaz» ilə yaza bilərsiniz.</div>`; }

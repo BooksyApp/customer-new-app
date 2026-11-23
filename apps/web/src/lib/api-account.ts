@@ -1,4 +1,5 @@
 import { apiBase, request } from "./api";
+import { apiFetch } from "./apiFetch";
 
 export type Profile = {
   email: string;
@@ -40,7 +41,7 @@ export const accountApi = {
   async setPhoto(token: string, file: File): Promise<{ photoUrl: string }> {
     const fd = new FormData();
     fd.append("file", file);
-    const res = await fetch(`${apiBase()}/api/auth/me/photo`, { method: "POST", headers: { Authorization: `Bearer ${token}` }, body: fd });
+    const res = await apiFetch(`${apiBase()}/api/auth/me/photo`, { method: "POST", headers: { Authorization: `Bearer ${token}` }, body: fd });
     if (!res.ok) throw new Error(`photo ${res.status}`);
     return res.json();
   },
@@ -52,7 +53,7 @@ export const accountApi = {
 
   /** The receipt needs the bearer token, so it is fetched and shown in a tab the click already opened. */
   async openReceipt(token: string, url: string, tab: Window | null): Promise<void> {
-    const res = await fetch(`${apiBase()}${url}`, { headers: { Authorization: `Bearer ${token}` } });
+    const res = await apiFetch(`${apiBase()}${url}`, { headers: { Authorization: `Bearer ${token}` } });
     if (!res.ok) { tab?.close(); throw new Error(`receipt ${res.status}`); }
     const href = URL.createObjectURL(new Blob([await res.text()], { type: "text/html" }));
     if (tab) tab.location.href = href; else window.open(href, "_blank");
@@ -93,7 +94,7 @@ export const accountApi = {
 
   /** Everything the salons hold about this customer, saved as a JSON file (right of access). */
   async exportMyData(token: string): Promise<void> {
-    const res = await fetch(`${apiBase()}/api/customer/privacy/export`, {
+    const res = await apiFetch(`${apiBase()}/api/customer/privacy/export`, {
       headers: { Authorization: `Bearer ${token}` },
     });
     if (!res.ok) throw new Error(`export ${res.status}`);
@@ -124,7 +125,7 @@ export const accountApi = {
 
   /** The .ics needs the bearer token, so it is fetched and saved as a file. */
   async downloadIcs(token: string, id: string): Promise<void> {
-    const res = await fetch(`${apiBase()}/api/customer/bookings/${id}/ics`, {
+    const res = await apiFetch(`${apiBase()}/api/customer/bookings/${id}/ics`, {
       headers: { Authorization: `Bearer ${token}` },
     });
     if (!res.ok) throw new Error("Could not create the calendar file");

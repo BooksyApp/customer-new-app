@@ -4,6 +4,7 @@ import { TERMS_VERSION } from "./legal";
 import { clientMarket } from "./market";
 import { renewSession } from "./sessionStore";
 import { ApiError, num, str } from "@booqi/shared/api/core";
+import { apiFetch } from "./apiFetch";
 
 /** UUID migration: a public id is the row's UUID string — never a number. */
 export type Id = string;
@@ -231,7 +232,7 @@ export async function request<T>(
     method === "POST" && path.startsWith("/api/customer/bookings") && typeof window !== "undefined"
       ? readAnonId()
       : null;
-  const res = await fetch(`${apiBase()}${path}`, {
+  const res = await apiFetch(`${apiBase()}${path}`, {
     method,
     headers: {
       ...(body ? { "Content-Type": "application/json" } : {}),
@@ -1821,7 +1822,7 @@ export const api = {
     form.append("file", file);
     form.append("purpose", "REVIEW");
     const send = (t: string) =>
-      fetch(`${apiBase()}/api/uploads`, { method: "POST", body: form, headers: { Authorization: `Bearer ${t}` } });
+      apiFetch(`${apiBase()}/api/uploads`, { method: "POST", body: form, headers: { Authorization: `Bearer ${t}` } });
     let res = await send(token);
     if (res.status === 401) {
       const renewed = await renewSession(apiBase());

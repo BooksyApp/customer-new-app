@@ -1,6 +1,7 @@
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 import { API_BASE } from './config';
+import { apiFetch } from './platform';
 
 const K = { token: 'booqi.token', refresh: 'booqi.refresh', name: 'booqi.name', email: 'booqi.email' };
 const mem: Record<string, string | null> = {};
@@ -43,7 +44,7 @@ export function renewSession(): Promise<string | null> {
   if (renewing) return renewing;
   const rt = current?.refresh;
   if (!rt) { clearSession(); return Promise.resolve(null); }
-  renewing = fetch(`${API_BASE}/api/auth/refresh`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ refreshToken: rt }) })
+  renewing = apiFetch(`${API_BASE}/api/auth/refresh`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ refreshToken: rt }) })
     .then(async (r) => {
       if (!r.ok) { await clearSession(); return null; }
       const d = await r.json();

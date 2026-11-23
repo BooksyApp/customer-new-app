@@ -3,6 +3,7 @@
  * marketplace. The edge (Caddy) only issues a certificate for a verified domain; this module is what the
  * middleware uses to turn a Host header into a salon, and what the layout uses to brand the page.
  */
+import { apiFetch } from "./apiFetch";
 export const WL_SLUG_HEADER = "x-wl-slug";
 export const WL_NAME_HEADER = "x-wl-name";
 export const WL_LOGO_HEADER = "x-wl-logo";
@@ -38,7 +39,7 @@ export async function resolveWhiteLabel(host: string): Promise<WhiteLabel | null
   if (!base) return null;
   let value: WhiteLabel | null = null;
   try {
-    const res = await fetch(`${base.replace(/\/+$/, "")}/api/public/white-label/resolve?host=${encodeURIComponent(key)}`, {
+    const res = await apiFetch(`${base.replace(/\/+$/, "")}/api/public/white-label/resolve?host=${encodeURIComponent(key)}`, {
       cache: "no-store",
       signal: AbortSignal.timeout(1500),
     });

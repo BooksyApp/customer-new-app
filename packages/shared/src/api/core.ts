@@ -18,6 +18,25 @@ export class ApiError extends Error {
 export const str = (v: unknown): string | null => (typeof v === "string" && v.trim() ? v : null);
 export const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
 
+/** Optional informational client-platform header the backend logs; never used for authorization. */
+export const PLATFORM_HEADER = "X-PLATFORM";
+export const PLATFORM_WEB = "WEB_BOO";
+export const PLATFORM_ANDROID = "ANDROID_BOO";
+export const PLATFORM_IOS = "IOS_BOO";
+export type ClientPlatform = typeof PLATFORM_WEB | typeof PLATFORM_ANDROID | typeof PLATFORM_IOS;
+
+/** Returns `init` with the X-PLATFORM header added (works for plain-object headers and Headers). */
+export function withPlatform(platform: ClientPlatform, init: RequestInit = {}): RequestInit {
+  const h = init.headers;
+  if (h && typeof Headers !== "undefined" && h instanceof Headers) {
+    const c = new Headers(h);
+    c.set(PLATFORM_HEADER, platform);
+    return { ...init, headers: c };
+  }
+  if (Array.isArray(h)) return { ...init, headers: [...h, [PLATFORM_HEADER, platform]] };
+  return { ...init, headers: { ...(h as Record<string, string> | undefined), [PLATFORM_HEADER]: platform } };
+}
+
 let apiBase = "";
 
 /** Sets the origin that relative `/api/...` asset paths are made absolute against. */
@@ -41,9 +60,11 @@ export type ApiOptions = {
   baseUrl: string;
   getSession: () => { refresh?: string } | null | undefined;
   renewSession: () => Promise<string | null>;
+  /** Sent as X-PLATFORM on every request. */
+  platform?: ClientPlatform;
 };
 
-export function createApi({ baseUrl, getSession, renewSession }: ApiOptions) {
+export function createApi({ baseUrl, getSession, renewSession, platform }: ApiOptions) {
   configure({ baseUrl });
   const base = baseUrl.replace(/\/+$/, "");
 
@@ -51,7 +72,7 @@ export function createApi({ baseUrl, getSession, renewSession }: ApiOptions) {
     const t = token === undefined ? null : token;
     const res = await fetch(`${base}${path}`, {
       method,
-      headers: { "Content-Type": "application/json", Accept: "application/json", ...(t ? { Authorization: `Bearer ${t}` } : {}) },
+      headers: { "Content-Type": "application/json", Accept: "application/json", ...(t ? { Authorization: `Bearer ${t}` } : {}), ...(platform ? { [PLATFORM_HEADER]: platform } : {}) },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
     if (res.status === 401 && t && !retried && getSession()?.refresh) {

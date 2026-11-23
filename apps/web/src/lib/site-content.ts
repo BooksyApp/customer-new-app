@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 import { apiBase } from "@/lib/api";
+import { apiFetch } from "./apiFetch";
 
 /**
  * Operator-edited site content (admin > Website content): home banners, FAQ answers, legal
@@ -23,7 +24,7 @@ export async function siteContent(kind: SiteContentItem["kind"], locale: string,
   try {
     const qs = new URLSearchParams({ kind, locale });
     if (slug) qs.set("slug", slug);
-    const res = await fetch(`${apiBase()}/api/public/content?${qs}`, { next: { revalidate: 60 } });
+    const res = await apiFetch(`${apiBase()}/api/public/content?${qs}`, { next: { revalidate: 60 } });
     if (!res.ok) return [];
     const rows = (await res.json()) as SiteContentItem[];
     return Array.isArray(rows) ? rows : [];

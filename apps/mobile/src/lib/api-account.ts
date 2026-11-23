@@ -1,6 +1,7 @@
 import { ApiError, assetUrl, num, request, str, type Id } from './api';
 import { API_BASE } from './config';
 import { getSession } from './session';
+import { apiFetch } from './platform';
 
 /** Account-side calls, copied from apps/web/src/lib (api-account, api-messaging, api-support, api.ts). Ids are strings. */
 const get = <T,>(p: string, tk: string) => request<T>(p, 'GET', undefined, tk);
@@ -18,7 +19,7 @@ export const removePhoto = (tk: string) => request<void>('/api/auth/me/photo', '
 export async function setPhoto(tk: string, file: any): Promise<string | null> {
   const fd = new FormData();
   fd.append('file', file);
-  const res = await fetch(`${API_BASE}/api/auth/me/photo`, { method: 'POST', headers: { Authorization: `Bearer ${tk}` }, body: fd });
+  const res = await apiFetch(`${API_BASE}/api/auth/me/photo`, { method: 'POST', headers: { Authorization: `Bearer ${tk}` }, body: fd });
   if (!res.ok) throw new ApiError(`photo ${res.status}`, res.status);
   return assetUrl(str((await res.json().catch(() => ({})))?.photoUrl));
 }
@@ -34,7 +35,7 @@ export const setConsent = (tk: string, b: Partial<Consent>) => request<Consent>(
 export const changePassword = (tk: string, currentPassword: string, newPassword: string) => request<{ changed: boolean }>('/api/auth/change-password', 'POST', { currentPassword, newPassword }, tk);
 export const eraseMyData = (tk: string) => request<{ erasedSalonRecords: number }>('/api/customer/privacy/erase', 'POST', { confirm: 'ERASE' }, tk);
 export async function exportMyData(tk: string): Promise<string> {
-  const res = await fetch(`${API_BASE}/api/customer/privacy/export`, { headers: { Authorization: `Bearer ${tk}` } });
+  const res = await apiFetch(`${API_BASE}/api/customer/privacy/export`, { headers: { Authorization: `Bearer ${tk}` } });
   if (!res.ok) throw new ApiError(`export ${res.status}`, res.status);
   return res.text();
 }
@@ -42,7 +43,7 @@ export async function exportMyData(tk: string): Promise<string> {
 export type Payment = { id: string; bookingId: string | null; salonName: string; serviceName: string | null; amount: number; currency: string | null; method: string; paidAt: string; receiptUrl: string };
 export const payments = (tk: string, page = 0) => get<{ items: Payment[]; hasMore: boolean }>(`/api/customer/payments?page=${page}`, tk).then((r) => ({ items: Array.isArray(r?.items) ? r.items : [], hasMore: !!r?.hasMore }));
 export async function receiptHtml(tk: string, url: string): Promise<string> {
-  const res = await fetch(`${API_BASE}${url}`, { headers: { Authorization: `Bearer ${tk}` } });
+  const res = await apiFetch(`${API_BASE}${url}`, { headers: { Authorization: `Bearer ${tk}` } });
   if (!res.ok) throw new ApiError(`receipt ${res.status}`, res.status);
   return res.text();
 }

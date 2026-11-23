@@ -1,10 +1,11 @@
 import { apiBase } from "./api";
 import type { Id } from "./api";
+import { apiFetch } from "./apiFetch";
 
 /** The booking as an .ics file, fetched with the customer's token and handed to the browser. */
 export async function downloadBookingIcs(token: string, bookingId: string): Promise<boolean> {
   try {
-    const res = await fetch(`${apiBase()}/api/customer/bookings/${bookingId}/ics`, {
+    const res = await apiFetch(`${apiBase()}/api/customer/bookings/${bookingId}/ics`, {
       headers: { Authorization: `Bearer ${token}` },
       cache: "no-store",
     });

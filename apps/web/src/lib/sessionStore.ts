@@ -3,6 +3,7 @@
  * client (which renews an expired session). No "use client": the API module is also
  * imported by server-rendered pages, and only calls into this from the browser.
  */
+import { apiFetch } from "./apiFetch";
 export const TOKEN_KEY = "booqi.token";
 export const NAME_KEY = "booqi.name";
 export const EMAIL_KEY = "booqi.email";
@@ -40,7 +41,7 @@ export function renewSession(apiBase: string): Promise<string | null> {
     return null;
   };
   if (!refreshToken) return Promise.resolve(endSession());
-  renewing = fetch(`${apiBase}/api/auth/refresh`, {
+  renewing = apiFetch(`${apiBase}/api/auth/refresh`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ refreshToken }),

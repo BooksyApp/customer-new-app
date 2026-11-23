@@ -1,11 +1,12 @@
 import { ApiError, assetUrl, createApi, num, str, thumb, type Id } from '@booqi/shared/api/core';
 import { API_BASE } from './config';
 import { getSession, renewSession } from './session';
+import { CLIENT_PLATFORM } from './platform';
 
 export type { Id };
 export { ApiError, assetUrl, num, str, thumb };
 
-const client = createApi({ baseUrl: API_BASE, getSession, renewSession });
+const client = createApi({ baseUrl: API_BASE, getSession, renewSession, platform: CLIENT_PLATFORM });
 export const request = client.request;
 
 export type Salon = {
