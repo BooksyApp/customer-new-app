@@ -80,6 +80,8 @@
       "category": "status",
       "usedIn": [
         "mobile:app/(tabs)/index",
+        "mobile:app/account/notifications",
+        "mobile:src/components/acct-hero",
         "web:W01",
         "web:W02",
         "web:W03",
@@ -140,7 +142,9 @@
       "category": "nav",
       "usedIn": [
         "mobile:app/(tabs)/_layout",
+        "mobile:app/(tabs)/bookings",
         "mobile:app/book/success",
+        "mobile:src/components/acct-hero",
         "web:W01",
         "web:W02",
         "web:W03",
@@ -193,7 +197,9 @@
       "regular": "svg/card.svg",
       "bold": "svg/card-bold.svg",
       "category": "commerce",
-      "usedIn": []
+      "usedIn": [
+        "mobile:src/components/acct-hero"
+      ]
     },
     {
       "name": "cash",
@@ -215,6 +221,7 @@
         "mobile:app/account/chat",
         "mobile:app/account/messages",
         "mobile:app/account/ticket",
+        "mobile:src/components/acct-hero",
         "web:W02",
         "web:W05",
         "web:W14",
@@ -235,12 +242,14 @@
       "bold": "svg/check-bold.svg",
       "category": "action",
       "usedIn": [
+        "mobile:app/(tabs)/bookings",
         "mobile:app/account/loyalty",
         "mobile:app/account/payments",
         "mobile:app/book/[salonId]/confirm",
         "mobile:app/book/[salonId]/index",
         "mobile:app/book/success",
         "mobile:src/components/AuthForm",
+        "mobile:src/components/acct-hero",
         "web:W03",
         "web:W05",
         "web:W06",
@@ -303,8 +312,10 @@
       "bold": "svg/clock-bold.svg",
       "category": "status",
       "usedIn": [
+        "mobile:app/(tabs)/bookings",
         "mobile:app/(tabs)/search",
         "mobile:app/book/[salonId]/confirm",
+        "mobile:src/components/acct-hero",
         "web:W01",
         "web:W02",
         "web:W04",
@@ -414,6 +425,7 @@
         "mobile:app/account/gift-buy",
         "mobile:app/account/gifts",
         "mobile:app/account/loyalty",
+        "mobile:src/components/acct-hero",
         "web:W05",
         "web:W14",
         "web:W15",
@@ -698,7 +710,10 @@
       "regular": "svg/receipt.svg",
       "bold": "svg/receipt-bold.svg",
       "category": "commerce",
-      "usedIn": []
+      "usedIn": [
+        "mobile:app/account/payments",
+        "mobile:src/components/acct-hero"
+      ]
     },
     {
       "name": "refresh",
@@ -826,6 +841,7 @@
       "category": "status",
       "usedIn": [
         "mobile:app/account/settings",
+        "mobile:src/components/acct-hero",
         "web:W32"
       ]
     },
@@ -853,6 +869,7 @@
         "mobile:app/(tabs)/me",
         "mobile:app/account/saved",
         "mobile:app/book/[salonId]/time",
+        "mobile:src/components/acct-hero",
         "mobile:src/components/home-blocks",
         "web:W01",
         "web:W02",
@@ -926,7 +943,8 @@
       "usedIn": [
         "mobile:app/account/gift-buy",
         "mobile:app/account/gifts",
-        "mobile:app/account/payments"
+        "mobile:app/account/payments",
+        "mobile:src/components/acct-hero"
       ]
     },
     {
@@ -975,7 +993,6 @@
         "mobile:app/(tabs)/_layout",
         "mobile:app/(tabs)/me",
         "mobile:src/components/AuthForm",
-        "mobile:src/components/acct",
         "web:W01",
         "web:W02",
         "web:W03",

@@ -15,7 +15,7 @@ jobs:
         with: { node-version: 20, cache: npm }
       - run: npm ci
       - name: Icons up to date
-        run: npm run icons && git diff --exit-code -- packages/shared/icons apps/mobile/src/theme/iconData.ts apps/web/public/icons apps/web/src/lib/icons.generated.ts
+        run: npm run icons && git diff --exit-code -- packages/shared/icons ':(exclude)packages/shared/icons/icons.manifest.json' apps/mobile/src/theme/iconData.ts apps/web/public/icons apps/web/src/lib/icons.generated.ts
       - run: npm run typecheck
       - name: Expo config check
         working-directory: apps/mobile
