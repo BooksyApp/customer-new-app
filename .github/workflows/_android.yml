@@ -94,7 +94,7 @@ jobs:
         env:
           CMAKE_C_COMPILER_LAUNCHER: ccache
           CMAKE_CXX_COMPILER_LAUNCHER: ccache
-        run: ./gradlew assembleRelease --no-daemon --profile -x lintVitalAnalyzeRelease -x lintVitalReportRelease
+        run: ./gradlew assembleRelease --no-daemon --profile -x lintVitalRelease -x lintVitalAnalyzeRelease -x lintVitalReportRelease
       - name: Checksum and GitHub Release
         working-directory: apps/mobile/android/app/build/outputs/apk/release
         env:
