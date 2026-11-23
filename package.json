@@ -9,7 +9,9 @@
     "web:dev": "npm run dev -w apps/web",
     "web:build": "npm run build -w apps/web",
     "mobile:start": "npm run start -w apps/mobile",
-    "typecheck": "npm run typecheck --workspaces --if-present"
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "icons": "node scripts/build-icons.mjs",
+    "icons:catalog": "node scripts/build-icons.mjs --catalog"
   },
   "overrides": {
     "@types/react": "19.2.4",
