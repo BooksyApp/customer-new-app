@@ -1,5 +1,7 @@
 import React, { useMemo } from 'react';
-import { Linking, Pressable, Share, Text, View } from 'react-native';
+import { Linking, Share, View } from 'react-native';
+import { Pressable } from '@/components/Pressable';
+import { Text } from '@/components/Text';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';

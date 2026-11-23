@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { Linking, Modal, Pressable, ScrollView, Share, Switch, Text, TextInput, View } from 'react-native';
+import { Linking, Modal, ScrollView, Share, Switch, TextInput, View } from 'react-native';
+import { Pressable } from '@/components/Pressable';
+import { Text } from '@/components/Text';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';

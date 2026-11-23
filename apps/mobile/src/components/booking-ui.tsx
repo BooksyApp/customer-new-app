@@ -1,5 +1,7 @@
 import React from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { View } from 'react-native';
+import { Pressable } from '@/components/Pressable';
+import { Text } from '@/components/Text';
 import { router } from 'expo-router';
 import { useTheme } from '@/theme/ThemeContext';
 import { Icon } from './Icon';

@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Linking, Pressable, ScrollView, Text, View } from 'react-native';
+import { Linking, RefreshControl, ScrollView, View } from 'react-native';
+import { Pressable } from '@/components/Pressable';
+import { Text } from '@/components/Text';
 import { router } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -81,7 +83,7 @@ export default function Bookings() {
   }
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: t.canvas }} contentContainerStyle={{ paddingTop: ins.top + 10, paddingHorizontal: 16, paddingBottom: 120 }} showsVerticalScrollIndicator={false}>
+    <ScrollView refreshControl={<RefreshControl refreshing={rows === null && !!sess?.token} onRefresh={load} tintColor={t.violet} colors={[t.violet]} />} showsVerticalScrollIndicator={false} overScrollMode="never" style={{ flex: 1, backgroundColor: t.canvas }} contentContainerStyle={{ paddingTop: ins.top + 10, paddingHorizontal: 16, paddingBottom: 120 }}>
       <Text style={{ fontFamily: font.x, fontSize: 30, letterSpacing: -1, color: t.ink, paddingVertical: 8 }}>{tr('tabBookings')}</Text>
       <View style={{ flexDirection: 'row', padding: 4, borderRadius: 999, backgroundColor: t.fill2 }}>
         {(['upcoming', 'past'] as Tab[]).map((k) => {

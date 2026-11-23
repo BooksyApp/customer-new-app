@@ -1,5 +1,7 @@
 import React from 'react';
-import { Pressable, Text, View, ViewStyle, StyleProp, StyleSheet } from 'react-native';
+import { View, ViewStyle, StyleProp, StyleSheet } from 'react-native';
+import { Pressable } from '@/components/Pressable';
+import { Text } from '@/components/Text';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Image } from 'expo-image';
 import * as Haptics from 'expo-haptics';
@@ -49,7 +51,7 @@ export function Ring({ size = 62, uri, name, seen, flat, children }: { size?: nu
     <View style={{ width: o, height: o, borderRadius: o / 2, padding: 3, overflow: 'hidden', backgroundColor: seen ? '#e3dace' : flat ? t.violet : undefined }}>
       {!seen && !flat && <ConicDisc size={o} />}
       <View style={{ width: size, height: size, borderRadius: size / 2, borderWidth: 3, borderColor: t.dark ? t.canvas : '#fff', overflow: 'hidden', backgroundColor: t.fill, alignItems: 'center', justifyContent: 'center' }}>
-        {children ?? (uri ? <Image source={{ uri: thumb(uri, size)! }} style={StyleSheet.absoluteFill} contentFit="cover" /> : <PhotoFallback name={name ?? ''} compact />)}
+        {children ?? (uri ? <Image source={{ uri: thumb(uri, size)! }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="memory-disk" transition={180} recyclingKey={uri ?? undefined} /> : <PhotoFallback name={name ?? ''} compact />)}
       </View>
     </View>
   );
@@ -72,7 +74,7 @@ export function Photo({ uri, name, category, w = 300, style, pos }: { uri?: stri
   const { t } = useTheme();
   return (
     <View style={[{ overflow: 'hidden', backgroundColor: t.fill }, style]}>
-      {!uri || bad ? <PhotoFallback name={name} category={category} /> : <Image source={{ uri: thumb(uri, w)! }} onError={() => setBad(true)} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition={pos ? toContentPosition(pos) : 'center'} transition={150} />}
+      {!uri || bad ? <PhotoFallback name={name} category={category} /> : <Image source={{ uri: thumb(uri, w)! }} onError={() => setBad(true)} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition={pos ? toContentPosition(pos) : 'center'} transition={220} cachePolicy="memory-disk" recyclingKey={uri} placeholderContentFit="cover" />}
     </View>
   );
 }

@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { FlatList, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { FlatList, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable } from '@/components/Pressable';
+import { Text } from '@/components/Text';
 import { router } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Image } from 'expo-image';
@@ -47,11 +49,14 @@ export default function Home() {
   const [show, setShow] = useState<Salon[]>([]);
   const [rec, setRec] = useState<Salon[]>([]);
   useEffect(() => onSession(setSess), []);
-  useEffect(() => {
-    api.stories(sess?.token).then(setStories); api.weeklyTopLook().then(setLook); api.trending(8).then(setTop); api.showcase(8).then(setShow);
-    api.campaigns('discount', 8).then(setCamp);
-    if (sess?.token) api.recommendations(sess.token).then(setRec); else setRec([]);
-  }, [sess?.token]);
+  const [refreshing, setRefreshing] = useState(false);
+  const loadAll = useCallback(() => Promise.allSettled([
+    api.stories(sess?.token).then(setStories), api.weeklyTopLook().then(setLook), api.trending(8).then(setTop), api.showcase(8).then(setShow),
+    api.campaigns('discount', 8).then(setCamp),
+    sess?.token ? api.recommendations(sess.token).then(setRec) : Promise.resolve(setRec([])),
+  ]), [sess?.token]);
+  useEffect(() => { loadAll(); }, [loadAll]);
+  const onRefresh = useCallback(() => { setRefreshing(true); loadAll().finally(() => setRefreshing(false)); }, [loadAll]);
   const goSearch = useCallback((q?: string) => router.navigate(q ? { pathname: '/search', params: { category: q } } as any : '/search'), []);
   // Rails: salons with photos first (showcase salons carry real photos on staging); dedupe by id.
   const rated = React.useMemo(() => {
@@ -62,7 +67,7 @@ export default function Home() {
   const rings: StoryRing[] = (stories && stories.length ? stories : show.filter((x) => x.coverImageUrl ?? x.photos[0]).map((x) => ({ salonId: x.id, name: x.name, coverUrl: x.coverImageUrl ?? x.photos[0], seenByMe: false, items: [] })));
   const first = sess?.name?.split(' ')[0];
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: t.canvas }} contentContainerStyle={{ paddingTop: ins.top, paddingHorizontal: 16, paddingBottom: 120 }} showsVerticalScrollIndicator={false}>
+    <ScrollView refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={t.violet} colors={[t.violet]} progressViewOffset={ins.top} />} overScrollMode="never" style={{ flex: 1, backgroundColor: t.canvas }} contentContainerStyle={{ paddingTop: ins.top, paddingHorizontal: 16, paddingBottom: 120 }} showsVerticalScrollIndicator={false}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 10, paddingBottom: 14 }}>
         <View style={{ flex: 1 }}>
           <Text style={{ fontFamily: font.s, fontSize: 14, color: t.muted }}>{first ? `${tr('hello')}, ${first}` : tr('hello')}</Text>

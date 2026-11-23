@@ -1,5 +1,7 @@
 import React from 'react';
-import { Linking, Pressable, Share, Text, View } from 'react-native';
+import { Linking, Share, View } from 'react-native';
+import { Pressable } from '@/components/Pressable';
+import { Text } from '@/components/Text';
 import { useTheme } from '@/theme/ThemeContext';
 import { font } from '@/theme/tokens';
 import { Icon } from '@/components/Icon';

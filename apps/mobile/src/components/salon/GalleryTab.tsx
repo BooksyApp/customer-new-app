@@ -1,5 +1,6 @@
 import React from 'react';
-import { Pressable, useWindowDimensions, View } from 'react-native';
+import { useWindowDimensions, View } from 'react-native';
+import { Pressable } from '@/components/Pressable';
 import { Photo } from '@/components/ui';
 import type { GalleryItem } from '@/lib/api-salon';
 

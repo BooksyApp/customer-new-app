@@ -1,5 +1,7 @@
 import React, { memo } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { View } from 'react-native';
+import { Pressable } from '@/components/Pressable';
+import { Text } from '@/components/Text';
 import { useTheme } from '@/theme/ThemeContext';
 import { font } from '@/theme/tokens';
 import { Icon } from '@/components/Icon';
@@ -67,7 +69,7 @@ export const SearchResultCard = memo(function SearchResultCard({ s, slots, dista
           )}
         </View>
       </Pressable>
-      <Pressable onPress={onToggleLike} accessibilityRole="button" accessibilityLabel="Sevimli" accessibilityState={{ selected: liked }}
+      <Pressable haptic hitSlop={12} onPress={onToggleLike} accessibilityRole="button" accessibilityLabel="Sevimli" accessibilityState={{ selected: liked }}
         style={{ position: 'absolute', top: 5, right: 5, width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' }}>
         <View style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: t.surface, alignItems: 'center', justifyContent: 'center', boxShadow: `0px 2px 10px rgba(29,23,48,${0.16})` }}>
           <Icon name="heart" size={18} color={liked ? t.guava : t.ink} filled={liked} />

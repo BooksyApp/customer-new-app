@@ -1,5 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, Share, StyleSheet, View } from 'react-native';
+import { Pressable } from '@/components/Pressable';
+import * as Haptics from 'expo-haptics';
+import { Text } from '@/components/Text';
 import { router, useLocalSearchParams } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -180,7 +183,7 @@ export default function SalonPage() {
         <CircleBtn icon="back" label="Geri" onPress={() => { if (router.canGoBack()) router.back(); }} />
         <View style={{ flexDirection: 'row', gap: 10 }}>
           <CircleBtn icon="share" label="Paylaş" onPress={() => Share.share({ message: salon.name }).catch(() => {})} />
-          <CircleBtn icon="heart" label="Sevimli" filled={fav} color={fav ? t.guava : '#1d1730'} onPress={() => setFav((v) => !v)} />
+          <CircleBtn icon="heart" label="Sevimli" filled={fav} color={fav ? t.guava : '#1d1730'} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {}); setFav((v) => !v); }} />
         </View>
       </View>
 

@@ -1,6 +1,8 @@
 import React from 'react';
 import { Tabs } from 'expo-router';
-import { Platform, Pressable, Text, View } from 'react-native';
+import { Platform, View } from 'react-native';
+import { Pressable } from '@/components/Pressable';
+import { Text } from '@/components/Text';
 import { BlurView } from 'expo-blur';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
