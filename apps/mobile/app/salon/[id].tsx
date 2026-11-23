@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { ScrollView, Share, StyleSheet, View } from 'react-native';
+import Animated, { Extrapolation, interpolate, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { Pressable } from '@/components/Pressable';
 import * as Haptics from 'expo-haptics';
 import { Text } from '@/components/Text';
@@ -50,7 +51,10 @@ export default function SalonPage() {
   const [fav, setFav] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [picked, setPicked] = useState<Record<string, boolean>>({});
-  const [scrolled, setScrolled] = useState(false);
+  const scrollY = useSharedValue(0);
+  const onScroll = useAnimatedScrollHandler((e) => { scrollY.value = e.contentOffset.y; });
+  const coverSt = useAnimatedStyle(() => ({ transform: [{ translateY: interpolate(scrollY.value, [-300, 0, 300], [-150, 0, 120], Extrapolation.CLAMP) }, { scale: interpolate(scrollY.value, [-300, 0], [1.9, 1], Extrapolation.CLAMP) }] }));
+  const barSt = useAnimatedStyle(() => ({ opacity: interpolate(scrollY.value, [150, 225], [0, 1], Extrapolation.CLAMP), transform: [{ translateY: interpolate(scrollY.value, [150, 225], [-8, 0], Extrapolation.CLAMP) }] }));
 
   useEffect(() => {
     let alive = true;
@@ -92,13 +96,13 @@ export default function SalonPage() {
 
   return (
     <View style={{ flex: 1, backgroundColor: t.canvas }}>
-      <View style={[StyleSheet.absoluteFill, { height: 318 }]} pointerEvents="none">
+      <Animated.View style={[StyleSheet.absoluteFill, { height: 318, transformOrigin: 'top' } as any, coverSt]} pointerEvents="none">
         <Photo uri={salon.coverUrl} name={salon.name} category={salon.category} w={390} style={StyleSheet.absoluteFill} pos="50% 35%" />
         <LinearGradient colors={['rgba(0,0,0,.35)', 'rgba(0,0,0,0)']} locations={[0, 0.35]} style={StyleSheet.absoluteFill} />
-      </View>
+      </Animated.View>
 
-      <ScrollView style={{ flex: 1, backgroundColor: 'transparent' }} contentContainerStyle={{ paddingTop: 282, paddingBottom: 150 }} showsVerticalScrollIndicator={false}
-        scrollEventThrottle={16} onScroll={(e) => setScrolled(e.nativeEvent.contentOffset.y > 240)}>
+      <Animated.ScrollView style={{ flex: 1, backgroundColor: 'transparent' }} contentContainerStyle={{ paddingTop: 282, paddingBottom: 150 }} showsVerticalScrollIndicator={false}
+        scrollEventThrottle={16} onScroll={onScroll}>
         <View style={{ backgroundColor: t.canvas, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 16, minHeight: 600 }}>
           <View style={{ position: 'absolute', top: -40, left: 16 }}>
             <Ring size={72} uri={salon.logoUrl} name={salon.name} />
@@ -157,28 +161,14 @@ export default function SalonPage() {
           {tab === 'about' && <AboutTab salon={salon} hours={hours} />}
           {tab === 'gallery' && <GalleryTab items={gallery} name={salon.name} onOpen={(i) => router.push({ pathname: '/salon/[id]/gallery', params: { id: salon.id, index: String(i) } } as any)} />}
         </View>
-      </ScrollView>
+      </Animated.ScrollView>
 
-      {scrolled && (
-        <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 236, overflow: 'hidden' }}>
-          <Photo uri={salon.coverUrl} name={salon.name} category={salon.category} w={390} style={StyleSheet.absoluteFill} pos="50% 40%" />
-          <LinearGradient colors={['rgba(20,14,30,.45)', 'rgba(20,14,30,.05)', 'rgba(20,14,30,.7)']} locations={[0, 0.4, 1]} style={StyleSheet.absoluteFill} />
-          <View style={{ position: 'absolute', left: 16, right: 16, bottom: 30, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-            <Ring size={44} uri={salon.logoUrl} name={salon.name} />
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <Text numberOfLines={1} style={{ fontFamily: font.x, fontSize: 20, letterSpacing: -0.4, lineHeight: 22, color: '#fff' }}>{salon.name}</Text>
-              {salon.ratingAverage != null && (
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 }}>
-                  <Icon name="star" size={13} color="#fff" filled />
-                  <Text numberOfLines={1} style={{ fontFamily: font.s, fontSize: 12.5, color: 'rgba(255,255,255,.92)' }}>
-                    {[`${salon.ratingAverage.toFixed(1).replace('.', ',')} · ${salon.reviewCount} rəy`, salon.city].filter(Boolean).join(' · ')}
-                  </Text>
-                </View>
-              )}
-            </View>
-          </View>
+      <Animated.View pointerEvents="none" style={[{ position: 'absolute', top: 0, left: 0, right: 0, height: ins.top + 56, backgroundColor: t.canvas, borderBottomWidth: 1, borderBottomColor: t.line, justifyContent: 'flex-end' }, barSt]}>
+        <View style={{ height: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 112, gap: 8 }}>
+          <Text numberOfLines={1} style={{ fontFamily: font.x, fontSize: 17, letterSpacing: -0.3, color: t.ink, flexShrink: 1 }}>{salon.name}</Text>
+          {salon.ratingAverage != null && <><Icon name="star" size={13} color={t.star} filled /><Text style={{ fontFamily: font.b, fontSize: 13, color: t.ink }}>{salon.ratingAverage.toFixed(1).replace('.', ',')}</Text></>}
         </View>
-      )}
+      </Animated.View>
       <View style={{ position: 'absolute', top: ins.top + 4, left: 16, right: 16, flexDirection: 'row', justifyContent: 'space-between' }}>
         <CircleBtn icon="back" label="Geri" onPress={() => { if (router.canGoBack()) router.back(); }} />
         <View style={{ flexDirection: 'row', gap: 10 }}>
