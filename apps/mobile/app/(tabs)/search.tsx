@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { FlatList, ScrollView, Switch, TextInput, View } from 'react-native';
+import { ScrollView, Switch, TextInput, View } from 'react-native';
 import { Pressable } from '@/components/Pressable';
 import { Text } from '@/components/Text';
 import { router } from 'expo-router';
@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@/theme/ThemeContext';
 import { useI18n } from '@/i18n';
 import { font } from '@/theme/tokens';
+import { FlashList } from '@shopify/flash-list';
 import { Icon } from '@/components/Icon';
 import { BottomSheet } from '@/components/BottomSheet';
 import { Skeleton } from '@/components/ui';
@@ -95,6 +96,7 @@ export default function Search() {
     return r;
   }, [salons, rated, near, byPrice, pos]);
 
+  const toggleLike = useCallback((id: string) => setLiked((prev) => ({ ...prev, [id]: !prev[id] })), []);
   const open = useCallback((id: string) => router.push({ pathname: '/salon/[id]', params: { id } } as any), []);
 
   const filterSheet = (
@@ -184,19 +186,20 @@ export default function Search() {
   }
 
   return (
-    <FlatList
+    <FlashList
       style={{ flex: 1, backgroundColor: t.canvas }}
       contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 120 }}
       data={salons === null ? [] : rows}
       keyExtractor={(s) => s.id}
+      getItemType={() => 'salon'}
       keyboardShouldPersistTaps="handled"
       showsVerticalScrollIndicator={false}
       ListHeaderComponent={<>{header}{filterSheet}</>}
       ListEmptyComponent={placeholder}
       renderItem={({ item }) => (
-        <SearchResultCard s={item} slots={slots[item.id]} distanceKm={distTo(item, pos) ?? undefined} liked={!!liked[item.id]}
-          onToggleLike={() => setLiked((prev) => ({ ...prev, [item.id]: !prev[item.id] }))} onPress={() => open(item.id)} />
+        <SearchResultCard s={item} slots={slots[item.id]} distanceKm={distTo(item, pos) ?? undefined} liked={!!liked[item.id]} onToggleLike={toggleLike} onPress={open} />
       )}
+      extraData={{ liked, slots, pos }}
     />
   );
 }

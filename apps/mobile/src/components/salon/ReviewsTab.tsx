@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { memo, useMemo, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { Pressable } from '@/components/Pressable';
 import { Text } from '@/components/Text';
@@ -8,6 +8,43 @@ import { Icon } from '@/components/Icon';
 import { Photo } from '@/components/ui';
 import { azDate } from '@/lib/format';
 import type { SalonReview } from '@/lib/api-salon';
+
+const ReviewCard = memo(function ReviewCard({ r, salonName }: { r: SalonReview; salonName: string }) {
+  const { t } = useTheme();
+  return (
+    <View style={{ paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: t.line }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+        <Photo uri={r.staffAvatarUrl} name={r.authorName ?? ''} w={72} style={{ width: 36, height: 36, borderRadius: 18 }} />
+        <View style={{ flex: 1 }}>
+          <Text style={{ fontFamily: font.b, fontSize: 14, color: t.ink }}>{r.authorName ?? ''}</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', marginTop: 1 }}>
+            <View style={{ flexDirection: 'row', gap: 1 }}>
+              {[0, 1, 2, 3, 4].map((i) => (
+                <Icon key={i} name="star" size={12} color={i < r.rating ? t.star : t.line} filled={i < r.rating} />
+              ))}
+            </View>
+            <Text style={{ fontFamily: font.s, fontSize: 12, color: t.muted }}>
+              {(() => { const sub = [r.createdAt ? azDate(r.createdAt) : null, r.staffName].filter(Boolean).join(' · '); return sub ? ` · ${sub}` : ''; })()}
+            </Text>
+          </View>
+        </View>
+      </View>
+      {!!r.comment && <Text style={{ fontFamily: font.m, fontSize: 14, color: t.ink, marginTop: 8, lineHeight: 20 }}>{r.comment}</Text>}
+      {r.photos.length > 0 && (
+        <View style={{ flexDirection: 'row', gap: 6, marginTop: 10, height: 132 }}>
+          <Photo uri={r.photos[0]} name={r.authorName ?? ''} w={480} style={{ flex: r.photos.length > 1 ? 1.4 : 1, borderRadius: 14 }} />
+          {r.photos[1] && <Photo uri={r.photos[1]} name={r.authorName ?? ''} w={320} style={{ flex: 1, borderRadius: 14 }} />}
+        </View>
+      )}
+      {!!r.reply && (
+        <View style={{ marginTop: 10, padding: 10, borderRadius: 14, backgroundColor: t.fill }}>
+          <Text style={{ fontFamily: font.b, fontSize: 12, color: t.ink, marginBottom: 2 }}>{`${salonName} cavab verdi`}</Text>
+          <Text style={{ fontFamily: font.m, fontSize: 12.5, color: t.ink, lineHeight: 18 }}>{r.reply}</Text>
+        </View>
+      )}
+    </View>
+  );
+});
 
 /** Artifact F15: rating distribution, photo filter, review cards with the salon's reply under them. */
 export function ReviewsTab({ reviews, salonName, ratingAverage, reviewCount }: { reviews: SalonReview[]; salonName: string; ratingAverage: number | null; reviewCount: number }) {
@@ -46,39 +83,7 @@ export function ReviewsTab({ reviews, salonName, ratingAverage, reviewCount }: {
       </ScrollView>
 
       <View style={{ marginTop: 4 }}>
-        {rows.map((r) => (
-          <View key={r.id} style={{ paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: t.line }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-              <Photo uri={r.staffAvatarUrl} name={r.authorName ?? ''} w={72} style={{ width: 36, height: 36, borderRadius: 18 }} />
-              <View style={{ flex: 1 }}>
-                <Text style={{ fontFamily: font.b, fontSize: 14, color: t.ink }}>{r.authorName ?? ''}</Text>
-                <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', marginTop: 1 }}>
-                  <View style={{ flexDirection: 'row', gap: 1 }}>
-                    {[0, 1, 2, 3, 4].map((i) => (
-                      <Icon key={i} name="star" size={12} color={i < r.rating ? t.star : t.line} filled={i < r.rating} />
-                    ))}
-                  </View>
-                  <Text style={{ fontFamily: font.s, fontSize: 12, color: t.muted }}>
-                    {(() => { const sub = [r.createdAt ? azDate(r.createdAt) : null, r.staffName].filter(Boolean).join(' · '); return sub ? ` · ${sub}` : ''; })()}
-                  </Text>
-                </View>
-              </View>
-            </View>
-            {!!r.comment && <Text style={{ fontFamily: font.m, fontSize: 14, color: t.ink, marginTop: 8, lineHeight: 20 }}>{r.comment}</Text>}
-            {r.photos.length > 0 && (
-              <View style={{ flexDirection: 'row', gap: 6, marginTop: 10, height: 132 }}>
-                <Photo uri={r.photos[0]} name={r.authorName ?? ''} w={480} style={{ flex: r.photos.length > 1 ? 1.4 : 1, borderRadius: 14 }} />
-                {r.photos[1] && <Photo uri={r.photos[1]} name={r.authorName ?? ''} w={320} style={{ flex: 1, borderRadius: 14 }} />}
-              </View>
-            )}
-            {!!r.reply && (
-              <View style={{ marginTop: 10, padding: 10, borderRadius: 14, backgroundColor: t.fill }}>
-                <Text style={{ fontFamily: font.b, fontSize: 12, color: t.ink, marginBottom: 2 }}>{`${salonName} cavab verdi`}</Text>
-                <Text style={{ fontFamily: font.m, fontSize: 12.5, color: t.ink, lineHeight: 18 }}>{r.reply}</Text>
-              </View>
-            )}
-          </View>
-        ))}
+        {rows.map((r) => <ReviewCard key={r.id} r={r} salonName={salonName} />)}
       </View>
     </View>
   );

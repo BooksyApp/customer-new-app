@@ -11,7 +11,7 @@ import type { SearchSalon } from '@/lib/api-search';
 
 /** Artifact F04 result card: 3 real photos (2fr + 1fr grid), rating, weekly bookings, next free times. */
 export const SearchResultCard = memo(function SearchResultCard({ s, slots, distanceKm, liked, onToggleLike, onPress }: {
-  s: SearchSalon; slots: string[] | undefined; distanceKm?: number; liked: boolean; onToggleLike: () => void; onPress: () => void;
+  s: SearchSalon; slots: string[] | undefined; distanceKm?: number; liked: boolean; onToggleLike: (id: string) => void; onPress: (id: string) => void;
 }) {
   const { t } = useTheme();
   const photos = [0, 1, 2].map((i) => s.photos[i] ?? (i === 0 ? s.coverImageUrl : null));
@@ -22,7 +22,7 @@ export const SearchResultCard = memo(function SearchResultCard({ s, slots, dista
   return (
     <View style={{ backgroundColor: t.surface, borderRadius: 26, marginBottom: 14, boxShadow: t.dark ? undefined : '0 14px 30px -20px rgba(29,23,48,.45)' } as any}>
       {/* The heart is a sibling of the tap target, not a child: nested buttons are invalid on web. */}
-      <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={s.name} style={{ padding: 8 }}>
+      <Pressable onPress={() => onPress(s.id)} accessibilityRole="button" accessibilityLabel={s.name} style={{ padding: 8 }}>
         <View style={{ height: 178, borderRadius: 20, overflow: 'hidden', flexDirection: 'row', gap: 4 }}>
           <Photo uri={photos[0]} name={s.name} category={s.category} w={390} style={{ flex: 2 }} />
           <View style={{ flex: 1, gap: 4 }}>
@@ -69,7 +69,7 @@ export const SearchResultCard = memo(function SearchResultCard({ s, slots, dista
           )}
         </View>
       </Pressable>
-      <Pressable haptic hitSlop={12} onPress={onToggleLike} accessibilityRole="button" accessibilityLabel="Sevimli" accessibilityState={{ selected: liked }}
+      <Pressable haptic hitSlop={12} onPress={() => onToggleLike(s.id)} accessibilityRole="button" accessibilityLabel="Sevimli" accessibilityState={{ selected: liked }}
         style={{ position: 'absolute', top: 5, right: 5, width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' }}>
         <View style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: t.surface, alignItems: 'center', justifyContent: 'center', boxShadow: `0px 2px 10px rgba(29,23,48,${0.16})` }}>
           <Icon name="heart" size={18} color={liked ? t.guava : t.ink} filled={liked} />

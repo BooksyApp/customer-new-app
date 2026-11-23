@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Linking, RefreshControl, ScrollView, View } from 'react-native';
+import { Linking, RefreshControl, View } from 'react-native';
+import { FlashList } from '@shopify/flash-list';
 import { Pressable } from '@/components/Pressable';
 import { Text } from '@/components/Text';
 import { router } from 'expo-router';
@@ -82,8 +83,13 @@ export default function Bookings() {
     );
   }
 
-  return (
-    <ScrollView refreshControl={<RefreshControl refreshing={rows === null && !!sess?.token} onRefresh={load} tintColor={t.violet} colors={[t.violet]} />} showsVerticalScrollIndicator={false} overScrollMode="never" style={{ flex: 1, backgroundColor: t.canvas }} contentContainerStyle={{ paddingTop: ins.top + 10, paddingHorizontal: 16, paddingBottom: 120 }}>
+  const laterRows = upcoming.slice(nextIsToday ? 0 : 1);
+  const ready = rows !== null && rows !== 'error' && list.length > 0;
+  type Item = { id: string; kind: 'row' | 'past'; b: Booking; month: string | null };
+  const items: Item[] = !ready ? [] : tab === 'upcoming' ? laterRows.map((b) => ({ id: b.id, kind: 'row' as const, b, month: null }))
+    : pastShown.map((b, i) => { const m = monthName(parseIso(b.date)); return { id: b.id, kind: 'past' as const, b, month: i === 0 || monthName(parseIso(pastShown[i - 1].date)) !== m ? m : null }; });
+  const header = (
+    <>
       <Text style={{ fontFamily: font.x, fontSize: 30, letterSpacing: -1, color: t.ink, paddingVertical: 8 }}>{tr('tabBookings')}</Text>
       <View style={{ flexDirection: 'row', padding: 4, borderRadius: 999, backgroundColor: t.fill2 }}>
         {(['upcoming', 'past'] as Tab[]).map((k) => {
@@ -133,7 +139,6 @@ export default function Bookings() {
           )}
           {next && !nextIsToday && <NextCard b={next} days={daysUntil(next.date, today)} />}
           {upcoming.slice(nextIsToday ? 0 : 1).length > 0 && <Text style={{ fontFamily: font.b, fontSize: 16, color: t.ink, marginTop: 10 }}>{tr('bkLater')}</Text>}
-          {upcoming.slice(nextIsToday ? 0 : 1).map((b) => <Row key={b.id} b={b} />)}
         </View>
       ) : (
         <View style={{ marginTop: 16 }}>
@@ -149,18 +154,28 @@ export default function Bookings() {
             })}
           </View>
           {pastShown.length === 0 && <Text style={{ fontFamily: font.s, fontSize: 14, color: t.muted, marginTop: 20 }}>{tr('bkNoPast')}</Text>}
-          {pastShown.map((b, i) => {
-            const month = i === 0 || monthName(parseIso(pastShown[i - 1].date)) !== monthName(parseIso(b.date));
-            return (
-              <View key={b.id}>
-                {month && <Text style={{ fontFamily: font.b, fontSize: 13, color: t.muted, marginTop: 16, textTransform: 'capitalize' }}>{monthName(parseIso(b.date))}</Text>}
-                <PastCard b={b} />
-              </View>
-            );
-          })}
         </View>
       )}
-    </ScrollView>
+    </>
+  );
+  return (
+    <FlashList
+      data={items}
+      keyExtractor={(it) => it.id}
+      getItemType={(it) => it.kind + (it.month ? '-m' : '')}
+      ListHeaderComponent={header}
+      renderItem={({ item }) => item.kind === 'row' ? <View style={{ marginTop: 10 }}><Row b={item.b} /></View> : (
+        <View>
+          {item.month && <Text style={{ fontFamily: font.b, fontSize: 13, color: t.muted, marginTop: 16, textTransform: 'capitalize' }}>{item.month}</Text>}
+          <PastCard b={item.b} />
+        </View>
+      )}
+      refreshControl={<RefreshControl refreshing={rows === null && !!sess?.token} onRefresh={load} tintColor={t.violet} colors={[t.violet]} />}
+      showsVerticalScrollIndicator={false}
+      overScrollMode="never"
+      style={{ flex: 1, backgroundColor: t.canvas }}
+      contentContainerStyle={{ paddingTop: ins.top + 10, paddingHorizontal: 16, paddingBottom: 120 }}
+    />
   );
 }
 
@@ -188,7 +203,7 @@ function NextCard({ b, days }: { b: Booking; days: number }) {
   );
 }
 
-function Row({ b }: { b: Booking }) {
+const Row = React.memo(function Row({ b }: { b: Booking }) {
   const { t } = useTheme();
   return (
     <Pressable onPress={() => router.push(`/booking/${b.id}` as any)} accessibilityRole="button" accessibilityLabel={b.serviceName} style={{ flexDirection: 'row', gap: 12, alignItems: 'center', backgroundColor: t.surface, borderRadius: 22, padding: 10, borderWidth: 1, borderColor: t.line }}>
@@ -200,9 +215,9 @@ function Row({ b }: { b: Booking }) {
       <Icon name="chev" size={18} color={t.ink3} />
     </Pressable>
   );
-}
+});
 
-function PastCard({ b }: { b: Booking }) {
+const PastCard = React.memo(function PastCard({ b }: { b: Booking }) {
   const { t } = useTheme(); const { t: tr } = useI18n();
   const cancelled = isCancelled(b);
   return (
@@ -229,7 +244,7 @@ function PastCard({ b }: { b: Booking }) {
       </View>
     </View>
   );
-}
+});
 
 function Empty() {
   const { t } = useTheme(); const { t: tr } = useI18n();

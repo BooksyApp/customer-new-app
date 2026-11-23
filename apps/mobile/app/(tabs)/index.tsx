@@ -35,7 +35,7 @@ function Section({ title, more, children }: { title: string; more?: string; chil
   );
 }
 const Rail = ({ rows }: { rows: Salon[] }) => (
-  <FlatList horizontal data={rows} keyExtractor={(s) => s.id} renderItem={({ item }) => <SalonCard s={item} />} showsHorizontalScrollIndicator={false}
+  <FlatList horizontal data={rows} keyExtractor={(s) => s.id} snapToInterval={252} snapToAlignment="start" decelerationRate="fast" disableIntervalMomentum renderItem={({ item }) => <SalonCard s={item} />} showsHorizontalScrollIndicator={false}
     ItemSeparatorComponent={() => <View style={{ width: 12 }} />} contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 14 }} style={{ marginHorizontal: -16 }} />
 );
 
@@ -85,7 +85,7 @@ export default function Home() {
         <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: t.violet, alignItems: 'center', justifyContent: 'center' }}><Icon name="sliders" size={20} color="#fff" /></View>
       </Pressable>
 
-      <FlatList horizontal data={rings} keyExtractor={(s) => s.salonId} showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -16, marginTop: 18 }}
+      <FlatList horizontal data={rings} keyExtractor={(s) => s.salonId} decelerationRate="fast" snapToInterval={80} snapToAlignment="start" showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -16, marginTop: 18 }}
         contentContainerStyle={{ paddingHorizontal: 16, gap: 12 }}
         ListHeaderComponent={<Pressable onPress={() => router.navigate('/looks')} style={{ width: 68, alignItems: 'center', marginRight: 12 }}>
           <Ring flat uri={undefined}><View style={{ flex: 1, alignSelf: 'stretch', backgroundColor: t.vsoft, alignItems: 'center', justifyContent: 'center' }}><Icon name="spark" size={26} color={t.violet} /></View></Ring>
