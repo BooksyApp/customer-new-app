@@ -25,6 +25,8 @@ if (abis.length) {
   let t = fs.readFileSync(p, "utf8");
   if (!/defaultConfig\s*\{/.test(t)) throw new Error("defaultConfig block not found");
   t = t.replace(/defaultConfig\s*\{/, (m) => m + `\n        ndk { abiFilters ${abis.map((a) => `"${a}"`).join(", ")} }`);
+  const drop = ["x86", "x86_64", "arm64-v8a", "armeabi-v7a"].filter((a) => !abis.includes(a));
+  t = t.replace(/\bandroid\s*\{/, (m) => m + `\n    packagingOptions { jniLibs { excludes += [${drop.map((a) => `"lib/${a}/**"`).join(", ")}] } }`);
   fs.writeFileSync(p, t);
   console.log("abiFilters injected: " + abis.join(","));
 }
