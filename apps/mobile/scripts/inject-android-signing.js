@@ -20,4 +20,12 @@ let tail = s.slice(j);
 if (!/signingConfig signingConfigs\.debug/.test(tail)) throw new Error("release signingConfig line not found");
 tail = tail.replace(/signingConfig signingConfigs\.debug/, "signingConfig signingConfigs.release");
 fs.writeFileSync(p, head + tail);
+const abis = (process.env.ANDROID_ABIS || "").split(",").filter(Boolean);
+if (abis.length) {
+  let t = fs.readFileSync(p, "utf8");
+  if (!/defaultConfig\s*\{/.test(t)) throw new Error("defaultConfig block not found");
+  t = t.replace(/defaultConfig\s*\{/, (m) => m + `\n        ndk { abiFilters ${abis.map((a) => `"${a}"`).join(", ")} }`);
+  fs.writeFileSync(p, t);
+  console.log("abiFilters injected: " + abis.join(","));
+}
 console.log("release signing injected");

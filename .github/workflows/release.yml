@@ -107,11 +107,13 @@ jobs:
         run: |
           case "$ABI_INPUT" in x86_64|arm64-v8a) ARCH="$ABI_INPUT";; *) ARCH="arm64-v8a,x86_64";; esac
           printf '%s\n' "reactNativeArchitectures=$ARCH" "org.gradle.parallel=true" "org.gradle.caching=true" \
-            "org.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g" >> gradle.properties
+            "org.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g" \
+            "android.enableMinifyInReleaseBuilds=true" "android.enableShrinkResourcesInReleaseBuilds=true" \
+            "android.enablePngCrunchInReleaseBuilds=true" "expo.useLegacyPackaging=false" >> gradle.properties
           echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/release.keystore"
           for k in ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do echo "$k=${!k}" >> "$GITHUB_ENV"; done
           echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
-          (cd .. && ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/release.keystore" node scripts/inject-android-signing.js)
+          (cd .. && ANDROID_ABIS="$ARCH" ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/release.keystore" node scripts/inject-android-signing.js)
       - name: Assemble release
         working-directory: apps/mobile/android
         env: { CMAKE_C_COMPILER_LAUNCHER: ccache, CMAKE_CXX_COMPILER_LAUNCHER: ccache }
