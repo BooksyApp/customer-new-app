@@ -4,6 +4,7 @@ import { TERMS_VERSION } from "./legal";
 import { clientMarket } from "./market";
 import { renewSession } from "./sessionStore";
 import { ApiError, num, str } from "@booqi/shared/api/core";
+import { APP_AUDIENCE } from "@booqi/shared/api/audience";
 import { apiFetch } from "./apiFetch";
 
 /** UUID migration: a public id is the row's UUID string — never a number. */
@@ -1375,7 +1376,7 @@ export const api = {
       emailOrPhone: payload.email,
       password: payload.password,
       // Role isolation: this site signs in customer accounts only; the API refuses others.
-      app: "web",
+      app: APP_AUDIENCE.WEB_CUSTOMER,
     }).then((raw) => normalizeAuth(raw, payload.email)),
 
   /** "Continue with Google/Apple": the provider's ID token in, the same session out as login. */
@@ -1383,7 +1384,7 @@ export const api = {
     provider: "google" | "apple",
     payload: { idToken: string; firstName?: string; lastName?: string }
   ) =>
-    request<unknown>(`/api/public/auth/oauth/${provider}`, "POST", { ...payload, app: "web" }).then((raw) =>
+    request<unknown>(`/api/public/auth/oauth/${provider}`, "POST", { ...payload, app: APP_AUDIENCE.WEB_CUSTOMER }).then((raw) =>
       normalizeAuth(raw, "")
     ),
 

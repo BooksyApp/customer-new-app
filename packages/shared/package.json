@@ -11,6 +11,7 @@
     "./format": "./src/format.ts",
     "./categoryGlyphs": "./src/categoryGlyphs.ts",
     "./brandFallback": "./src/brandFallback.ts",
-    "./api/core": "./src/api/core.ts"
+    "./api/core": "./src/api/core.ts",
+    "./api/audience": "./src/api/audience.ts"
   }
 }

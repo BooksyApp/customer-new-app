@@ -1,7 +1,11 @@
+import { Platform } from 'react-native';
 import { ApiError, assetUrl, createApi, num, str, thumb, type Id } from '@booqi/shared/api/core';
 import { API_BASE } from './config';
 import { getSession, renewSession } from './session';
+import { APP_AUDIENCE } from '@booqi/shared/api/audience';
 import { CLIENT_PLATFORM } from './platform';
+
+const CLIENT_AUDIENCE = Platform.OS === 'android' ? APP_AUDIENCE.ANDROID_CUSTOMER : Platform.OS === 'ios' ? APP_AUDIENCE.IOS_CUSTOMER : APP_AUDIENCE.WEB_CUSTOMER;
 
 export type { Id };
 export { ApiError, assetUrl, num, str, thumb };
@@ -52,7 +56,7 @@ function auth(raw: any, email: string): AuthResult {
 }
 
 export const api = {
-  login: (email: string, password: string) => request('/api/public/auth/login', 'POST', { emailOrPhone: email, password, app: 'web' }).then((r) => auth(r, email)),
+  login: (email: string, password: string) => request('/api/public/auth/login', 'POST', { emailOrPhone: email, password, app: CLIENT_AUDIENCE }).then((r) => auth(r, email)),
   /** /register/customer takes firstName/lastName/phone (all optional for a customer), consent and role is forced to CUSTOMER server-side. Password 8-128. */
   register: (b: { email: string; password: string; firstName?: string; lastName?: string; phone?: string; marketingOptIn?: boolean; referralCode?: string }) =>
     request('/api/public/auth/register/customer', 'POST', { email: b.email, password: b.password, role: 'CUSTOMER', ...(b.firstName ? { firstName: b.firstName } : {}), ...(b.lastName ? { lastName: b.lastName } : {}), ...(b.phone ? { phone: b.phone } : {}), ...(b.referralCode ? { referralCode: b.referralCode } : {}),
