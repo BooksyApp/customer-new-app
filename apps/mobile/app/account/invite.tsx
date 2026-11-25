@@ -9,6 +9,7 @@ import { useI18n } from '@/i18n';
 import { font } from '@/theme/tokens';
 import * as A from '@/lib/api-account';
 import { copyText, shareText } from '@/lib/share';
+import { inviteUrl } from '@/lib/referral';
 import { fill } from '@/components/booking-ui';
 
 /** F46 Dəvət et: code, copy, share sheet, invites with status. */
@@ -17,7 +18,7 @@ export default function Invite() {
   const r = useLoad(A.referral); const [done, setDone] = useState(false);
   if (!s) return <SignedOut title={tr('acInvite')} />;
   const code = r.d?.code ?? '';
-  const msg = `${fill(tr('acInvShare'), { c: code })}${r.d?.link ? `\n${r.d.link}` : ''}`;
+  const msg = `${fill(tr('acInvShare'), { c: code })}\n${inviteUrl(code)}`;
   return (
     <Page title={tr('acInvite')} mesh>
       <View style={{ alignItems: 'center', marginTop: 14, marginBottom: 10 }}>

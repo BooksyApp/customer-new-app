@@ -25,7 +25,7 @@ export function AuthForm() {
   const router = useRouter();
   const { signIn } = useSession();
   const [mode, setMode] = useState<"in" | "up">(sp.get("mode") === "up" ? "up" : "in");
-  const [v, setV] = useState({ email: sp.get("email") ?? "", pw: "", first: "", last: "", phone: "" });
+  const [v, setV] = useState({ email: sp.get("email") ?? "", pw: "", first: "", last: "", phone: "", ref: (sp.get("ref") ?? "").toUpperCase().slice(0, 40) });
   const [err, setErr] = useState(""), [busy, setBusy] = useState(false), [show, setShow] = useState(false);
   const next = safeNext(sp.get("next"), "/");
 
@@ -33,7 +33,7 @@ export function AuthForm() {
     if (busy) return;
     setBusy(true); setErr("");
     try {
-      const r = mode === "in" ? await api.login({ email: v.email.trim(), password: v.pw }) : await api.register({ email: v.email.trim(), password: v.pw });
+      const r = mode === "in" ? await api.login({ email: v.email.trim(), password: v.pw }) : await api.register({ email: v.email.trim(), password: v.pw, referralCode: v.ref.trim() || undefined });
       let fullName = r.fullName;
       if (mode === "up" && (v.first.trim() || v.last.trim() || v.phone.trim())) { const prof = await accountApi.updateProfile(r.token, { firstName: v.first.trim() || undefined, lastName: v.last.trim() || undefined, phone: v.phone.trim() || undefined }).catch(() => undefined); fullName = prof?.fullName || [v.first.trim(), v.last.trim()].filter(Boolean).join(" ") || fullName; }
       signIn({ ...r, fullName });
@@ -52,6 +52,16 @@ export function AuthForm() {
         if (!inp) { const ph = b.classList.contains("ph") ? own(b) : ""; b.classList.remove("ph"); b.innerHTML = `<input data-k="${k}" value="" placeholder="${esc(ph)}" style="width:100%;background:transparent;font:inherit;color:inherit;border:0;outline:0">`; inp = b.querySelector("input"); }
         if (inp) { inp.type = k === "pw" && !show ? "password" : k === "email" ? "email" : k === "phone" ? "tel" : "text"; inp.autocomplete = k === "pw" ? (mode === "in" ? "current-password" : "new-password") : k === "email" ? "email" : k === "phone" ? "tel" : k === "first" ? "given-name" : k === "last" ? "family-name" : "off"; if (k === "phone") inp.inputMode = "tel"; if (document.activeElement !== inp && inp.value !== v[k]) inp.value = v[k]; }
       });
+      if (mode === "up" && !r.querySelector('[data-k="ref"]')) {
+        // Optional referral code: a copy of the last field, prefilled from ?ref=.
+        const labels = r.querySelectorAll<HTMLElement>("label.fld"); const last = labels[labels.length - 1];
+        const b = last?.querySelector("b");
+        if (last && b) {
+          const c = last.cloneNode(true) as HTMLElement; c.querySelectorAll("span").forEach((x) => x.remove());
+          const cb = c.querySelector("b"); if (cb) { cb.classList.remove("ph"); cb.innerHTML = `<input data-k="ref" value="${esc(v.ref)}" placeholder="Tövsiyə kodu (istəyə görə)" autocomplete="off" autocapitalize="characters" maxlength="40" style="width:100%;background:transparent;font:inherit;color:inherit;border:0;outline:0">`; }
+          last.after(c);
+        }
+      }
       r.querySelectorAll<HTMLElement>(".fld > span").forEach((e) => { e.setAttribute("data-act", "eye"); e.style.cursor = "pointer"; });
       r.querySelectorAll<HTMLElement>(".btn, .vt").forEach((b) => {
         const t = own(b);

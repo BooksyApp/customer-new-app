@@ -12,13 +12,16 @@
       "buildNumber": "1",
       "googleServicesFile": "./GoogleService-Info.plist",
       "infoPlist": {
-        "NSLocationWhenInUseUsageDescription": "booqi uses your location to show salons near you.",
+        "NSLocationWhenInUseUsageDescription": "Yaxınınızdakı salonları xəritədə göstərmək üçün məkanınızdan istifadə edirik.",
         "NSCalendarsUsageDescription": "booqi adds your appointments to your calendar.",
         "NSCalendarsFullAccessUsageDescription": "booqi adds your appointments to your calendar.",
-        "NSPhotoLibraryUsageDescription": "Choose a profile photo.",
-        "NSCameraUsageDescription": "Take a profile photo.",
+        "NSPhotoLibraryUsageDescription": "Profil şəkli və yoxlama üçün qalereyanızdan şəkil seçmək üçün icazə lazımdır.",
+        "NSCameraUsageDescription": "Profil şəkli çəkmək üçün kameraya icazə lazımdır.",
         "ITSAppUsesNonExemptEncryption": false
-      }
+      },
+      "associatedDomains": [
+        "applinks:getbooqi.tech"
+      ]
     },
     "android": {
       "adaptiveIcon": {
@@ -30,11 +33,39 @@
         "android.permission.ACCESS_COARSE_LOCATION",
         "android.permission.ACCESS_FINE_LOCATION",
         "android.permission.READ_CALENDAR",
-        "android.permission.WRITE_CALENDAR"
+        "android.permission.WRITE_CALENDAR",
+        "android.permission.READ_MEDIA_IMAGES",
+        "android.permission.CAMERA"
       ],
       "package": "az.booqi.app",
       "versionCode": 2000,
-      "intentFilters": [],
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            {
+              "scheme": "https",
+              "host": "getbooqi.tech",
+              "pathPrefix": "/salon"
+            },
+            {
+              "scheme": "https",
+              "host": "getbooqi.tech",
+              "pathPrefix": "/invite"
+            },
+            {
+              "scheme": "https",
+              "host": "getbooqi.tech",
+              "pathPrefix": "/r/"
+            }
+          ],
+          "category": [
+            "BROWSABLE",
+            "DEFAULT"
+          ]
+        }
+      ],
       "googleServicesFile": "./google-services.json"
     },
     "web": {
@@ -48,7 +79,15 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Allow booqi to show your location on the map."
+          "locationWhenInUsePermission": "Yaxınınızdakı salonları xəritədə göstərmək üçün məkanınızdan istifadə edirik."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Profil şəkli və yoxlama üçün qalereyanızdan şəkil seçmək üçün icazə lazımdır.",
+          "cameraPermission": "Profil şəkli çəkmək üçün kameraya icazə lazımdır.",
+          "microphonePermission": false
         }
       ],
       [

@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Linking, Platform, ScrollView, TextInput, View } from 'react-native';
 import { Pressable } from '@/components/Pressable';
 import { Text } from '@/components/Text';
@@ -11,6 +11,7 @@ import { Icon } from './Icon';
 import { Button } from './ui';
 import { api, ApiError } from '@/lib/api';
 import { saveSession } from '@/lib/session';
+import { clearRef, getRef } from '@/lib/referral';
 import { font } from '@/theme/tokens';
 
 const WEB = 'https://getbooqi.tech';
@@ -37,7 +38,10 @@ const S: Record<string, L3> = {
   taken: { az: 'Bu e-poçtla qeydiyyat alınmadı. Hesabınız varsa daxil olun.', en: 'We could not sign you up with this email. If you already have an account, sign in.', ru: 'Не удалось зарегистрироваться с этой почтой. Если аккаунт уже есть, войдите.' },
   net: { az: 'Bağlantı alınmadı. İnternetinizi yoxlayıb yenidən cəhd edin.', en: 'No connection. Check your internet and try again.', ru: 'Нет соединения. Проверьте интернет и повторите.' },
   retry: { az: 'Yenidən cəhd et', en: 'Try again', ru: 'Повторить' },
-  badLogin: { az: 'E-poçt və ya şifrə yanlışdır.', en: 'Email or password is wrong.', ru: 'Почта или пароль неверны.' },
+  refLbl: { az: 'Tövsiyə kodu (istəyə görə)', en: 'Referral code (optional)', ru: 'Реферальный код (необязательно)' },
+  badLogin: { az: 'E-poçt/telefon və ya parol səhvdir', en: 'Email/phone or password is wrong', ru: 'Почта/телефон или пароль неверны' },
+  tooMany: { az: 'Çox cəhd oldu, bir az sonra yenidən cəhd edin', en: 'Too many attempts, try again in a moment', ru: 'Слишком много попыток, повторите позже' },
+  loginFail: { az: 'Giriş alınmadı. Tətbiqi yeniləyin və ya bir az sonra yenidən cəhd edin.', en: 'Sign-in failed. Update the app or try again later.', ru: 'Не удалось войти. Обновите приложение или повторите позже.' },
   create: { az: 'Hesab yarat', en: 'Create account', ru: 'Создать аккаунт' },
   intro: { az: 'Rezerv etmək üçün hesab lazımdır. Salonlara qonaq kimi baxa bilərsiniz.', en: 'You need an account to book. You can browse salons as a guest.', ru: 'Для записи нужен аккаунт. Салоны можно смотреть и без него.' },
   s1: { az: 'Zəif', en: 'Weak', ru: 'Слабый' }, s2: { az: 'Orta', en: 'Okay', ru: 'Средний' }, s3: { az: 'Güclü', en: 'Strong', ru: 'Надёжный' },
@@ -87,7 +91,8 @@ export function AuthForm({ mode: initialMode, intro, onAuthed, onGuest, variant 
   const [mode, setMode] = useState(initialMode);
   const { t } = useTheme(); const { t: tr, lang } = useI18n(); const ins = useSafeAreaInsets(); const sp = useLocalSearchParams<{ next?: string }>();
   const s = (k: string) => ph(lang, k);
-  const [v, setV] = useState({ first: '', last: '', email: '', pw: '', phone: '' });
+  const [v, setV] = useState({ first: '', last: '', email: '', pw: '', phone: '', ref: '' });
+  useEffect(() => { getRef().then((c) => { if (c) setV((p) => (p.ref ? p : { ...p, ref: c })); }); }, []);
   const [dial, setDial] = useState('+994'); const [dials, setDials] = useState(false);
   const [terms, setTerms] = useState(false); const [mkt, setMkt] = useState(false);
   const [show, setShow] = useState(false);
@@ -124,14 +129,15 @@ export function AuthForm({ mode: initialMode, intro, onAuthed, onGuest, variant 
       if (mode === 'forgot') { await api.forgot(v.email.trim()); setMsg(tr('linkSent')); }
       else {
         const r = mode === 'signin' ? await api.login(v.email.trim(), v.pw)
-          : await api.register({ email: v.email.trim(), password: v.pw, firstName: v.first.trim() || undefined, lastName: v.last.trim() || undefined, phone: digits ? `${dial}${digits}` : undefined, marketingOptIn: mkt });
+          : await api.register({ email: v.email.trim(), password: v.pw, firstName: v.first.trim() || undefined, lastName: v.last.trim() || undefined, phone: digits ? `${dial}${digits}` : undefined, marketingOptIn: mkt, referralCode: v.ref.trim() || undefined });
+        if (signup) clearRef();
         await saveSession({ token: r.token, refresh: r.refreshToken, name: r.fullName, email: r.email });
         done();
       }
     } catch (e) {
-      if (!(e instanceof ApiError) || e.status === 0 || e.status >= 500) setBanner({ text: s('net'), retry: true });
+      if (mode === 'signin') setBanner(!(e instanceof ApiError) || e.status === 0 ? { text: s('net'), retry: true } : e.status === 401 ? { text: s('badLogin') } : e.status === 429 ? { text: s('tooMany') } : { text: s('loginFail') });
+      else if (!(e instanceof ApiError) || e.status === 0 || e.status >= 500) setBanner({ text: s('net'), retry: true });
       else if (e.status === 409) setSrv({ email: s('taken') });
-      else if (mode === 'signin' && [400, 401, 403].includes(e.status)) setBanner({ text: e.status === 403 ? e.message : s('badLogin') });
       else if (e.status === 400) {
         const m = e.message.toLowerCase();
         const k = m.includes('password') ? 'pw' : m.includes('phone') ? 'phone' : m.includes('first name') ? 'first' : m.includes('last name') ? 'last' : m.includes('email') ? 'email' : null;
@@ -177,6 +183,7 @@ export function AuthForm({ mode: initialMode, intro, onAuthed, onGuest, variant 
           )}
         </View>
       )}
+      {signup && <Field icon="gift" value={v.ref} onChange={set('ref')} placeholder={s('refLbl')} props={{ autoCapitalize: 'characters', autoCorrect: false, maxLength: 40 }} />}
       {signup && (
         <View style={{ gap: 12 }}>
           <Check on={terms} onPress={() => { setTerms((x) => !x); setTouched((p) => ({ ...p, terms: true })); }} error={show_('terms')}>

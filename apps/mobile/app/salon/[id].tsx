@@ -18,6 +18,8 @@ import { ReviewsTab } from '@/components/salon/ReviewsTab';
 import { AboutTab } from '@/components/salon/AboutTab';
 import { GalleryTab } from '@/components/salon/GalleryTab';
 import { getSalon, getHours, getHighlights, getGallery, type SalonDetail, type HoursDay, type Highlight, type GalleryItem } from '@/lib/api-salon';
+import { salonUrl } from '@/lib/referral';
+import { myRefCode } from '@/lib/ref-links';
 import { bakuDow, bakuMinutes, money } from '@/lib/format';
 
 type Tab = 'services' | 'team' | 'reviews' | 'about' | 'gallery';
@@ -172,7 +174,7 @@ export default function SalonPage() {
       <View style={{ position: 'absolute', top: ins.top + 4, left: 16, right: 16, flexDirection: 'row', justifyContent: 'space-between' }}>
         <CircleBtn icon="back" label="Geri" onPress={() => { if (router.canGoBack()) router.back(); }} />
         <View style={{ flexDirection: 'row', gap: 10 }}>
-          <CircleBtn icon="share" label="Paylaş" onPress={() => Share.share({ message: salon.name }).catch(() => {})} />
+          <CircleBtn icon="share" label="Paylaş" onPress={async () => { const c = await myRefCode(); Share.share({ message: `${salon.name}-ni booqi-də gör: ${salonUrl(id, c)}` }).catch(() => {}); }} />
           <CircleBtn icon="heart" label="Sevimli" filled={fav} color={fav ? t.guava : t.ink} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {}); setFav((v) => !v); }} />
         </View>
       </View>

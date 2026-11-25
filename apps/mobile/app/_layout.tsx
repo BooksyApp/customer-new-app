@@ -8,11 +8,14 @@ import { useFonts, PlusJakartaSans_400Regular, PlusJakartaSans_500Medium, PlusJa
 import { ThemeProvider, useTheme } from '@/theme/ThemeContext';
 import { I18nProvider } from '@/i18n';
 import { loadSession } from '@/lib/session';
+import { PermissionIntro } from '@/components/PermissionIntro';
+import { useRefLinks } from '@/lib/ref-links';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
 function Shell() {
   const { t } = useTheme();
+  useRefLinks();
   return (
     <>
       <StatusBar style={t.dark ? 'light' : 'dark'} />
@@ -21,6 +24,7 @@ function Shell() {
         <Stack.Screen name="story" options={{ presentation: 'transparentModal', animation: 'fade', gestureEnabled: false, contentStyle: { backgroundColor: 'transparent' } }} />
         <Stack.Screen name="auth" options={{ presentation: 'modal', animation: 'slide_from_bottom', gestureDirection: 'vertical' }} />
       </Stack>
+      <PermissionIntro />
     </>
   );
 }
