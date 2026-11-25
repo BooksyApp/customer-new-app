@@ -9,6 +9,7 @@ import { ThemeProvider, useTheme } from '@/theme/ThemeContext';
 import { I18nProvider } from '@/i18n';
 import { loadSession } from '@/lib/session';
 import { PermissionIntro } from '@/components/PermissionIntro';
+import { Opening } from '@/components/Opening';
 import { useRefLinks } from '@/lib/ref-links';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -25,6 +26,7 @@ function Shell() {
         <Stack.Screen name="auth" options={{ presentation: 'modal', animation: 'slide_from_bottom', gestureDirection: 'vertical' }} />
       </Stack>
       <PermissionIntro />
+      <Opening />
     </>
   );
 }

@@ -34,7 +34,7 @@ export default function Personal() {
     const f = await pickPhoto();
     if (f === 'unsupported') { setMsg({ ok: false, text: tr('acPhotoNative') }); return; }
     if (!f) return;
-    try { await A.setPhoto(tk, f); setD(await A.profile(tk)); } catch { setMsg({ ok: false, text: tr('acPhotoFail') }); }
+    try { await A.setPhoto(tk, f); setD(await A.profile(tk)); } catch (e: any) { setMsg({ ok: false, text: `Şəkil yüklənmədi: ${e?.status === 413 ? 'şəkil çox böyükdür (5 MB-a qədər)' : e?.message || 'naməlum xəta'}` }); }
   };
   const doDelete = async () => {
     setDelErr(false);

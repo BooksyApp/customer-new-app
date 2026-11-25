@@ -5,7 +5,7 @@ import { Pressable } from '@/components/Pressable';
 import { Text } from '@/components/Text';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as Location from 'expo-location';
-import { askOpenSettings, ensureLocation } from '@/lib/permissions';
+import { askWithIntro } from '@/components/PermissionIntro';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@/theme/ThemeContext';
 import { useI18n } from '@/i18n';
@@ -81,8 +81,8 @@ export default function Search() {
   const toggleNear = useCallback(async () => {
     if (near) { setNear(false); return; }
     try {
-      const perm = await ensureLocation();
-      if (perm !== 'granted') { if (perm === 'blocked') askOpenSettings('Məkana icazə lazımdır', 'Xəritədə yaxınlığınızdakı salonları görmək üçün Ayarlarda booqi üçün məkana icazə verin.'); return; }
+      const a = await askWithIntro('location');
+      if (a.result !== 'granted') { if (a.district) { setInput(a.district); setQ(a.district); } return; }
       const p = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
       setPos({ latitude: p.coords.latitude, longitude: p.coords.longitude });
       setNear(true);

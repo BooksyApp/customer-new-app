@@ -126,7 +126,7 @@
           "image": "./assets/splash-icon.png",
           "imageWidth": 220,
           "resizeMode": "contain",
-          "backgroundColor": "#1D1730"
+          "backgroundColor": "#fbf7f2"
         }
       ]
     ],

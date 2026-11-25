@@ -1,6 +1,6 @@
 import { ApiError, assetUrl, num, request, str, type Id } from './api';
 import { API_BASE } from './config';
-import { getSession } from './session';
+import { getSession, renewSession } from './session';
 import { apiFetch } from './platform';
 
 /** Account-side calls, copied from apps/web/src/lib (api-account, api-messaging, api-support, api.ts). Ids are strings. */
@@ -17,10 +17,14 @@ export const deleteAccount = (tk: string, password: string) => request<{ deleted
 export const removePhoto = (tk: string) => request<void>('/api/auth/me/photo', 'DELETE', undefined, tk);
 /** JPEG or PNG up to 5 MB. `file` is a Blob on web or `{ uri, name, type }` on native (FormData part). */
 export async function setPhoto(tk: string, file: any): Promise<string | null> {
-  const fd = new FormData();
-  fd.append('file', file);
-  const res = await apiFetch(`${API_BASE}/api/auth/me/photo`, { method: 'POST', headers: { Authorization: `Bearer ${tk}` }, body: fd });
-  if (!res.ok) throw new ApiError(`photo ${res.status}`, res.status);
+  // No Content-Type header on purpose: fetch must add the multipart boundary itself. Raw fetch skips request()'s 401 refresh, so redo it here.
+  const send = (token: string) => { const fd = new FormData(); fd.append('file', file); return apiFetch(`${API_BASE}/api/auth/me/photo`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' }, body: fd }); };
+  let res = await send(tk);
+  if (res.status === 401 && getSession()?.refresh) { const nt = await renewSession(); if (nt) res = await send(nt); }
+  if (!res.ok) {
+    const body: any = await res.json().catch(() => null);
+    throw new ApiError(String(body?.message ?? body?.error ?? `HTTP ${res.status}`), res.status);
+  }
   return assetUrl(str((await res.json().catch(() => ({})))?.photoUrl));
 }
 
