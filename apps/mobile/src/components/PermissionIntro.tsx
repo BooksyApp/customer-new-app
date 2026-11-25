@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { Image, View } from 'react-native';
 import * as Location from 'expo-location';
 import * as ImagePicker from 'expo-image-picker';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -11,13 +11,13 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Button } from '@/components/ui';
 import { useTheme } from '@/theme/ThemeContext';
 import { aura, font } from '@/theme/tokens';
-import { ensureLocation, ensurePhotos, openAppSettings, type PermResult } from '@/lib/permissions';
+import { ensureCamera, ensureLocation, ensurePhotos, openAppSettings, type PermResult } from '@/lib/permissions';
 
 /**
  * F53 Məkan icazəsi: our own explanation BEFORE the system prompt (map with free-slot pills), 'Rayonu özüm seçim' for those who decline.
  * Photos get the same sheet language. Both are asked at the point of use, never as a first-launch wall.
  */
-export type IntroKind = 'location' | 'photos';
+export type IntroKind = 'location' | 'photos' | 'camera';
 export type IntroResult = { result: PermResult | 'skipped'; district?: string };
 type Req = { kind: IntroKind; denied: boolean; resolve: (r: IntroResult) => void };
 
@@ -28,14 +28,14 @@ export const DISTRICTS = ['Nəsimi', 'Yasamal', 'Nərimanov', 'Nizami', 'Səbail
 /** Shows our sheet first, then the OS prompt. Resolves 'granted' / 'denied' / 'blocked' / 'skipped' (+ the chosen district). */
 export async function askWithIntro(kind: IntroKind): Promise<IntroResult> {
   let p: { granted: boolean; canAskAgain: boolean };
-  try { p = kind === 'location' ? await Location.getForegroundPermissionsAsync() : await ImagePicker.getMediaLibraryPermissionsAsync(); } catch { p = { granted: false, canAskAgain: true }; }
+  try { p = kind === 'location' ? await Location.getForegroundPermissionsAsync() : kind === 'camera' ? await ImagePicker.getCameraPermissionsAsync() : await ImagePicker.getMediaLibraryPermissionsAsync(); } catch { p = { granted: false, canAskAgain: true }; }
   if (p.granted) return { result: 'granted' };
   const denied = !p.canAskAgain;
   if (kind === 'photos' && !denied) {
     let seen = false; try { seen = (await AsyncStorage.getItem(PHOTO_KEY)) === '1'; } catch {}
     if (seen) return { result: await ensurePhotos() };
   }
-  if (!host) return { result: kind === 'location' ? await ensureLocation() : await ensurePhotos() };
+  if (!host) return { result: kind === 'location' ? await ensureLocation() : kind === 'camera' ? await ensureCamera() : await ensurePhotos() };
   return new Promise((resolve) => host!({ kind, denied, resolve }));
 }
 
@@ -57,14 +57,44 @@ function MapArt() {
     </View>);
 }
 
-function PhotoArt() {
+const TILES = [require('../../assets/img/p7755209.jpg'), require('../../assets/img/p7510147.jpg'), require('../../assets/img/p3997381.jpg'), require('../../assets/img/p8834025.jpg'), require('../../assets/img/p7755183.jpg'), require('../../assets/img/p7755211.jpg')];
+
+/** F53b photo-tile grid (one tile ticked); F53c: same grid dimmed + lock badge. */
+function PhotoArt({ locked }: { locked?: boolean }) {
   const { t } = useTheme();
   return (
-    <LinearGradient colors={[...aura]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ height: 150, alignItems: 'center', justifyContent: 'center' }}>
-      <View style={{ width: 84, height: 84, borderRadius: 42, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', borderWidth: 4, borderColor: '#fff', boxShadow: '0 16px 32px -18px rgba(29,23,48,.5)' } as any}>
-        <Icon name="img" size={32} color={t.vtext} />
+    <View style={{ height: 330, backgroundColor: '#efe9df', paddingHorizontal: 20, paddingTop: 36, paddingBottom: 20, justifyContent: 'center' }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        {TILES.map((src, i) => {
+          const on = !locked && i === 1;
+          return (
+            <View key={i} style={{ width: '31.5%', height: 118, borderRadius: 20, overflow: 'hidden', opacity: locked ? 0.55 : 1, borderWidth: on ? 3 : 0, borderColor: '#6f52ed' }}>
+              <Image source={src} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+              {on ? <View style={{ position: 'absolute', right: 8, top: 8, width: 24, height: 24, borderRadius: 12, backgroundColor: '#6f52ed', alignItems: 'center', justifyContent: 'center' }}><Icon name="check" size={14} color="#fff" /></View> : null}
+            </View>);
+        })}
       </View>
-    </LinearGradient>);
+      {locked ? (
+        <View style={{ position: 'absolute', left: '50%', top: '50%', marginLeft: -36, marginTop: -26, width: 72, height: 72, borderRadius: 36, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', boxShadow: '0 18px 34px -16px rgba(60,30,110,.55)' } as any}>
+          <Icon name="lock" size={32} color={t.vtext} />
+        </View>) : null}
+    </View>);
+}
+
+/** F53d viewfinder: corner brackets + shutter over a photo. */
+function CameraArt() {
+  const c = (pos: object, borders: object) => <View style={{ position: 'absolute', width: 30, height: 30, borderColor: '#fff', borderWidth: 3, borderRadius: 6, ...pos, ...borders }} />;
+  return (
+    <View style={{ height: 330, backgroundColor: '#1d1730', overflow: 'hidden' }}>
+      <Image source={TILES[0]} style={{ position: 'absolute', width: '100%', height: '100%' }} resizeMode="cover" />
+      {c({ left: 30, top: 60 }, { borderRightWidth: 0, borderBottomWidth: 0 })}
+      {c({ right: 30, top: 60 }, { borderLeftWidth: 0, borderBottomWidth: 0 })}
+      {c({ left: 30, bottom: 80 }, { borderRightWidth: 0, borderTopWidth: 0 })}
+      {c({ right: 30, bottom: 80 }, { borderLeftWidth: 0, borderTopWidth: 0 })}
+      <View style={{ position: 'absolute', left: '50%', bottom: 16, marginLeft: -28, width: 56, height: 56, borderRadius: 28, borderWidth: 4, borderColor: '#fff', alignItems: 'center', justifyContent: 'center' }}>
+        <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: '#fff' }} />
+      </View>
+    </View>);
 }
 
 export function PermissionIntro() {
@@ -72,23 +102,28 @@ export function PermissionIntro() {
   useEffect(() => { host = (r) => { setPick(false); setReq(r); setOpen(true); }; return () => { host = null; }; }, []);
   const close = (r: IntroResult) => { setOpen(false); req?.resolve(r); };
   if (!req) return null;
-  const loc = req.kind === 'location';
-  const title = loc ? (req.denied ? 'Məkan icazəsi söndürülüb' : 'Yaxınlıqda kim boşdur?') : (req.denied ? 'Qalereyaya icazə söndürülüb' : 'Şəkil əlavə edək?');
+  const loc = req.kind === 'location'; const cam = req.kind === 'camera';
+  const title = loc ? (req.denied ? 'Məkan icazəsi söndürülüb' : 'Yaxınlıqda kim boşdur?')
+    : cam ? (req.denied ? 'Kameraya giriş bağlıdır' : 'İndicə şəkil çək')
+    : (req.denied ? 'Şəkillərə giriş bağlıdır' : 'Şəkillərin hazır olsun');
   const text = loc
     ? (req.denied ? 'Ayarlarda məkana icazə versəniz, ən yaxın salonları və bu günün boş vaxtlarını xəritədə göstərərik.' : 'Məkanınızı bilsək, ən yaxın salonları və bu günün boş vaxtlarını xəritədə göstərərik. Yalnız tətbiq açıq olanda istifadə edirik.')
-    : (req.denied ? 'Ayarlarda şəkillərə icazə versəniz, profil şəkli seçə bilərsiniz.' : 'Profil şəkliniz üçün qalereyanızdan yalnız seçdiyiniz şəkil istifadə olunur. Başqa şəkillərinizə baxmırıq.');
-  const primary = req.denied ? 'Ayarlara keç' : 'Davam et';
-  const secondary = loc ? 'Rayonu özüm seçim' : 'İndi yox';
+    : cam ? (req.denied ? 'Şəkil çəkmək üçün icazəni Ayarlarda aça bilərsən. İstəmirsənsə, qalereyadan da seçə bilərsən.' : 'Rəyin və ya profilin üçün şəkli birbaşa çək. Kameranı yalnız çəkəndə işlədirik.')
+    : (req.denied ? 'Şəkil əlavə etmək üçün icazəni Ayarlarda aça bilərsən. İstəmirsənsə, şəkilsiz də davam edə bilərsən.' : 'Profil şəklin və rəy şəkillərin üçün. Yalnız seçdiyin şəkilləri görürük, qalereyana toxunmuruq. İcazə verməsən, şəkilsiz davam edə bilərsən.');
+  const hint = req.denied && !loc ? (cam ? 'Ayarlar → booqi → Kamera' : 'Ayarlar → booqi → Şəkillər') : null;
+  const primary = req.denied ? 'Ayarlara keç' : (loc ? 'Davam et' : 'İcazə ver');
+  const secondary = loc ? 'Rayonu özüm seçim' : cam ? 'Qalereyadan seç' : (req.denied ? 'Fotosuz davam et' : 'İndi yox');
   const go = async () => {
     if (req.denied) { openAppSettings(); close({ result: 'blocked' }); return; }
-    if (!loc) AsyncStorage.setItem(PHOTO_KEY, '1').catch(() => {});
+    if (req.kind === 'photos') AsyncStorage.setItem(PHOTO_KEY, '1').catch(() => {});
     setOpen(false);
-    req.resolve({ result: loc ? await ensureLocation() : await ensurePhotos() });
+    req.resolve({ result: loc ? await ensureLocation() : cam ? await ensureCamera() : await ensurePhotos() });
   };
-  const no = () => { if (loc) setPick(true); else { AsyncStorage.setItem(PHOTO_KEY, '1').catch(() => {}); close({ result: 'skipped' }); } };
+  // camera: 'skipped' means "use the gallery instead" (caller falls back to pickPhoto)
+  const no = () => { if (loc) setPick(true); else { if (req.kind === 'photos') AsyncStorage.setItem(PHOTO_KEY, '1').catch(() => {}); close({ result: 'skipped' }); } };
   return (
     <BottomSheet open={open} onClose={() => close({ result: 'skipped' })} radius={24} handle={false} contentStyle={{ padding: 0, paddingBottom: 0 }}>
-      {loc ? <MapArt /> : <PhotoArt />}
+      {loc ? <MapArt /> : cam ? <CameraArt /> : <PhotoArt locked={req.denied} />}
       <View style={{ paddingTop: 22, paddingHorizontal: 20, paddingBottom: 40 }}>
         <Text style={{ fontFamily: font.x, fontSize: 26, letterSpacing: -0.78, lineHeight: 30, color: t.ink }}>{pick ? 'Rayonu seçin' : title}</Text>
         {pick ? (
@@ -102,6 +137,11 @@ export function PermissionIntro() {
         ) : (
           <>
             <Text style={{ fontFamily: font.m, fontSize: 14.5, lineHeight: 21, color: t.muted, marginTop: 8 }}>{text}</Text>
+            {hint ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 14, backgroundColor: '#f3f0fd' }}>
+                <Icon name="info" size={18} color={t.vtext} />
+                <Text style={{ fontFamily: font.b, fontSize: 13, color: t.vtext }}>{hint}</Text>
+              </View>) : null}
             <Button label={primary} onPress={go} style={{ marginTop: 24 }} />
             <Button label={secondary} kind="outline" onPress={no} style={{ marginTop: 12 }} />
           </>

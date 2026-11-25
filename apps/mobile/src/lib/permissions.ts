@@ -28,6 +28,15 @@ export async function ensurePhotos(): Promise<PermResult> {
   } catch { return 'denied'; }
 }
 
+export async function ensureCamera(): Promise<PermResult> {
+  if (Platform.OS === 'web') return 'granted';
+  try {
+    let p = await ImagePicker.getCameraPermissionsAsync();
+    if (!p.granted && p.canAskAgain) p = await ImagePicker.requestCameraPermissionsAsync();
+    return norm(p);
+  } catch { return 'denied'; }
+}
+
 /** Shows the "Ayarlara keç" prompt when the OS will not ask again. */
 export function askOpenSettings(title: string, text: string) {
   Alert.alert(title, text, [{ text: 'Ləğv et', style: 'cancel' }, { text: 'Ayarlara keç', onPress: openAppSettings }]);
