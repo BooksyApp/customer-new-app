@@ -73,7 +73,18 @@ workspaces hoist one React version for both apps.
 4. Optional: **abi** (both / x86_64 / arm64-v8a), **distribute** (Firebase testers), **deploy** (web to STAGING new-app.getbooqi.tech).
 5. Run. The run title shows `Release v2.0.1 → android web`; each job is named with its tag and the Summary lists tag, release URL and artifact.
 6. Tags/releases created per platform: `android-v<ver>`, `ios-v<ver>`, `web-v<ver>` (notes = commits since the previous tag of that platform). Pushing such a tag releases only that platform.
-7. iOS is an unsigned simulator .app until repo variable `IOS_SIGNING_READY=true` and the Apple secrets exist.
+7. iOS is an unsigned simulator .app until repo variable `IOS_SIGNING_READY=true` and the Apple secrets (APPLE_TEAM_ID, ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8) exist; then it goes to TestFlight. See the iOS section.
 8. Web rollback (staging): `ssh -i ~/.ssh/booqi_staging_ed25519 deploy@72.61.87.240 rollback` (forced command; or `./deploy.sh rollback newweb` on the VPS). A failed verification (/, /search, /feed must be 200) rolls back automatically.
 9. Android rollback: install the previous `android-v*` release APK (versionCode only grows).
 10. Required secrets: ANDROID_KEYSTORE_*, ANDROID_KEY_*, STAGING_SSH_KEY/HOST/USER/KNOWN_HOSTS, FIREBASE_SERVICE_ACCOUNT_JSON (Firebase upload is skipped with a warning if missing).
+
+## iOS
+TestFlight-a çatdırılma (Azərbaycanca, ətraflı: `apps/mobile/README-ios.md`). Qısa:
+1. developer.apple.com -> Account -> Membership: proqram Active olsun, **Team ID**-ni kopyala.
+2. Certificates, Identifiers & Profiles -> Identifiers -> "+" -> App ID `az.booqi.app` (capability seçmə).
+3. App Store Connect -> Users and Access -> Integrations -> App Store Connect API -> Team Keys -> "+" (Access: App Manager) -> `.p8`-i bir dəfə endir, Key ID və Issuer ID-ni qeyd et.
+4. App Store Connect -> Apps -> "+" -> New App: iOS, `booqi`, Bundle ID `az.booqi.app`, SKU `booqi-customer`.
+5. Secret-lər: `gh secret set APPLE_TEAM_ID|ASC_KEY_ID|ASC_ISSUER_ID -R BooksyApp/customer-new-app --body ...` və `base64 -i AuthKey_XXXX.p8 | gh secret set ASC_KEY_P8 -R BooksyApp/customer-new-app`.
+6. `gh variable set IOS_SIGNING_READY --body true -R BooksyApp/customer-new-app`.
+7. Actions -> Release -> Run workflow: `ios` + `version`.
+8. App Store Connect -> TestFlight -> Internal Testing: testerləri əlavə et; telefonda TestFlight tətbiqi.

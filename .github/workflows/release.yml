@@ -153,87 +153,104 @@ jobs:
     name: iOS → ios-v${{ needs.meta.outputs.version }}
     needs: meta
     if: needs.meta.outputs.ios == 'true'
-    # UNSIGNED simulator-only .app until the Apple Developer account is approved (set repo var IOS_SIGNING_READY=true after).
+    # SIGNED (repo var IOS_SIGNING_READY=true): Xcode automatic signing with an App Store Connect API key, archive + upload to TestFlight in one pass.
+    # Otherwise: UNSIGNED simulator .app (fallback). Secrets: APPLE_TEAM_ID, ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 (base64 of the .p8).
     runs-on: macos-latest
-    timeout-minutes: 75
+    timeout-minutes: 60
     permissions: { contents: write }
     env:
       EXPO_PUBLIC_API_BASE: https://api.getbooqi.tech
       EXPO_PUBLIC_USE_MOCKS: "false"
       SIGNED: ${{ vars.IOS_SIGNING_READY == 'true' }}
+      DERIVED: ${{ github.workspace }}/../DerivedData-booqi
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
       - run: echo "V=${{ needs.meta.outputs.version }}" >> "$GITHUB_ENV"
+      - name: Check signing secrets (signed only)
+        if: env.SIGNED == 'true'
+        env:
+          T: ${{ secrets.APPLE_TEAM_ID }}
+          K: ${{ secrets.ASC_KEY_ID }}
+          I: ${{ secrets.ASC_ISSUER_ID }}
+          P: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          for n in T K I P; do [ -n "${!n}" ] || { echo "::error::missing secret for $n (APPLE_TEAM_ID, ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8)"; exit 1; }; done
       - uses: actions/setup-node@v4
         with: { node-version: 20, cache: npm }
       - run: npm ci
-      - name: Set version (drop Firebase plist when unsigned, it is not in the repo)
+      - name: Set version and build number (build number = run number, always increases)
         working-directory: apps/mobile
         run: |
           node -e '
           const fs=require("fs");const j=JSON.parse(fs.readFileSync("app.json"));
           j.expo.version=process.env.V; j.expo.ios.buildNumber=process.env.GITHUB_RUN_NUMBER;
-          if(process.env.SIGNED!=="true") delete j.expo.ios.googleServicesFile;
           fs.writeFileSync("app.json",JSON.stringify(j,null,2));'
-      - name: Firebase plist (signed only)
-        if: env.SIGNED == 'true'
-        working-directory: apps/mobile
-        env: { P: "${{ secrets.IOS_GOOGLE_SERVICE_INFO_PLIST_BASE64 }}" }
-        run: echo "$P" | base64 --decode > GoogleService-Info.plist
-      - name: Import certificate and provisioning profile (signed only)
-        if: env.SIGNED == 'true'
-        env:
-          CERT_P12: ${{ secrets.IOS_CERTIFICATE_P12_BASE64 }}
-          CERT_PW: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
-          PROFILE: ${{ secrets.IOS_PROVISIONING_PROFILE_BASE64 }}
-        run: |
-          KC="$RUNNER_TEMP/build.keychain"; KPW=$(uuidgen)
-          security create-keychain -p "$KPW" "$KC"; security set-keychain-settings -lut 3600 "$KC"
-          security unlock-keychain -p "$KPW" "$KC"; security list-keychains -d user -s "$KC" login.keychain
-          echo "$CERT_P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
-          security import "$RUNNER_TEMP/cert.p12" -P "$CERT_PW" -A -t cert -f pkcs12 -k "$KC"
-          security set-key-partition-list -S apple-tool:,apple: -k "$KPW" "$KC" >/dev/null
-          mkdir -p ~/Library/MobileDevice/Provisioning\ Profiles
-          echo "$PROFILE" | base64 --decode > ~/Library/MobileDevice/Provisioning\ Profiles/booqi.mobileprovision
       - name: Prebuild iOS
         working-directory: apps/mobile
         run: npx expo prebuild --platform ios --clean
+      - name: Remove Apple Pay entitlement (not used in v1)
+        working-directory: apps/mobile/ios
+        run: |
+          for f in */*.entitlements; do /usr/libexec/PlistBuddy -c "Delete :com.apple.developer.in-app-payments" "$f" 2>/dev/null || true; done
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/Library/Caches/CocoaPods
+            ${{ env.DERIVED }}
+          key: ios-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          restore-keys: ios-${{ runner.os }}-
+      - name: Install pods
+        working-directory: apps/mobile/ios
+        run: pod install
       - name: Build unsigned simulator app
         if: env.SIGNED != 'true'
         working-directory: apps/mobile/ios
         run: |
           WS=$(ls -d *.xcworkspace | head -1); SCHEME="${WS%.xcworkspace}"
           xcodebuild -workspace "$WS" -scheme "$SCHEME" -configuration Release -sdk iphonesimulator \
-            -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO ARCHS=arm64 ONLY_ACTIVE_ARCH=NO | tail -30
-          cd build/Build/Products/Release-iphonesimulator
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath "$DERIVED" CODE_SIGNING_ALLOWED=NO ARCHS=arm64 ONLY_ACTIVE_ARCH=NO | tail -30
+          cd "$DERIVED/Build/Products/Release-iphonesimulator"
           ZIP="$GITHUB_WORKSPACE/booqi-ios-simulator-UNSIGNED-$V.zip"
           ditto -c -k --sequesterRsrc --keepParent "$(ls -d *.app | head -1)" "$ZIP"
           cd "$GITHUB_WORKSPACE" && shasum -a 256 "$(basename "$ZIP")" | tee "$(basename "$ZIP").sha256"
           echo "IOS_FILES=booqi-ios-simulator-UNSIGNED-$V.zip booqi-ios-simulator-UNSIGNED-$V.zip.sha256" >> "$GITHUB_ENV"
-          echo "IOS_NOTE=Simulator-only, UNSIGNED. Not installable on devices; a signed IPA waits for Apple Developer approval." >> "$GITHUB_ENV"
-      - name: Archive, export IPA, upload to TestFlight (signed only)
+          echo "IOS_NOTE=Simulator-only, UNSIGNED. Not installable on devices." >> "$GITHUB_ENV"
+      - name: Archive (automatic signing, ASC API key) and upload to TestFlight
         if: env.SIGNED == 'true'
         working-directory: apps/mobile/ios
         env:
-          TEAM: ${{ secrets.IOS_TEAM_ID }}
-          PROFILE_NAME: ${{ secrets.IOS_PROVISIONING_PROFILE_NAME }}
-          KEY_B64: ${{ secrets.APPSTORE_API_KEY_P8_BASE64 }}
-          KEY_ID: ${{ secrets.APPSTORE_API_KEY_ID }}
-          ISSUER: ${{ secrets.APPSTORE_API_ISSUER_ID }}
+          TEAM: ${{ secrets.APPLE_TEAM_ID }}
+          KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ISSUER: ${{ secrets.ASC_ISSUER_ID }}
+          KEY_B64: ${{ secrets.ASC_KEY_P8 }}
         run: |
+          set -o pipefail
+          KEY="$RUNNER_TEMP/AuthKey_${KEY_ID}.p8"; echo "$KEY_B64" | base64 --decode > "$KEY"; chmod 600 "$KEY"
+          AUTH=(-allowProvisioningUpdates -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER" -authenticationKeyPath "$KEY")
           WS=$(ls -d *.xcworkspace | head -1); SCHEME="${WS%.xcworkspace}"
-          xcodebuild -workspace "$WS" -scheme "$SCHEME" -configuration Release -archivePath build/app.xcarchive \
-            DEVELOPMENT_TEAM="$TEAM" CODE_SIGN_STYLE=Manual PROVISIONING_PROFILE_SPECIFIER="$PROFILE_NAME" archive | tail -20
-          printf '%s\n' '<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict>' \
-            '<key>method</key><string>app-store</string><key>teamID</key><string>'"$TEAM"'</string><key>signingStyle</key><string>manual</string>' \
-            '<key>provisioningProfiles</key><dict><key>az.booqi.app</key><string>'"$PROFILE_NAME"'</string></dict></dict></plist>' > build/ExportOptions.plist
-          xcodebuild -exportArchive -archivePath build/app.xcarchive -exportOptionsPlist build/ExportOptions.plist -exportPath build/ipa
-          mkdir -p ~/.appstoreconnect/private_keys; echo "$KEY_B64" | base64 --decode > ~/.appstoreconnect/private_keys/AuthKey_${KEY_ID}.p8
-          xcrun altool --upload-app -f build/ipa/*.ipa -t ios --apiKey "$KEY_ID" --apiIssuer "$ISSUER"
-          IPA="booqi-ios-$V.ipa"; cp build/ipa/*.ipa "$GITHUB_WORKSPACE/$IPA"; cd "$GITHUB_WORKSPACE"; shasum -a 256 "$IPA" > "$IPA.sha256"
-          echo "IOS_FILES=$IPA $IPA.sha256" >> "$GITHUB_ENV"; echo "IOS_NOTE=Signed IPA, uploaded to TestFlight." >> "$GITHUB_ENV"
+          xcodebuild -workspace "$WS" -scheme "$SCHEME" -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/app.xcarchive" -derivedDataPath "$DERIVED" \
+            DEVELOPMENT_TEAM="$TEAM" CODE_SIGN_STYLE=Automatic MARKETING_VERSION="$V" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" \
+            "${AUTH[@]}" archive | tail -25
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<PL
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>teamID</key><string>$TEAM</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>uploadSymbols</key><true/>
+          </dict></plist>
+          PL
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/app.xcarchive" -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
+            -exportPath "$RUNNER_TEMP/export" "${AUTH[@]}" | tail -25
+          rm -f "$KEY"
+          echo "IOS_FILES=" >> "$GITHUB_ENV"
+          echo "IOS_NOTE=Build $GITHUB_RUN_NUMBER uploaded to TestFlight (private, no IPA attached). Open App Store Connect > Apps > booqi > TestFlight: https://appstoreconnect.apple.com/apps" >> "$GITHUB_ENV"
       - uses: actions/upload-artifact@v4
+        if: env.SIGNED != 'true'
         with:
           name: booqi-ios-${{ env.V }}
           path: |
@@ -246,9 +263,9 @@ jobs:
           { echo "iOS $V. $IOS_NOTE"; echo; echo "Changes (apps/mobile, packages/shared):";
             git log ${PREV:+$PREV..}HEAD -n 40 --pretty='- %s (%h)' -- apps/mobile packages/shared; } > notes.md
           T="ios-v$V"
-          if gh release view "$T" >/dev/null 2>&1; then gh release upload "$T" $IOS_FILES --clobber; gh release edit "$T" --notes-file notes.md
+          if gh release view "$T" >/dev/null 2>&1; then { [ -z "$IOS_FILES" ] || gh release upload "$T" $IOS_FILES --clobber; }; gh release edit "$T" --notes-file notes.md
           else gh release create "$T" $IOS_FILES --target "$GITHUB_SHA" --title "iOS $V" --notes-file notes.md --prerelease; fi
-          { echo "### iOS → $T"; echo "- Release: $(gh release view "$T" --json url -q .url)"; echo "- Artifact: booqi-ios-$V ($IOS_FILES)"; echo "- $IOS_NOTE"; } >> "$GITHUB_STEP_SUMMARY"
+          { echo "### iOS → $T"; echo "- Release: $(gh release view "$T" --json url -q .url)"; echo "- $IOS_NOTE"; } >> "$GITHUB_STEP_SUMMARY"
 
   web:
     name: Web → web-v${{ needs.meta.outputs.version }}
