@@ -52,7 +52,7 @@ function auth(raw: any, email: string): AuthResult {
 }
 
 export const api = {
-  login: (email: string, password: string) => request('/api/public/auth/login', 'POST', { emailOrPhone: email, password, app: 'app' }).then((r) => auth(r, email)),
+  login: (email: string, password: string) => request('/api/public/auth/login', 'POST', { emailOrPhone: email, password, app: 'web' }).then((r) => auth(r, email)),
   /** /register/customer takes firstName/lastName/phone (all optional for a customer), consent and role is forced to CUSTOMER server-side. Password 8-128. */
   register: (b: { email: string; password: string; firstName?: string; lastName?: string; phone?: string; marketingOptIn?: boolean }) =>
     request('/api/public/auth/register/customer', 'POST', { email: b.email, password: b.password, role: 'CUSTOMER', ...(b.firstName ? { firstName: b.firstName } : {}), ...(b.lastName ? { lastName: b.lastName } : {}), ...(b.phone ? { phone: b.phone } : {}),
