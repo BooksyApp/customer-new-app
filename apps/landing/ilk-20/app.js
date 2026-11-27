@@ -100,13 +100,45 @@
           if (!ks.length) return fail('Müraciət göndərilmədi. Məlumatları yoxlayıb yenidən cəhd edin.');
           busy = false; show(OWN[ks[0]]); ks.forEach(function (k) { setErr(k, MSG[k]); }); status('Bu sahəni düzəldin, sonra yenə «Davam et».'); live.textContent = MSG[ks[0]];
         });
+        if (res.status === 409) { busy = false; show(OWN.email); setErr('email', 'Bu e-poçtla artıq müraciət göndərilib. Sizinlə əlaqə saxlayacağıq.'); status('Bu e-poçtla müraciət artıq qəbul olunub.'); return; }
         fail(res.status === 429 ? 'Çox sayda cəhd oldu. Bir neçə dəqiqə sonra yenidən cəhd edin.' : 'Bağlantıda problem oldu. Yazdıqlarınız yerindədir, yenidən cəhd edin.');
       })
       .catch(function () { fail('Bağlantıda problem oldu. Yazdıqlarınız yerindədir, yenidən cəhd edin.'); })
       .then(function () { busy = false; $('#skip').disabled = false; });
   }
+  /* Address suggestions from the site's own geocoder: type three letters, tap a line, the field is filled. */
+  (function () {
+    var inp = d.getElementById('address'), box = d.getElementById('sug'), tm = 0, seq = 0;
+    if (!inp || !box) return;
+    var clear = function () { box.textContent = ''; };
+    var pick = function (t) { inp.value = t; clear(); try { inp.dispatchEvent(new Event('input', { bubbles: true })); } catch (e) {} inp.focus(); };
+    var line = function (r) {
+      var a = r.address || {}, st = [a.road || a.pedestrian || a.neighbourhood || a.suburb, a.house_number].filter(Boolean).join(' ');
+      var city = a.city || a.town || a.village || a.municipality || a.state || '';
+      var t = [st, a.suburb && a.suburb !== st ? a.suburb : '', city].filter(Boolean).join(', ');
+      return (t || String(r.display_name || '').split(',').slice(0, 3).join(',')).slice(0, 200);
+    };
+    inp.addEventListener('input', function (e) {
+      if (e && e.isTrusted === false) return;
+      clearTimeout(tm); var q = inp.value.trim(); if (q.length < 3) { clear(); return; }
+      tm = setTimeout(function () {
+        var my = ++seq;
+        fetch('/api/public/geocode?q=' + encodeURIComponent(q)).then(function (r) { return r.ok ? r.json() : []; }).then(function (rows) {
+          if (my !== seq) return; clear(); var seen = {};
+          (Array.isArray(rows) ? rows : []).slice(0, 8).forEach(function (r) {
+            var t = line(r); if (!t || seen[t] || t.length < 5) return; seen[t] = 1; if (box.children.length >= 5) return;
+            var li = d.createElement('li'); li.textContent = t; li.tabIndex = 0; li.setAttribute('role', 'option');
+            li.addEventListener('click', function () { pick(t); });
+            li.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); pick(t); } });
+            box.appendChild(li);
+          });
+        }).catch(function () {});
+      }, 350);
+    });
+  })();
   var MON = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avqust', 'sentyabr', 'oktyabr', 'noyabr', 'dekabr'];
   function success() {
+    mode('idle');
     try { sessionStorage.removeItem(DKEY); } catch (e) {}
     var t = new Date(); $('#pst').textContent = 'göndərildi · ' + t.getDate() + ' ' + MON[t.getMonth()] + ' ' + t.getFullYear();
     paintName(); show(DONE);
