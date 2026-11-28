@@ -112,8 +112,8 @@ export default function BookingDetail() {
         </Pressable>
       </View>
 
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingTop: 228, paddingHorizontal: 16, paddingBottom: ins.bottom + 150 }} showsVerticalScrollIndicator={false}>
-        <View style={{ backgroundColor: t.canvas, borderRadius: 28, padding: 18, gap: 10 }}>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingTop: 228, paddingBottom: ins.bottom + 150 }} showsVerticalScrollIndicator={false}>
+        <View style={{ backgroundColor: t.canvas, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 16, paddingTop: 18, gap: 10 }}>
           <View style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 5, height: 24, paddingHorizontal: 9, borderRadius: 999, backgroundColor: tagBg }}>
             <Icon name={tagIcon} size={13} color={tagFg} />
             <Text style={{ fontFamily: font.b, fontSize: 11.5, color: tagFg }}>{tag.label}</Text>
@@ -220,7 +220,7 @@ function LateSheet({ open, booking, onClose, onReschedule, onSent, token }: { op
     finally { setBusy(false); }
   };
   return (
-    <BottomSheet open={open} onClose={onClose} radius={24} contentStyle={{ paddingHorizontal: 18, paddingBottom: ins.bottom + 28, gap: 10 }}>
+    <BottomSheet open={open} onClose={onClose} radius={24} contentStyle={{ paddingHorizontal: 16, paddingBottom: ins.bottom + 28, gap: 10 }}>
         <Text style={{ fontFamily: font.x, fontSize: 22, color: t.ink }}>{tr('bkLateTitle')}</Text>
         <Text style={{ fontFamily: font.s, fontSize: 13.5, color: t.muted }}>{fill(tr('bkLateText'), { who: booking.staffName ?? booking.salonName })}</Text>
         <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>
@@ -256,7 +256,7 @@ function LateSheet({ open, booking, onClose, onReschedule, onSent, token }: { op
 function ActionSheet({ open, onClose, title, text, children }: { open: boolean; onClose: () => void; title: string; text?: string; children: React.ReactNode }) {
   const { t } = useTheme(); const ins = useSafeAreaInsets();
   return (
-    <BottomSheet open={open} onClose={onClose} radius={24} contentStyle={{ paddingHorizontal: 18, paddingBottom: ins.bottom + 28, gap: 10 }}>
+    <BottomSheet open={open} onClose={onClose} radius={24} contentStyle={{ paddingHorizontal: 16, paddingBottom: ins.bottom + 28, gap: 10 }}>
         <Text style={{ fontFamily: font.x, fontSize: 22, color: t.ink }}>{title}</Text>
         {text ? <Text style={{ fontFamily: font.s, fontSize: 13.5, color: t.muted }}>{text}</Text> : null}
         {children}
@@ -282,7 +282,7 @@ function CancelSheet({ open, booking, visitParts, token, onClose, onDone, onResc
     finally { setBusy(false); }
   };
   return (
-    <BottomSheet open={open} onClose={onClose} radius={32} contentStyle={{ paddingHorizontal: 20, paddingBottom: ins.bottom + 40 }}>
+    <BottomSheet open={open} onClose={onClose} radius={24} contentStyle={{ paddingHorizontal: 16, paddingBottom: ins.bottom + 40 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, borderRadius: 20, backgroundColor: t.vsoft }}>
           <View style={{ width: 52, height: 52, borderRadius: 14, overflow: 'hidden' }}>
             <Photo uri={booking.coverUrl} name={booking.salonName} w={300} style={{ flex: 1 }} />
@@ -422,7 +422,7 @@ function ReviewSheet({ open, booking, token, onClose, onDone }: { open: boolean;
     finally { setBusy(false); }
   };
   return (
-    <BottomSheet open={open} onClose={onClose} radius={24} contentStyle={{ paddingHorizontal: 18, paddingBottom: ins.bottom + 28, gap: 10 }}>
+    <BottomSheet open={open} onClose={onClose} radius={24} contentStyle={{ paddingHorizontal: 16, paddingBottom: ins.bottom + 28, gap: 10 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           <View style={{ width: 52, height: 52, borderRadius: 12, overflow: 'hidden' }}>
             <Photo uri={booking.coverUrl} name={booking.salonName} w={300} style={{ flex: 1 }} />
