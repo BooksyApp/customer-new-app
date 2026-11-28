@@ -122,12 +122,17 @@ export function prefetchSlots(salonId: string, serviceIds: string[]) {
   void basketSlotsRange(salonId, from, 6, serviceIds.map((serviceId) => ({ serviceId, staffId: null }))).catch(() => {});
 }
 
-/** Books the visit. Guests never reach this: the confirm step needs a session. Pays at the salon. */
-export async function createBooking(token: string, p: { salonId: string; date: string; time: string; items: { serviceId: string; staffId: string | null }[]; notes?: string }) {
+/**
+ * Books the visit. Guests never reach this: the confirm step needs a session. Pays at the salon.
+ * Each item carries the master of the slot that was shown; `auto` marks one the customer left as "any" (the server
+ * books it as auto-assigned and may give another master if that one was taken meanwhile). The server re-plans the
+ * whole chain at `time` with the same planner as basket/slots, so the booking is the slot that was tapped.
+ */
+export async function createBooking(token: string, p: { salonId: string; date: string; time: string; items: { serviceId: string; staffId: string | null; auto?: boolean }[]; notes?: string }) {
   if (MOCK) { mockCreate(p.time); return { visitId: 'mock' }; }
-  return request<{ visitId: string }>('/api/customer/bookings/cart', 'POST', {
+  return request<{ visitId: string; startTime?: string; endTime?: string }>('/api/customer/bookings/cart', 'POST', {
     businessId: p.salonId, appointmentDate: p.date, startTime: p.time, paymentPreference: 'SALON',
-    items: p.items.map((i) => (i.staffId ? { serviceId: i.serviceId, staffId: i.staffId } : { serviceId: i.serviceId })),
+    items: p.items.map((i) => (i.staffId ? { serviceId: i.serviceId, staffId: i.staffId, ...(i.auto ? { staffAutoAssigned: true } : {}) } : { serviceId: i.serviceId })),
     ...(p.notes ? { notes: p.notes } : {}),
   }, token);
 }

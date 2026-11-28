@@ -44,17 +44,20 @@ export default function Confirm() {
     else if (!bk.time) router.replace(`/book/${salonId}/time` as any);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const mins = bk.services.reduce((a, s) => a + s.durationMinutes, 0);
-  const price = bk.services.reduce((a, s) => a + (s.price ?? 0), 0);
   const slot = bk.slot;
   const start = bk.time ?? '';
+  const toMin = (hm: string) => Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3, 5));
+  // The visit's length is the slot's (masters' own durations, back to back or together), not the sum of list durations.
+  const mins = slot?.endTime && slot.startTime ? toMin(slot.endTime) - toMin(slot.startTime) : bk.services.reduce((a, s) => a + s.durationMinutes, 0);
+  const price = bk.services.reduce((a, s) => a + (s.price ?? 0), 0);
   const end = slot?.endTime || addMin(start, mins);
   // One line per service: its own master (picked, or the one the slot assigned for "any") and its own start / end.
   const lines = bk.services.map((s) => {
     const it = slot?.items.find((i) => i.serviceId === s.id);
     return { s, staffId: it?.staffId ?? bk.staffByService[s.id]?.id ?? null, staff: it?.staffName ?? bk.staffByService[s.id]?.name ?? null, from: it?.startTime ?? start, to: it?.endTime ?? null };
   });
-  const items = lines.map((l) => ({ serviceId: l.s.id, staffId: l.staffId }));
+  // "any" items go with the master the slot assigned (so the booking is the slot shown), flagged as the system's choice.
+  const items = lines.map((l) => ({ serviceId: l.s.id, staffId: l.staffId, auto: !bk.staffByService[l.s.id] }));
   const crew = Array.from(new Set(lines.map((l) => l.staff).filter(Boolean) as string[]));
   const crewText = crew.join(', ');
 
