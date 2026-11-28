@@ -26,9 +26,13 @@ export function SalonHydrate({ profile: p, portfolio, hours }: { profile: Public
     const price = (v?: number | null, from?: boolean, type?: string | null, max?: number | null) => (v == null ? "" : fmtPrice(v, cur, type ?? (from ? "FROM" : null), max));
     const photos = [realCover(p.coverImageUrl), ...p.photos.map((u) => realCover(assetUrl(u))), ...portfolio.map((w) => realCover(assetUrl(w.url)))].filter((u, i, a): u is string => !!u && a.indexOf(u) === i);
     const logo = realCover(assetUrl(p.logoUrl)) ?? photos[0];
-    const avg = p.reviews.length ? p.reviews.reduce((a, r) => a + (r.rating ?? 0), 0) / p.reviews.length : null;
+    const reviewsN = p.reviewCount || p.reviews.length;
+    const avg = p.ratingAverage ?? (p.reviews.length ? p.reviews.reduce((a, r) => a + (r.rating ?? 0), 0) / p.reviews.length : null);
     const where = p.city ?? p.businessAddress ?? "";
-    let sel = p.services[0] ?? null;
+    // Plain services, then the combos under their own heading (only when the salon has combos).
+    const ordered = [...p.services.filter((s) => !s.combo), ...p.services.filter((s) => s.combo)];
+    const firstCombo = ordered.findIndex((s) => s.combo);
+    let sel = ordered[0] ?? null;
     let slots: string[] = [];
     const bookHref = (extra = "") => `/booking/${p.id}${sel ? `?service=${sel.id}${extra}` : ""}`;
     let live = true;
@@ -40,7 +44,7 @@ export function SalonHydrate({ profile: p, portfolio, hours }: { profile: Public
         // name, rating, photos, logo
         r.querySelectorAll(".h1, .ttl").forEach((e) => (e.textContent = p.name));
         const meta = desk ? r.querySelector(".g12 .row.gap12 > span:has(> b)") : r.querySelector(".ttl + div");
-        if (meta) meta.innerHTML = `${avg ? `<span class="star">★</span> ${desk ? `<b>${rate(avg)}</b>` : rate(avg)} · ${p.reviews.length} rəy · ` : ""}${esc(where)}`;
+        if (meta) meta.innerHTML = `${avg ? `<span class="star">★</span> ${desk ? `<b>${rate(avg)}</b>` : rate(avg)} · ${reviewsN} rəy · ` : ""}${esc(where)}`;
         const imgs = Array.from(r.querySelectorAll<HTMLImageElement>(desk ? 'div[style*="2fr 1fr 1fr"] img' : 'div[style*="height:290px"] img'));
         imgs.forEach((im, i) => { if (photos[i]) im.src = photos[i]; });
         const lg = r.querySelector<HTMLImageElement>(".ring img"); if (lg && logo) lg.src = logo;
@@ -63,7 +67,7 @@ export function SalonHydrate({ profile: p, portfolio, hours }: { profile: Public
             box.className = revRow ? "row gap8" : "";
             box.style.cssText = revRow ? "margin-top:12px;overflow-x:auto;scrollbar-width:none" : "margin-top:4px";
             if (mtab === "services") box.innerHTML = p.services.length
-              ? p.services.map((sv, i) => { const on = sel?.id === sv.id; return `<div class="svc" data-i="${i}" style="cursor:pointer;gap:12px;padding:12px 0"><img class="th" src="${esc(sv.photoUrl || brandFallback("", true))}" alt="" style="width:52px;height:52px"><div class="tx"><b style="font-size:15px">${esc(sv.name)}</b><span style="font-size:13px">${esc(dur(sv.durationMinutes))}</span></div><span class="pr" style="font-size:15px">${esc(price(sv.price, sv.priceFrom, sv.priceType, sv.priceMax))}</span><span aria-hidden="true" style="flex:none;width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:14px;${on ? "background:var(--violet);color:#fff" : "border:1.5px solid var(--line);color:var(--ink)"}">${on ? "✓" : "+"}</span></div>`; }).join("")
+              ? ordered.map((sv, i) => { const on = sel?.id === sv.id; return `${i === firstCombo ? '<div class="sm t-m b7" style="margin:12px 0 4px">Dəstlər</div>' : ""}<div class="svc" data-i="${p.services.indexOf(sv)}" style="cursor:pointer;gap:12px;padding:12px 0"><img class="th" src="${esc(sv.photoUrl || brandFallback("", true))}" alt="" style="width:52px;height:52px"><div class="tx"><b style="font-size:15px">${esc(sv.name)}</b><span style="font-size:13px">${esc(dur(sv.durationMinutes))}</span></div><span class="pr" style="font-size:15px">${esc(price(sv.price, sv.priceFrom, sv.priceType, sv.priceMax))}</span><span aria-hidden="true" style="flex:none;width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:14px;${on ? "background:var(--violet);color:#fff" : "border:1.5px solid var(--line);color:var(--ink)"}">${on ? "✓" : "+"}</span></div>`; }).join("")
               : empty("Hələ xidmət əlavə edilməyib.");
             else if (mtab === "team") box.innerHTML = p.staff.length
               ? p.staff.map((m) => `<div class="row gap12" style="padding:10px 0;border-bottom:1px solid var(--line)"><img src="${esc(m.avatarUrl ? assetUrl(m.avatarUrl) ?? "" : initialsFallback(m.name))}" alt="" style="width:48px;height:48px;border-radius:50%;object-fit:cover;flex:none"><div style="min-width:0"><b style="display:block;font-size:15px">${esc(m.name)}</b>${m.rating != null ? `<span class="sm t-m b7"><span class="star">★</span> ${rate(m.rating)}</span>` : ""}</div></div>`).join("")
@@ -81,7 +85,7 @@ export function SalonHydrate({ profile: p, portfolio, hours }: { profile: Public
       if (dsk) {
         const first = dsk.querySelector(".svc");
         const box = first?.parentElement;
-        if (box && p.services.length) box.innerHTML = p.services.map((s, i) => `<div class="svc" data-i="${i}" style="cursor:pointer"><img class="th" src="${esc(s.photoUrl || brandFallback("", true))}" alt=""><div class="tx"><b>${esc(s.name)}</b><span>${esc(dur(s.durationMinutes))}${s.description ? ` · ${esc(s.description)}` : ""}</span></div><span class="pr">${esc(price(s.price, s.priceFrom, s.priceType, s.priceMax))}</span><span class="add${sel?.id === s.id ? " on" : ""}">${ic(sel?.id === s.id ? "check" : "plus")}</span></div>`).join("");
+        if (box && p.services.length) box.innerHTML = ordered.map((s, i) => `${i === firstCombo ? '<div class="sm t-m b7" style="margin:12px 0 4px">Dəstlər</div>' : ""}<div class="svc" data-i="${p.services.indexOf(s)}" style="cursor:pointer"><img class="th" src="${esc(s.photoUrl || brandFallback("", true))}" alt=""><div class="tx"><b>${esc(s.name)}</b><span>${esc(dur(s.durationMinutes))}${s.description ? ` · ${esc(s.description)}` : ""}</span></div><span class="pr">${esc(price(s.price, s.priceFrom, s.priceType, s.priceMax))}</span><span class="add${sel?.id === s.id ? " on" : ""}">${ic(sel?.id === s.id ? "check" : "plus")}</span></div>`).join("");
         const card = dsk.querySelector(".card[style*='sticky']");
         if (card && sel) {
           const rows = card.querySelectorAll(".row.sp");
@@ -102,7 +106,7 @@ export function SalonHydrate({ profile: p, portfolio, hours }: { profile: Public
         // reviews
         const revHead = Array.from(dsk.querySelectorAll(".h-sec")).find((h) => /Rəylər/.test(h.textContent ?? ""));
         const revs = revHead?.nextElementSibling;
-        if (revHead) { const b = revHead.querySelector("b"); if (b && avg) b.innerHTML = `Rəylər <span class="t-m" style="font-size:18px">★ ${rate(avg)} · ${p.reviews.length}</span>`; }
+        if (revHead) { const b = revHead.querySelector("b"); if (b && avg) b.innerHTML = `Rəylər <span class="t-m" style="font-size:18px">★ ${rate(avg)} · ${reviewsN}</span>`; }
         if (revs && p.reviews.length) revs.innerHTML = p.reviews.slice(0, 3).map((r) => `<div class="card" style="overflow:hidden"><div style="padding:12px 14px"><div class="row gap8 sm b7">${Array.from({ length: Math.round(r.rating ?? 5) }, () => '<svg class="ic icf star" style="width:13px;height:13px"><use href="#i-star"/></svg>').join("")} ${esc(r.authorName ?? "Müştəri")}</div><div class="sm" style="margin-top:4px">${esc(r.comment ?? "")}</div></div>${r.photos?.[0] ? `<img src="${esc(r.photos[0])}" alt="" style="width:100%;height:120px;object-fit:cover" loading="lazy">` : ""}</div>`).join("");
         else if (revs) revs.innerHTML = '<div class="t-m">Hələ rəy yoxdur.</div>';
         // hours + address
