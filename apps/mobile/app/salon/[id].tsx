@@ -23,6 +23,8 @@ import { isInexact } from '@/components/booking-ui';
 import { salonUrl } from '@/lib/referral';
 import { openSalonChat } from '@/lib/chat-link';
 import { myRefCode } from '@/lib/ref-links';
+import { favoriteIds, setFavorite } from '@/lib/api-account';
+import { getSession, onSession } from '@/lib/session';
 import { bakuDow, bakuMinutes, addressLine, duration, money, PROOF_MIN } from '@/lib/format';
 
 type Tab = 'services' | 'team' | 'reviews' | 'about' | 'gallery';
@@ -54,6 +56,19 @@ export default function SalonPage() {
   const [gallery, setGallery] = useState<GalleryItem[]>([]);
   const [tab, setTab] = useState<Tab>('services');
   const [fav, setFav] = useState(false);
+  const [tk, setTk] = useState<string | null>(getSession()?.token ?? null);
+  useEffect(() => onSession((s) => setTk(s?.token ?? null)), []);
+  useEffect(() => {
+    if (!tk) { setFav(false); return; }
+    let alive = true;
+    favoriteIds(tk).then((ids) => { if (alive) setFav(ids.has(id)); }).catch(() => {});
+    return () => { alive = false; };
+  }, [tk, id]);
+  const toggleFav = () => {
+    if (!tk) { router.push('/auth' as any); return; }
+    const next = !fav; setFav(next);
+    setFavorite(tk, id, next).catch(() => setFav(!next));
+  };
   const [attempt, setAttempt] = useState(0);
   const [picked, setPicked] = useState<Record<string, boolean>>({});
   const scrollY = useSharedValue(0);
@@ -185,7 +200,7 @@ export default function SalonPage() {
         <CircleBtn icon="back" label="Geri" onPress={() => { if (router.canGoBack()) router.back(); }} />
         <View style={{ flexDirection: 'row', gap: 10 }}>
           <CircleBtn icon="share" label="Paylaş" onPress={async () => { const c = await myRefCode(); Share.share({ message: `${salon.name}-ni booqi-də gör: ${salonUrl(id, c)}` }).catch(() => {}); }} />
-          <CircleBtn icon="heart" label="Sevimli" filled={fav} color={fav ? t.guava : t.ink} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {}); setFav((v) => !v); }} />
+          <CircleBtn icon="heart" label="Sevimli" filled={fav} color={fav ? t.guava : t.ink} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {}); toggleFav(); }} />
         </View>
       </View>
 

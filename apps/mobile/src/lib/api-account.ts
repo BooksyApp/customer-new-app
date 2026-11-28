@@ -90,6 +90,8 @@ export const favorites = (tk: string) => get<any[]>('/api/customer/favorites', t
   coverUrl: assetUrl(str(x.coverImageUrl) ?? str(x.cover_image_url)), rating: num(x.ratingAverage) ?? num(x.rating_average), reviews: Number(x.reviewCount ?? x.review_count ?? 0),
 })).filter((s) => s.id));
 export const unfavorite = (tk: string, id: Id) => request<void>(`/api/customer/favorites/${encodeURIComponent(id)}`, 'DELETE', undefined, tk);
+export const setFavorite = (tk: string, id: string, on: boolean) => request<void>(`/api/customer/favorites/${encodeURIComponent(id)}`, on ? 'PUT' : 'DELETE', undefined, tk);
+export const favoriteIds = (tk: string): Promise<Set<string>> => favorites(tk).then((l) => new Set(l.map((x) => x.id)));
 export const savedLooks = (tk: string) => get<any>('/api/customer/saved-looks?limit=50', tk).then((p) => (Array.isArray(p?.items) ? p.items : []).filter((x: any) => x?.photoUrl).map((r: any) => ({
   id: String(r.id), salonId: String(r.salonId ?? ''), salonName: String(r.salonName ?? ''), photoUrl: assetUrl(str(r.photoUrl)) ?? '', title: str(r.title), priceFrom: num(r.priceFrom), currency: str(r.currency),
 })) as { id: string; salonId: string; salonName: string; photoUrl: string; title: string | null; priceFrom: number | null; currency: string | null }[]);

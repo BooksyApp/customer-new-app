@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import { View } from 'react-native';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Pressable } from '@/components/Pressable';
 import { Text } from '@/components/Text';
@@ -24,6 +24,8 @@ export default function Saved() {
   const { t } = useTheme(); const { t: tr } = useI18n(); const s = useSession(); const q = useLocalSearchParams<{ tab?: string }>();
   const [tab, setTab] = useState<'salons' | 'looks'>(q.tab === 'looks' ? 'looks' : 'salons');
   const salons = useLoad(A.favorites); const looks = useLoad(A.savedLooks);
+  const first = useRef(true); const { reload: rs } = salons; const { reload: rl } = looks;
+  useFocusEffect(useCallback(() => { if (first.current) { first.current = false; return; } rs(); rl(); }, [])); // eslint-disable-line react-hooks/exhaustive-deps
   if (!s) return <SignedOut title={tr('acSaved')} icon="heart" h={tr('acSoSavedH')} p={tr('acSoSavedS')} />;
   const sl = salons.d ?? []; const lk = looks.d ?? [];
   const open = (id: string) => router.push(`/salon/${id}` as any);

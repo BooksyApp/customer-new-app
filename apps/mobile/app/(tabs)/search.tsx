@@ -19,6 +19,8 @@ import { SearchResultCard } from '@/components/search/SearchResultCard';
 import { searchSalons, nextFreeSlots, type SearchSalon } from '@/lib/api-search';
 import { bakuToday } from '@/lib/format';
 import { distanceKm } from '@/lib/geo';
+import { favoriteIds, setFavorite } from '@/lib/api-account';
+import { getSession, onSession } from '@/lib/session';
 
 type Pos = { latitude: number; longitude: number };
 
@@ -101,7 +103,20 @@ export default function Search() {
     return r;
   }, [salons, rated, near, byPrice, pos]);
 
-  const toggleLike = useCallback((id: string) => setLiked((prev) => ({ ...prev, [id]: !prev[id] })), []);
+  const [tk, setTk] = useState<string | null>(getSession()?.token ?? null);
+  useEffect(() => onSession((s) => setTk(s?.token ?? null)), []);
+  useEffect(() => {
+    if (!tk) { setLiked({}); return; }
+    let alive = true;
+    favoriteIds(tk).then((ids) => { if (alive) setLiked(Object.fromEntries([...ids].map((i) => [i, true]))); }).catch(() => {});
+    return () => { alive = false; };
+  }, [tk]);
+  const toggleLike = useCallback((id: string) => {
+    if (!tk) { router.push('/auth' as any); return; }
+    let next = false;
+    setLiked((prev) => { next = !prev[id]; return { ...prev, [id]: next }; });
+    setFavorite(tk, id, next).catch(() => setLiked((prev) => ({ ...prev, [id]: !next })));
+  }, [tk]);
   const open = useCallback((id: string) => router.push({ pathname: '/salon/[id]', params: { id } } as any), []);
 
   const filterSheet = (
