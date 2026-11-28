@@ -10,6 +10,7 @@ import { useSession } from "@/lib/session";
 import { refreshAccountSummary } from "@/lib/useAccountSummary";
 import { AccountHeader, AccountShell } from "./account/AccountShell";
 import { Icon } from "./Icon";
+import { Sk } from "./Skeletons";
 
 const AZM = ["yanvar", "fevral", "mart", "aprel", "may", "iyun", "iyul", "avqust", "sentyabr", "oktyabr", "noyabr", "dekabr"];
 const p2 = (n: number) => String(n).padStart(2, "0");
@@ -157,7 +158,7 @@ export function MessagesView() {
         <div className={`card flex h-[calc(100dvh-260px)] min-h-[440px] max-h-[720px] overflow-hidden !rounded-[20px] max-md:h-auto max-md:max-h-none max-md:min-h-0 max-md:min-h-0 max-md:!rounded-none max-md:!shadow-none max-md:bg-transparent ${sel ? "max-md:h-auto max-md:flex-1" : ""}`}>
           <aside className={`${sel ? "hidden md:flex" : "flex"} w-full shrink-0 flex-col overflow-y-auto border-line md:w-[320px] md:border-r`} aria-label="Söhbətlər">
             <div className="flex flex-col gap-0.5 p-2.5">
-              {convs === null && [0, 1, 2].map((i) => <div key={i} className="h-[72px] animate-pulse rounded-[14px] bg-fill" />)}
+              {convs === null && [0, 1, 2, 3].map((i) => <div key={i} className="flex h-[72px] items-center gap-3 px-3"><Sk className="h-11 w-11 !rounded-full" /><div className="flex-1 space-y-2"><Sk className="h-3.5 w-1/2" /><Sk className="h-3 w-4/5" /></div></div>)}
               {failed && <p role="alert" className="px-3 py-4 text-[14px] text-muted">Söhbətlər yüklənmədi.</p>}
               {convs?.length === 0 && !failed && (
                 <div className="px-4 py-10 text-center">

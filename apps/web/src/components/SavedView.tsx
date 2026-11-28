@@ -9,6 +9,7 @@ import { useSession } from "@/lib/session";
 import { AccountShell } from "./account/AccountShell";
 import { SalonCard } from "./SalonCard";
 import { Tabs } from "./Tabs";
+import { Sk, SalonCardSkeleton } from "./Skeletons";
 
 type Tab = "salons" | "looks";
 
@@ -53,12 +54,12 @@ export function SavedView() {
       <Tabs<Tab> className="mb-5" value={tab} onChange={setTab} tabs={[{ id: "salons", label: `Salonlar${count(salons)}` }, { id: "looks", label: `Görünüşlər${count(looks)}` }]} />
       {failed && <p role="alert" className="mb-4 text-[14px] font-semibold" style={{ color: "#e83e63" }}>Saxlanılanlar yüklənmədi. Səhifəni yeniləyin.</p>}
       {tab === "salons" && (
-        salons === null ? <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">{[0, 1, 2].map((i) => <div key={i} className="aspect-[4/3] animate-pulse rounded-card bg-fill" />)}</div>
+        salons === null ? <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">{[0, 1, 2].map((i) => <SalonCardSkeleton key={i} />)}</div>
         : salons.length === 0 ? <Empty title="Hələ salon saxlamamısınız" body="Bəyəndiyiniz salonları ürək işarəsi ilə saxlayın, burada tapın." href="/search" cta="Salon tap" />
         : <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3 [&>a]:w-full">{salons.map((s) => <SalonCard key={s.id} salon={s} locale={locale} saved />)}</div>
       )}
       {tab === "looks" && (
-        looks === null ? <div className="grid grid-cols-2 gap-4 md:grid-cols-3">{[0, 1, 2].map((i) => <div key={i} className="aspect-[3/4] animate-pulse rounded-card bg-fill" />)}</div>
+        looks === null ? <div className="grid grid-cols-2 gap-4 md:grid-cols-3">{[0, 1, 2].map((i) => <Sk key={i} className="aspect-[3/4] w-full !rounded-card" />)}</div>
         : looks.length === 0 ? <Empty title="Hələ görünüş saxlamamısınız" body="Ilham verən görünüşləri saxlayın, sonra bir toxunuşla rezerv edin." href="/looks" cta="Görünüşlərə bax" />
         : <div className="grid grid-cols-2 gap-4 md:grid-cols-3">{looks.map((l) => (
             <Link key={l.id} href={`/salon/${l.salonSlug ?? l.salonId}`} className="group relative block aspect-[3/4] overflow-hidden rounded-card bg-fill shadow-photo">

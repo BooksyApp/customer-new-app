@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import { notificationsApi, type InboxItem } from "@/lib/api-notifications";
 import { useSession } from "@/lib/session";
 import { SignInGate } from "./SignInGate";
+import { Sk } from "./Skeletons";
 
 /** Relative time from an ISO instant, in the browser's local zone: indi, N dəq/saat əvvəl, dünən, else a date. */
 function ago(iso: string | null): string {
@@ -45,6 +46,7 @@ export function NotificationsView() {
         {unread > 0 && <button type="button" onClick={readAll} className="text-[13px] font-bold text-vtext">Hamısını oxundu et</button>}
       </div>
       {items && items.length === 0 && <p className="sub mt-10 text-center">Hələ bildiriş yoxdur. Rezervlərinizin və salonların mesajları burada görünəcək.</p>}
+      {items === null && <div className="mt-5 flex flex-col gap-2">{[0, 1, 2, 3].map((i) => <div key={i} className="flex gap-3 rounded-2xl border border-line bg-surface p-4"><Sk className="mt-1.5 h-2 w-2 !rounded-full" /><div className="flex-1 space-y-2"><Sk className="h-4 w-2/5" /><Sk className="h-3.5 w-4/5" /></div></div>)}</div>}
       <ul className="mt-5 flex flex-col gap-2">
         {items?.map((n) => (
           <li key={n.id}>

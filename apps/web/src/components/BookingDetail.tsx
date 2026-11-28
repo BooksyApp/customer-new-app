@@ -13,6 +13,7 @@ import { useSession } from "@/lib/session";
 import { Icon } from "./Icon";
 import { Sheet } from "./Sheet";
 import { SignInGate } from "./SignInGate";
+import { BookingDetailSkeleton } from "./Skeletons";
 
 /** W13: one visit with Gecikirəm (running late), directions, call and cancel. */
 export function BookingDetail({ id }: { id: string }) {
@@ -25,7 +26,7 @@ export function BookingDetail({ id }: { id: string }) {
   useEffect(() => { if (token) api.booking(token, id).then(setB).catch(() => setB(null)); }, [token, id]);
   if (!ready) return null;
   if (!token) return <SignInGate title={t("gateTitle")} body={t("gateBody")} />;
-  if (b === undefined) return <div className="wrap max-w-2xl py-8"><div className="h-64 animate-pulse rounded-card bg-fill" /></div>;
+  if (b === undefined) return <BookingDetailSkeleton />;
   if (b === null) return <div className="wrap max-w-2xl py-16 text-center"><p className="h2">{t("notFound")}</p><Link href="/bookings" className="mt-4 inline-block font-bold text-vtext">{t("title")}</Link></div>;
   const doCancel = async () => {
     setBusy(true); setErr("");

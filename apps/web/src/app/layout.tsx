@@ -9,9 +9,11 @@ import { ImgSrcset } from "@/components/ImgSrcset";
 import { cspNonce } from "@/lib/nonce";
 import { StoryHost } from "@/components/StoryViewer";
 import { BookingSourceTracker } from "@/components/BookingSourceTracker";
+import { RouteProgress } from "@/components/RouteProgress";
 import "./globals.css";
 import "@/styles/spec.css";
 import "@/styles/glue.css";
+import "@/styles/skeleton.css";
 
 const jakarta = Plus_Jakarta_Sans({ subsets: ["latin", "latin-ext"], weight: ["400", "500", "600", "700", "800"], variable: "--font-jakarta", display: "swap" });
 const SITE = process.env.NEXT_PUBLIC_SITE_URL || "https://new-app.getbooqi.tech";
@@ -34,6 +36,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: THEME }} />
         <Sprite />
         <NextIntlClientProvider locale={locale} messages={messages}>
+          <RouteProgress />
           <DesktopHeader />
           <main>{children}</main>
           <SpecFooter />

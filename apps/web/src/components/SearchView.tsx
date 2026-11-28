@@ -11,6 +11,7 @@ import { money } from "@/lib/format";
 import { Chip } from "./Chip";
 import { Icon } from "./Icon";
 import { SalonCard } from "./SalonCard";
+import { SalonCardSkeleton } from "./Skeletons";
 
 const SearchMap = dynamic(() => import("./SearchMap"), { ssr: false, loading: () => <div className="h-full min-h-[360px] animate-pulse rounded-card bg-fill" /> });
 
@@ -69,7 +70,7 @@ export function SearchView() {
       </div>
       <div className="mt-4 grid gap-6 lg:grid-cols-[1fr_minmax(380px,40%)]">
         <div className={view === "map" ? "hidden lg:block" : ""}>
-          {rows === null ? <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">{Array.from({ length: 6 }, (_, i) => <div key={i} className="aspect-[4/3] animate-pulse rounded-card bg-fill" />)}</div>
+          {rows === null ? <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">{Array.from({ length: 6 }, (_, i) => <SalonCardSkeleton key={i} />)}</div>
             : shown.length === 0 ? <div className="rounded-card bg-fill p-10 text-center"><p className="text-[18px] font-extrabold">{t("emptyTitle")}</p><p className="sub mt-1">{t("emptyBody")}</p></div>
             : <div className="grid grid-cols-1 gap-x-5 gap-y-7 sm:grid-cols-2 xl:grid-cols-3 [&>a]:w-full">{shown.map((s) => <SalonCard key={s.id} salon={s} locale={locale} from={s.minPrice != null ? tc("from", { price: money(s.minPrice, locale) }) : undefined} />)}</div>}
         </div>

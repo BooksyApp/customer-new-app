@@ -11,6 +11,7 @@ import { useSession } from "@/lib/session";
 import { Icon } from "./Icon";
 import { SignInGate } from "./SignInGate";
 import { Tabs } from "./Tabs";
+import { Sk } from "./Skeletons";
 
 /** W12: upcoming / past / cancelled. The newest upcoming visit leads as a hero card. */
 export function BookingsList() {
@@ -28,7 +29,7 @@ export function BookingsList() {
       <h1 className="h1">{t("title")}</h1>
       <Tabs className="mt-4" value={tab} onChange={setTab} tabs={(["upcoming", "past", "cancelled"] as const).map((id) => ({ id, label: t(id) }))} />
       <ul className="mt-5 space-y-3">
-        {rows === null && [0, 1].map((i) => <li key={i} className="h-28 animate-pulse rounded-card bg-fill" />)}
+        {rows === null && [0, 1, 2].map((i) => <li key={i}><Sk className="h-28 w-full !rounded-card" /></li>)}
         {list.map((b, i) => (
           <li key={b.id}>
             <Link href={`/bookings/${b.id}`} className={`block rounded-card p-5 shadow-card transition hover:brightness-[.98] ${tab === "upcoming" && i === 0 ? "bg-ink text-canvas" : "bg-surface"}`}>

@@ -14,6 +14,7 @@ import { bookingErrorText } from "@/lib/booking-errors";
 import { useSession } from "@/lib/session";
 import { Block, BookNav, Cta, Ring, SectionHead, StepBar } from "./blocks";
 import { Icon } from "./Icon";
+import { TimeGridSkeleton } from "./Skeletons";
 
 type Step = "service" | "addons" | "time" | "review" | "done";
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -443,7 +444,7 @@ export function BookingFlow({ profile: p }: { profile: PublicSalonProfile }) {
 
       <SectionHead title="Hansı saat?" />
       {slots === null || resolving ? (
-        <div className="mt-4 grid grid-cols-4 gap-2">{Array.from({ length: 8 }, (_, i) => <span key={i} className="h-11 animate-pulse rounded-[14px] bg-fill" />)}</div>
+        <TimeGridSkeleton />
       ) : slots.length === 0 ? (
         <p className="mt-4 text-[14px] text-muted">{noWeek ? "Yaxın 7 gündə boş vaxt yoxdur. Başqa tarix seçin." : "Bu gün üçün boş vaxt yoxdur. Başqa gün seçin."}</p>
       ) : groups.filter(([, l]) => l.length).map(([label, list]) => (

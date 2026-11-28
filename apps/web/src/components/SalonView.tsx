@@ -14,6 +14,7 @@ import { PROOF_MIN, realCover } from "@/lib/format";
 import { Block, CircleBtn, Cta, Pill, Ring, SectionHead } from "./blocks";
 import { Icon } from "./Icon";
 import { Sheet } from "./Sheet";
+import { Sk } from "./Skeletons";
 
 type Tab = "services" | "team" | "reviews" | "about" | "works";
 const TABS: { id: Tab; label: string }[] = [
@@ -126,7 +127,7 @@ export function SalonView({ profile: p, portfolio, hours }: { profile: PublicSal
     <div className="mt-4">
       <p className="text-[13px] font-bold">{svc ? `${multiSel ? `${chosen.length} xidmət` : svc.name} üçün bu gün boş` : "Bu gün boş vaxt"}</p>
       <div className="mt-2 flex flex-wrap gap-2">
-        {slots === null ? <span className="h-11 w-40 animate-pulse rounded-full bg-fill" /> : slots.length === 0 ? <span className="text-[13px] text-muted">Bu gün boş vaxt yoxdur</span> :
+        {slots === null ? <Sk className="h-11 w-40 !rounded-full" /> : slots.length === 0 ? <span className="text-[13px] text-muted">Bu gün boş vaxt yoxdur</span> :
           slots.slice(0, 3).map((s) => <Link key={s} href={`${bookHref}&time=${s}&date=${todayIso()}`} className="inline-flex h-11 items-center rounded-full bg-vsoft px-4 text-[14px] font-bold text-vtext hover:brightness-95">{s}</Link>)}
         {slots && slots.length > 3 && <Link href={bookHref} className="inline-flex h-11 items-center rounded-full px-3 text-[14px] font-bold text-muted">+{slots.length - 3}</Link>}
       </div>
