@@ -82,7 +82,11 @@ export function BookingFlow({ profile: p }: { profile: PublicSalonProfile }) {
   const [missing, setMissing] = useState<Record<string, boolean>>({});
   const answerList = (s: PublicService) => (s.questions ?? []).map((q) => ({ question: q.text, answer: (answers[s.id]?.[q.text] ?? "").trim() })).filter((a) => a.answer);
   const days = useMemo(() => Array.from({ length: 7 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() + i); return d; }), []);
-  const day = date ?? iso(days[0]);
+  /** Which strip days have free times (null = still asking). */
+  const [avail, setAvail] = useState<Record<string, boolean> | null>(null);
+  /** No `date` in the URL and today is full: the nearest day that is not. */
+  const [autoDay, setAutoDay] = useState<string | null>(null);
+  const day = date ?? autoDay ?? iso(days[0]);
 
   const set = useCallback((patch: Record<string, string | null>) => {
     const q = new URLSearchParams(sp.toString());
@@ -94,6 +98,22 @@ export function BookingFlow({ profile: p }: { profile: PublicSalonProfile }) {
   const staffList = useMemo(() => (svc && !multi && !svc.combo ? p.staff.filter((m) => !m.serviceIds || m.serviceIds.map(String).includes(String(svc.id))) : []), [p.staff, svc, multi]);
   const staff = staffList.find((m) => String(m.id) === staffId) ?? null;
   const here = `${path}?${sp.toString()}`;
+
+  const availKey = `${svcIds.join(",")}|${staffId}`;
+  useEffect(() => {
+    if (step !== "time" || !svc) return;
+    let live = true;
+    setAvail(null);
+    const one = !multi && !svc.combo && staffId !== "any" ? staffId : null;
+    api.basketSlotsRange(p.id, { from: iso(days[0]), days: days.length, items: svcs.map((s) => ({ serviceId: s.id, staffId: one })) },
+      !multi && !svc.combo ? (d) => api.slots(token, p.id, svc.id, d, one ?? undefined, chosenAdd.reduce((a, x) => a + (x.duration || 0), 0) || undefined).then((r) => r.length > 0) : undefined)
+      .then((r) => { if (!live) return; setAvail(r); setAutoDay(!date && r[iso(days[0])] === false ? (days.map(iso).find((d) => r[d]) ?? null) : null); })
+      .catch(() => { if (live) { setAvail({}); setAutoDay(null); } });
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step === "time", availKey, p.id]);
+  const resolving = step === "time" && !date && avail === null;
+  const noWeek = !date && !!avail && Object.keys(avail).length > 0 && days.every((d) => avail[iso(d)] === false);
 
   useEffect(() => {
     if ((step !== "time" && !gate) || !svc) return;
@@ -371,7 +391,7 @@ export function BookingFlow({ profile: p }: { profile: PublicSalonProfile }) {
           const on = iso(d) === day;
           return (
             <button key={iso(d)} type="button" onClick={() => act("day", iso(d))} aria-pressed={on}
-              className={`flex flex-1 flex-col items-center rounded-[16px] py-2.5 ${on ? "bg-violet text-white shadow-cta" : "border border-line bg-surface"}`}>
+              className={`flex flex-1 flex-col items-center rounded-[16px] py-2.5 ${on ? "bg-violet text-white shadow-cta" : "border border-line bg-surface"} ${!on && avail?.[iso(d)] === false ? "opacity-45" : ""}`}>
               <span className={`text-[11px] font-bold ${on ? "text-white/80" : "text-muted"}`}>{WD_SHORT[d.getDay()]}</span>
               <span className="text-[17px] font-extrabold">{d.getDate()}</span>
             </button>
@@ -380,10 +400,10 @@ export function BookingFlow({ profile: p }: { profile: PublicSalonProfile }) {
       </div>
 
       <SectionHead title="Hansı saat?" />
-      {slots === null ? (
+      {slots === null || resolving ? (
         <div className="mt-4 grid grid-cols-4 gap-2">{Array.from({ length: 8 }, (_, i) => <span key={i} className="h-11 animate-pulse rounded-[14px] bg-fill" />)}</div>
       ) : slots.length === 0 ? (
-        <p className="mt-4 text-[14px] text-muted">Bu gün üçün boş vaxt yoxdur. Başqa gün seçin.</p>
+        <p className="mt-4 text-[14px] text-muted">{noWeek ? "Yaxın 7 gündə boş vaxt yoxdur. Başqa tarix seçin." : "Bu gün üçün boş vaxt yoxdur. Başqa gün seçin."}</p>
       ) : groups.filter(([, l]) => l.length).map(([label, list]) => (
         <div key={label} className="mt-4">
           <p className="mb-2 text-[13px] font-bold text-muted">{label}</p>

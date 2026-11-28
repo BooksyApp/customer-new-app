@@ -1542,6 +1542,31 @@ export const api = {
     };
   },
 
+  /**
+   * Which of `days` days from `from` (YYYY-MM-DD) have free times: one range call
+   * (POST .../basket/slots/range), falling back to one basket/slots call per day on an old server.
+   */
+  basketSlotsRange: async (
+    businessId: Id,
+    p: { from: string; days: number; items: { serviceId: Id; staffId: Id | null }[] },
+    /** Per-day check used when the range call fails (e.g. a single service on the plain slots endpoint). */
+    dayHasSlots?: (date: string) => Promise<boolean>
+  ): Promise<Record<string, boolean>> => {
+    const out: Record<string, boolean> = {};
+    try {
+      const r = await request<{ days?: { date?: string; slots?: unknown[] }[] }>(`/api/public/studios/${businessId}/basket/slots/range`, "POST", p);
+      for (const row of r.days ?? []) if (row.date) out[String(row.date).slice(0, 10)] = (row.slots?.length ?? 0) > 0;
+      if (Object.keys(out).length) return out;
+    } catch { /* old server: per-day below */ }
+    const start = new Date(`${p.from}T12:00:00`);
+    await Promise.all(Array.from({ length: p.days }, async (_, i) => {
+      const d = new Date(start); d.setDate(d.getDate() + i);
+      const date = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      out[date] = await (dayHasSlots ? dayHasSlots(date) : api.basketSlots(businessId, { date, items: p.items }).then((x) => !x.issues.length && x.slots.length > 0)).catch(() => false);
+    }));
+    return out;
+  },
+
   /** Books a multi-service visit; the server picks the master for every "any master" item. */
   createBasketBooking: (
     token: string,
