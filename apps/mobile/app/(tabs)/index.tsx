@@ -17,6 +17,7 @@ import { listBookings, type Booking } from '@/lib/api-booking';
 import { Block, SalonRail, RankedList, NextVisit, Rebook, Ilk100, Reviews, HomeEnd } from '@/components/home-blocks';
 import { getSession, onSession } from '@/lib/session';
 import { circShadow, font, photoShadow } from '@/theme/tokens';
+import { PROOF_MIN } from '@/lib/format';
 
 const CATS = [
   { k: 'Saç', c: ['#ece6ff', '#272040'], img: require('../../assets/img/p7755225.jpg'), q: 'hair' },
@@ -106,7 +107,7 @@ export default function Home() {
             <Text numberOfLines={1} style={{ fontFamily: font.s, fontSize: 13, color: 'rgba(255,255,255,.92)', marginTop: 4, marginBottom: 12 }}>{[look.salonName, look.priceFrom != null ? `${look.priceFrom} ${look.currency ?? ''}-dan` : null].filter(Boolean).join(' · ')}</Text>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
               <Button kind="white" size="md" label={tr('wantLook')} onPress={() => router.navigate('/looks')} style={{ height: 44, paddingHorizontal: 18 }} />
-              {look.weeklyBookings > 0 && <Text style={{ fontFamily: font.s, fontSize: 12, color: '#fff' }}>+{look.weeklyBookings}</Text>}
+              {look.weeklyBookings >= PROOF_MIN && <Text style={{ fontFamily: font.s, fontSize: 12, color: '#fff' }}>+{look.weeklyBookings}</Text>}
             </View>
           </View>
         </Pressable>
@@ -135,7 +136,7 @@ export default function Home() {
         <RankedList rows={rated ?? []} line={(x) => [x.city, `${x.reviewCount}`].filter(Boolean).join(' · ')} /></Block>
       <Block title={tr('hNew')} more={tr('all')} onMore={() => goSearch()} rows={fresh}><SalonRail rows={fresh ?? []} /></Block>
       <Ilk100 rows={ilk} />
-      <Block title={tr('hTrending')} rows={trending} h={200}><RankedList rows={trending ?? []} line={(x) => `+${x.weeklyBookings} ${tr('hWeekly')}`} /></Block>
+      <Block title={tr('hTrending')} rows={trending} h={200}><RankedList rows={trending ?? []} line={(x) => (x.weeklyBookings >= PROOF_MIN ? `+${x.weeklyBookings} ${tr('hWeekly')}` : '')} /></Block>
       <Reviews rows={revs} />
       <HomeEnd onAll={() => goSearch()} />
     </ScrollView>

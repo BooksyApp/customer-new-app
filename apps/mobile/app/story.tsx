@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import { AppState, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import Animated, { type SharedValue, Easing, cancelAnimation, interpolate, runOnJS, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, { type SharedValue, Easing, cancelAnimation, interpolate, runOnJS, useAnimatedStyle, useSharedValue, withDelay, withSpring, withTiming } from 'react-native-reanimated';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -13,11 +13,11 @@ import { Icon } from '@/components/Icon';
 import { Button } from '@/components/ui';
 import { PhotoFallback } from '@/components/PhotoFallback';
 import { useI18n } from '@/i18n';
-import { api, StoryRing } from '@/lib/api';
+import { api, cachedStories, StoryRing, StoryTag } from '@/lib/api';
 import { getSession } from '@/lib/session';
 import { font } from '@/theme/tokens';
 
-const DURATION = 5500;
+const DURATION = 5000;
 const tick = () => { Haptics.selectionAsync().catch(() => {}); };
 
 function Bar({ index, current, p }: { index: number; current: number; p: SharedValue<number> }) {
@@ -25,49 +25,88 @@ function Bar({ index, current, p }: { index: number; current: number; p: SharedV
   return <View style={s.track}><Animated.View style={[s.fill, st]} /></View>;
 }
 
-/** Full-screen story viewer: tap L/R, hold to pause, swipe down to close, auto-advance salon to salon. */
+/** Where a picture of aspect `ar` lands when shown `contain` in a w x h box (the same rule the business app uses to place the tags). */
+function fitRect(w: number, h: number, ar: number | null) {
+  if (!ar || !(ar > 0)) return { x: 0, y: 0, w, h };
+  const pw = Math.min(w, h * ar);
+  return { x: (w - pw) / 2, y: (h - pw / ar) / 2, w: pw, h: pw / ar };
+}
+
+/** Tag pills over the photo. x, y are 0..1 of the photo rectangle; clamped so a pill is always fully visible and clear of the header and footer. */
+function Tags({ tags, w, h, ar, top, bottom, onSvc }: { tags: StoryTag[]; w: number; h: number; ar: number | null; top: number; bottom: number; onSvc: () => void }) {
+  const o = useSharedValue(0);
+  useEffect(() => { o.value = 0; o.value = withDelay(450, withTiming(1, { duration: 320 })); }, [tags, o]);
+  const st = useAnimatedStyle(() => ({ opacity: o.value }));
+  if (!tags.length || !w || !h) return null;
+  const r = fitRect(w, h, ar);
+  const tp = Math.max(8, top - r.y); const bt = Math.max(8, bottom - (h - r.y - r.h));
+  const maxTop = Math.max(tp, r.h - bt - 32);
+  return (
+    <Animated.View pointerEvents="box-none" style={[{ position: 'absolute', left: r.x, top: r.y, width: r.w, height: r.h }, st]}>
+      {tags.map((g, i) => {
+        const pos = { position: 'absolute' as const, left: Math.max(8, Math.min(g.x * r.w, r.w * 0.5)), top: Math.max(tp, Math.min(g.y * r.h, maxTop)), maxWidth: r.w * 0.5 - 8 };
+        const body = (<>
+          {g.k === 'svc' ? <Icon name="tag" size={14} color="#5b3fd6" /> : null}
+          <Text numberOfLines={1} style={s.pillTxt}>{g.t}</Text>
+        </>);
+        return g.k === 'svc'
+          ? <Pressable key={`${g.k}${i}`} noScale onPress={onSvc} accessibilityRole="button" accessibilityLabel={g.t} style={[pos, s.pill]}>{body}</Pressable>
+          : <View key={`${g.k}${i}`} pointerEvents="none" style={[pos, s.pill]}>{body}</View>;
+      })}
+    </Animated.View>
+  );
+}
+
+/** Full-screen story viewer: fixed time per item, segmented bar, tap L/R, hold to pause, swipe down to close, auto-advance salon to salon. */
 export default function Story() {
   const { salonId } = useLocalSearchParams<{ salonId?: string }>();
-  const { t: tr } = useI18n(); const ins = useSafeAreaInsets(); const { height } = useWindowDimensions();
-  const [rings, setRings] = useState<StoryRing[]>([]);
-  const [ri, setRi] = useState(0); const [ii, setIi] = useState(0);
+  const { t: tr } = useI18n(); const ins = useSafeAreaInsets(); const { width, height } = useWindowDimensions();
+  const [rings, setRings] = useState<StoryRing[]>(() => cachedStories().filter((x) => x.items.length));
+  const [pos, setPos] = useState(() => ({ ri: Math.max(0, cachedStories().filter((x) => x.items.length).findIndex((x) => x.salonId === salonId)), ii: 0 }));
+  const { ri, ii } = pos;
   const [paused, setPaused] = useState(false);
-  const p = useSharedValue(0); const ty = useSharedValue(0); const fade = useSharedValue(1);
-  const ready = useRef(false);
+  const [bg, setBg] = useState(AppState.currentState !== 'active');
+  const [loaded, setLoaded] = useState(false);
+  const [ar, setAr] = useState<number | null>(null);
+  const p = useSharedValue(0); const ty = useSharedValue(0);
 
+  // Opened from a ring: the rail already fetched the list (same order); only fetch when opened cold.
   useEffect(() => {
+    if (rings.length) return;
     api.stories(getSession()?.token).then((r) => {
       const rs = r.filter((x) => x.items.length); setRings(rs);
-      const at = rs.findIndex((x) => x.salonId === salonId); setRi(at >= 0 ? at : 0); ready.current = true;
+      const at = rs.findIndex((x) => x.salonId === salonId);
+      setPos({ ri: at >= 0 ? at : 0, ii: 0 });
       if (!rs.length) router.back();
     });
-  }, [salonId]);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { const sub = AppState.addEventListener('change', (st) => setBg(st !== 'active')); return () => sub.remove(); }, []);
 
   const ring = rings[ri]; const item = ring?.items[ii];
+  const go = useCallback((nri: number, nii: number) => { setLoaded(false); setAr(null); setPos({ ri: nri, ii: nii }); }, []);
   const close = useCallback(() => { router.back(); }, []);
   const next = useCallback(() => {
     if (!ring) return;
-    if (ii < ring.items.length - 1) setIi(ii + 1);
-    else if (ri < rings.length - 1) { setRi(ri + 1); setIi(0); }
+    if (ii < ring.items.length - 1) go(ri, ii + 1);
+    else if (ri < rings.length - 1) go(ri + 1, 0);
     else close();
-  }, [ring, ii, ri, rings.length, close]);
+  }, [ring, ii, ri, rings.length, close, go]);
   const prev = useCallback(() => {
-    if (ii > 0) setIi(ii - 1); else if (ri > 0) { setRi(ri - 1); setIi(0); } else { p.value = 0; }
-  }, [ii, ri, p]);
+    if (ii > 0) go(ri, ii - 1); else if (ri > 0) go(ri - 1, 0); else p.value = 0;
+  }, [ii, ri, p, go]);
 
-  // Progress: one smooth linear timing per item; pausing cancels and resumes with the remaining time.
+  // Progress: one linear timing per item, started only once the photo is on screen; pause / background / loading cancel it and resume with the remaining time.
+  const running = !!item && loaded && !paused && !bg;
+  useEffect(() => { p.value = 0; }, [item?.id, p]);
   useEffect(() => {
-    if (!item) return;
-    if (paused) { cancelAnimation(p); return; }
+    if (!running) { cancelAnimation(p); return; }
     p.value = withTiming(1, { duration: Math.max(60, (1 - p.value) * DURATION), easing: Easing.linear }, (done) => { if (done) runOnJS(next)(); });
     return () => cancelAnimation(p);
-  }, [item?.id, paused, next, p]);
-  useEffect(() => { p.value = 0; }, [item?.id, p]);
+  }, [running, item?.id, next, p]);
   useEffect(() => { const tok = getSession()?.token; if (item && tok) api.storySeen(tok, item.id); }, [item?.id]);
 
-  const { width } = useWindowDimensions();
   const setPause = useCallback((v: boolean) => setPaused(v), []);
-  const tap = Gesture.Tap().maxDuration(220).onEnd((e, ok) => { if (!ok) return; runOnJS(tick)(); runOnJS(e.x < width * 0.33 ? prev : next)(); });
+  const tap = Gesture.Tap().maxDuration(220).onEnd((e, ok) => { if (!ok) return; runOnJS(tick)(); runOnJS(e.x < width * 0.5 ? prev : next)(); });
   const hold = Gesture.LongPress().minDuration(180).onStart(() => runOnJS(setPause)(true)).onFinalize(() => runOnJS(setPause)(false));
   const pan = Gesture.Pan().activeOffsetY(12).failOffsetX([-30, 30])
     .onStart(() => runOnJS(setPause)(true))
@@ -82,13 +121,15 @@ export default function Story() {
     return { transform: [{ translateY: ty.value }, { scale: k }], borderRadius: interpolate(ty.value, [0, 80], [0, 28], 'clamp'), opacity: interpolate(ty.value, [0, height * 0.5], [1, 0.4], 'clamp') };
   });
   const back = useAnimatedStyle(() => ({ opacity: interpolate(ty.value, [0, height * 0.5], [1, 0], 'clamp') }));
+  const openSalon = () => { if (ring) router.replace({ pathname: '/salon/[id]', params: { id: ring.salonId } } as any); };
 
   return (
     <View style={s.root}>
       <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: '#000' }, back]} />
       <GestureDetector gesture={g}>
         <Animated.View style={[s.stage, wrap]}>
-          {item && <Image key={item.id} source={{ uri: item.url }} style={StyleSheet.absoluteFill} contentFit="cover" transition={160} cachePolicy="memory-disk" />}
+          {item && <Image key={item.id} source={{ uri: item.url }} style={StyleSheet.absoluteFill} contentFit="contain" transition={160} cachePolicy="memory-disk"
+            onLoad={(e) => { const w = e.source?.width; const h = e.source?.height; if (w > 0 && h > 0) setAr(w / h); setLoaded(true); }} onError={() => setLoaded(true)} />}
           <LinearGradient pointerEvents="none" colors={['rgba(0,0,0,.55)', 'rgba(0,0,0,0)']} style={[s.fillTop]} />
           <LinearGradient pointerEvents="none" colors={['rgba(15,8,30,0)', 'rgba(15,8,30,.86)']} style={s.fillBot} />
           <View style={[s.bars, { top: ins.top + 8 }]} pointerEvents="none">
@@ -105,6 +146,10 @@ export default function Story() {
           </View>
         </Animated.View>
       </GestureDetector>
+      {/* Tags sit outside the gesture detector so tapping a pill never counts as next / previous; they follow the swipe-down transform. */}
+      <Animated.View pointerEvents="box-none" style={[StyleSheet.absoluteFill, wrap]}>
+        {item ? <Tags key={item.id} tags={loaded ? item.tags : []} w={width} h={height} ar={ar} top={ins.top + 84} bottom={ins.bottom + 150} onSvc={openSalon} /> : null}
+      </Animated.View>
     </View>
   );
 }
@@ -122,5 +167,7 @@ const s = StyleSheet.create({
   name: { flex: 1, fontFamily: font.b, fontSize: 14.5, color: '#fff' },
   x: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   foot: { position: 'absolute', left: 16, right: 16, gap: 14 },
+  pill: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(255,255,255,.96)', borderRadius: 16, height: 32, paddingHorizontal: 12 },
+  pillTxt: { flexShrink: 1, fontFamily: font.b, fontSize: 13.5, color: '#1d1730' },
   cap: { fontFamily: font.s, fontSize: 15, lineHeight: 21, color: '#fff' },
 });

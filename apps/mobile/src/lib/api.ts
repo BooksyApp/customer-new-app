@@ -44,7 +44,21 @@ const normLook = (r: any): Look => ({
   title: str(r.title), serviceName: str(r.serviceName), priceFrom: num(r.priceFrom), currency: str(r.currency), weeklyBookings: num(r.weeklyBookings) ?? 0,
   savedByMe: r.savedByMe === true, staffName: str(r.staffName),
 });
-export type StoryRing = { salonId: string; name: string; coverUrl: string | null; seenByMe: boolean; items: { id: string; url: string; kind: 'PHOTO' | 'VIDEO'; caption: string | null }[] };
+/** Overlay pill on a story photo. x, y are 0..1 of the photo rectangle (same convention as the business app). */
+export type StoryTag = { k: string; t: string; x: number; y: number };
+export type StoryItem = { id: string; url: string; kind: 'PHOTO' | 'VIDEO'; caption: string | null; tags: StoryTag[] };
+export type StoryRing = { salonId: string; name: string; coverUrl: string | null; seenByMe: boolean; items: StoryItem[] };
+/** Photo tags arrive as a JSON string; bad JSON or bad entries are dropped. */
+export function parseStoryTags(raw: unknown): StoryTag[] {
+  let a: unknown = raw;
+  if (typeof raw === 'string') { try { a = JSON.parse(raw); } catch { return []; } }
+  if (!Array.isArray(a)) return [];
+  return a.filter((g: any) => g && typeof g.t === 'string' && g.t.trim() && Number.isFinite(Number(g.x)) && Number.isFinite(Number(g.y)))
+    .slice(0, 4).map((g: any) => ({ k: String(g.k ?? ''), t: String(g.t), x: Number(g.x), y: Number(g.y) }));
+}
+/** Last stories list fetched (home / looks / viewer): the viewer opens instantly and walks the rings in the same order as the rail. */
+let storyCache: StoryRing[] = [];
+export const cachedStories = () => storyCache;
 
 export type FeaturedReview = { id: string; rating: number; comment: string; author: string; salonName: string };
 export type AuthResult = { token: string; fullName: string; email: string; refreshToken?: string };
@@ -73,8 +87,8 @@ export const api = {
     request<any[]>(token ? '/api/customer/stories/v2?limit=20' : '/api/public/salons/stories?limit=20', 'GET', undefined, token ?? undefined)
       .then((rows) => (Array.isArray(rows) ? rows : []).map((r): StoryRing => ({
         salonId: String(r.salonId), name: String(r.name ?? ''), coverUrl: assetUrl(str(r.coverUrl) ?? str(r.logoUrl)), seenByMe: r.seenByMe === true,
-        items: (Array.isArray(r.items) ? r.items : []).map((i: any) => ({ id: String(i.id), url: assetUrl(str(i.url)) ?? '', kind: i.kind === 'VIDEO' ? 'VIDEO' as const : 'PHOTO' as const, caption: str(i.caption) })).filter((i: any) => i.url),
-      })).filter((r) => r.items.length)).catch(() => [] as StoryRing[]),
+        items: (Array.isArray(r.items) ? r.items : []).map((i: any) => ({ id: String(i.id), url: assetUrl(str(i.url)) ?? '', kind: i.kind === 'VIDEO' ? 'VIDEO' as const : 'PHOTO' as const, caption: str(i.caption), tags: parseStoryTags(i.photoTags) })).filter((i: any) => i.url),
+      })).filter((r) => r.items.length)).then((rs) => { storyCache = rs; return rs; }).catch(() => [] as StoryRing[]),
   storySeen: (token: string, storyId: string) => request(`/api/customer/stories/v2/${storyId}/seen`, 'POST', undefined, token).catch(() => {}),
   lookReact: (token: string, id: string, kind: 'like' | 'save', on: boolean) => request(`/api/customer/looks/${id}/${kind}`, on ? 'POST' : 'DELETE', undefined, token),
   categories: (locale?: string) => request<{ name: string; label?: string }[]>(`/api/public/business-categories${locale ? `?locale=${locale}` : ''}`).then((r) => (Array.isArray(r) ? r : []).map((x) => ({ ...x, label: x.label || x.name }))).catch(() => []),

@@ -27,11 +27,13 @@ const CONFETTI = [
 
 /** F10: booking confirmed. */
 export default function Success() {
-  const { salon = '', date = '', time = '', staff = '', total = '', services = '' } = useLocalSearchParams<{ salon: string; date: string; time: string; staff: string; total: string; services: string }>();
+  const { salon = '', date = '', time = '', staff = '', total = '', services = '', lines = '' } = useLocalSearchParams<{ salon: string; date: string; time: string; staff: string; total: string; services: string; lines?: string }>();
   const { t } = useTheme(); const { t: tr } = useI18n(); const ins = useSafeAreaInsets();
   const bk = useBooking();
   const when = useMemo(() => { if (!date) return ''; const d = parseIso(date); return `${dayLong(date)}, ${d.getDate()} ${monthName(d)}`; }, [date]);
 
+  // One row per service with its own master and time (confirm step sends them as JSON).
+  const rows = useMemo(() => { try { const a = JSON.parse(lines || '[]'); return Array.isArray(a) ? (a as { n: string; w: string | null; a: string; b: string | null }[]) : []; } catch { return []; } }, [lines]);
   const done = () => { bk.reset(); router.replace('/(tabs)/bookings' as any); };
   return (
     <View style={{ flex: 1, backgroundColor: t.canvas }}>
@@ -53,9 +55,22 @@ export default function Success() {
             <Photo uri={bk.salon?.coverUrl} name={salon} w={92} style={{ width: 48, height: 48, borderRadius: 24 }} />
             <View style={{ flex: 1 }}>
               <Text style={{ fontFamily: font.b, fontSize: 15, color: t.ink }}>{salon}</Text>
-              <Text style={{ fontFamily: font.s, fontSize: 12.5, color: t.muted, marginTop: 2 }}>{`${services} · ${fmtPrice(Number(total))}, ${tr('bkPayAtSalonShort')}`}</Text>
+              <Text style={{ fontFamily: font.s, fontSize: 12.5, color: t.muted, marginTop: 2 }}>{rows.length ? `${fmtPrice(Number(total))}, ${tr('bkPayAtSalonShort')}` : `${services} · ${fmtPrice(Number(total))}, ${tr('bkPayAtSalonShort')}`}</Text>
             </View>
           </View>
+          {rows.length > 0 && (
+            <View style={{ marginTop: 12, gap: 8 }}>
+              {rows.map((r, i) => (
+                <View key={i} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12 }}>
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text numberOfLines={1} style={{ fontFamily: font.b, fontSize: 14, color: t.ink }}>{r.n}</Text>
+                    {!!r.w && <Text numberOfLines={1} style={{ fontFamily: font.s, fontSize: 12.5, color: t.muted }}>{r.w}</Text>}
+                  </View>
+                  <Text style={{ fontFamily: font.b, fontSize: 14, color: t.ink }}>{r.b ? `${r.a}–${r.b}` : r.a}</Text>
+                </View>
+              ))}
+            </View>
+          )}
           <View style={{ flexDirection: 'row', gap: 8, marginTop: 14 }}>
             <Act icon="cal" label={tr('bkAddToCal')} disabled />
             <Act icon="route" label={tr('bkRoute')} onPress={() => Linking.openURL(`https://maps.google.com/?q=${encodeURIComponent(salon)}`).catch(() => {})} />

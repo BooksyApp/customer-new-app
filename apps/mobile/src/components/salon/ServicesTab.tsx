@@ -21,7 +21,9 @@ export function ServicesTab({ services, staff, currency, picked, onToggle }: { s
   }, [services]);
   const active = cat ?? cats[0]?.[0] ?? '';
   const list = cats.length ? services.filter((s) => s.category === active) : services;
-  const top = useMemo(() => [...services].sort((a, b) => b.bookingCount30d - a.bookingCount30d).slice(0, 3), [services]);
+  // Only services that were really booked in the last 30 days; stable sort keeps list order on ties.
+  const top = useMemo(() => services.filter((s) => s.bookingCount30d > 0).sort((a, b) => b.bookingCount30d - a.bookingCount30d).slice(0, 3), [services]);
+  const leader = top.length > 0 && (top.length === 1 || top[0].bookingCount30d > top[1].bookingCount30d);
   const staffFor = (id: string) => staff.filter((x) => x.serviceIds.includes(id)).map((x) => x.fullName.split(' ')[0]).join(', ');
   const toggle = onToggle;
 
@@ -39,7 +41,7 @@ export function ServicesTab({ services, staff, currency, picked, onToggle }: { s
                 style={{ width: 150, height: 188, borderRadius: 16, overflow: 'hidden', backgroundColor: t.fill }}>
                 <Photo uri={s.photoUrl} name={s.name} w={300} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
                 <View style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: 'rgba(29,23,48,.25)' }} />
-                {i === 0 && (
+                {i === 0 && leader && (
                   <View style={{ position: 'absolute', top: 8, left: 8, flexDirection: 'row', alignItems: 'center', gap: 5, height: 24, paddingHorizontal: 9, borderRadius: 999, backgroundColor: 'rgba(255,255,255,.92)' }}>
                     <Icon name="fire" size={13} color={t.violet} filled />
                     <Text style={{ fontFamily: font.b, fontSize: 11.5, color: '#1d1730' }}>Top</Text>
@@ -51,6 +53,7 @@ export function ServicesTab({ services, staff, currency, picked, onToggle }: { s
                 <View style={{ position: 'absolute', left: 10, right: 10, bottom: 10 }}>
                   <Text numberOfLines={2} style={{ fontFamily: font.b, fontSize: 14.5, color: '#fff' }}>{s.name}</Text>
                   <Text style={{ fontFamily: font.s, fontSize: 12, color: 'rgba(255,255,255,.9)', marginTop: 2 }}>{[duration(s.durationMinutes), money(s.price, currency)].join(' · ')}</Text>
+                  <Text style={{ fontFamily: font.s, fontSize: 11.5, color: 'rgba(255,255,255,.75)', marginTop: 1 }}>{`Bu ay ${s.bookingCount30d} rezerv`}</Text>
                 </View>
               </Pressable>
             ))}

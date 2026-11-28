@@ -38,3 +38,6 @@ export const bakuMinutes = () => {
 const AZ_MONTHS = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avqust', 'sentyabr', 'oktyabr', 'noyabr', 'dekabr'];
 /** `2026-11-12T...` -> `12 noyabr`. */
 export const azDate = (iso: string) => `${Number(iso.slice(8, 10))} ${AZ_MONTHS[Number(iso.slice(5, 7)) - 1] ?? ''}`;
+
+/** Social-proof counts ("Bu həftə N rezerv") are shown only from this many real bookings; below it they read as noise. */
+export const PROOF_MIN = 10;

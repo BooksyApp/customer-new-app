@@ -34,7 +34,6 @@ export default function Confirm() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [held, setHeld] = useState<BasketSlot[] | null>(null);
-  const [assigned, setAssigned] = useState<BasketSlot | null>(null);
   const [heldPick, setHeldPick] = useState<string | null>(null);
 
   useEffect(() => onSession(setSess), []);
@@ -45,28 +44,28 @@ export default function Confirm() {
 
   const mins = bk.services.reduce((a, s) => a + s.durationMinutes, 0);
   const price = bk.services.reduce((a, s) => a + (s.price ?? 0), 0);
+  const slot = bk.slot;
   const start = bk.time ?? '';
-  const end = addMin(start, mins);
-  const items = bk.services.map((s) => ({ serviceId: s.id, staffId: assigned?.items.find((i) => i.serviceId === s.id)?.staffId ?? bk.staffId }));
-
-  // The master for "any" is the one the chosen time was offered with; the server assigns the same one.
-  useEffect(() => {
-    if (!bk.date || !bk.time || !bk.services.length) return;
-    let live = true;
-    basketSlots(salonId, bk.date, bk.services.map((s) => ({ serviceId: s.id, staffId: bk.staffId }))).then((r) => { if (live) setAssigned(r.find((x) => x.startTime === bk.time) ?? null); });
-    return () => { live = false; };
-  }, [salonId, bk.date, bk.time, bk.staffId, bk.services]); // eslint-disable-line react-hooks/exhaustive-deps
+  const end = slot?.endTime || addMin(start, mins);
+  // One line per service: its own master (picked, or the one the slot assigned for "any") and its own start / end.
+  const lines = bk.services.map((s) => {
+    const it = slot?.items.find((i) => i.serviceId === s.id);
+    return { s, staffId: it?.staffId ?? bk.staffByService[s.id]?.id ?? null, staff: it?.staffName ?? bk.staffByService[s.id]?.name ?? null, from: it?.startTime ?? start, to: it?.endTime ?? null };
+  });
+  const items = lines.map((l) => ({ serviceId: l.s.id, staffId: l.staffId }));
+  const crew = Array.from(new Set(lines.map((l) => l.staff).filter(Boolean) as string[]));
+  const crewText = crew.join(', ');
 
   const submit = async () => {
     if (!sess || busy || !bk.date || !bk.time) return;
     setBusy(true); setErr(null);
     try {
       await createBooking(sess.token, { salonId, date: bk.date, time: bk.time, items, notes: note.trim() || undefined });
-      router.replace({ pathname: '/book/success', params: { salon: bk.salon?.name ?? '', date: bk.date, time: bk.time, staff: bk.staffName ?? '', total: String(price), services: bk.services.map((x) => x.name).join(' · ') } } as any);
+      router.replace({ pathname: '/book/success', params: { salon: bk.salon?.name ?? '', date: bk.date, time: bk.time, staff: crewText, total: String(price), services: bk.services.map((x) => x.name).join(' · '), lines: JSON.stringify(lines.map((l) => ({ n: l.s.name, w: l.staff, a: l.from, b: l.to }))) } } as any);
     } catch (e) {
       if (e instanceof ApiError && (e.status === 409 || e.status === 422) && bk.date) {
         setHeldPick(null);
-        setHeld(await basketSlots(salonId, bk.date, items));
+        setHeld(await basketSlots(salonId, bk.date, bk.services.map((s) => ({ serviceId: s.id, staffId: bk.staffByService[s.id]?.id ?? null }))));
       } else setErr(tr('error'));
     } finally { setBusy(false); }
   };
@@ -100,13 +99,6 @@ export default function Confirm() {
               <Text style={{ fontFamily: font.b, fontSize: 18, color: t.ink, letterSpacing: -0.3 }}>{`${start}–${end}`}</Text>
             </View>
           </View>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 18, paddingVertical: 10 }}>
-            <Ring uri={null} name={bk.staffName ?? ''} size={34} />
-            <View style={{ flex: 1 }}>
-              <Text style={{ fontFamily: font.b, fontSize: 13.5, color: t.ink }}>{bk.staffName ?? tr('bkAnyStaff')}</Text>
-              <Text style={{ fontFamily: font.s, fontSize: 12, color: t.muted }}>{[tr('bkMaster'), bk.services[0]?.name].filter(Boolean).join(' · ')}</Text>
-            </View>
-          </View>
           <View style={{ height: 22, marginVertical: 4 }}>
             <View style={{ position: 'absolute', left: 18, right: 18, top: '50%', borderTopWidth: 2, borderTopColor: '#e5e0ee', borderStyle: 'dashed' }} />
             <View style={{ position: 'absolute', top: 0, left: -11, width: 22, height: 22, borderRadius: 11, backgroundColor: t.canvas }} />
@@ -114,8 +106,11 @@ export default function Confirm() {
           </View>
           <View style={{ paddingHorizontal: 18, paddingVertical: 4 }}>
             {bk.services.map((s) => (
-              <View key={s.id} style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 5 }}>
-                <Text style={{ fontFamily: font.s, fontSize: 14, color: t.ink }}>{s.name}</Text>
+              <View key={s.id} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12, paddingVertical: 6 }}>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text style={{ fontFamily: font.b, fontSize: 14.5, color: t.ink }}>{s.name}</Text>
+                  <Text style={{ fontFamily: font.s, fontSize: 12.5, color: t.muted, marginTop: 1 }}>{[lines.find((l) => l.s.id === s.id)?.staff ?? tr('bkAnyStaff'), (() => { const l = lines.find((x) => x.s.id === s.id); return l ? (l.to ? `${l.from}–${l.to}` : l.from) : ''; })()].filter(Boolean).join(' · ')}</Text>
+                </View>
                 <Text style={{ fontFamily: font.s, fontSize: 14, color: t.ink }}>{fmtPrice(s.price)}</Text>
               </View>
             ))}
@@ -145,10 +140,10 @@ export default function Confirm() {
 
       <BottomSheet open={!sess} onClose={() => router.back()} contentStyle={{ paddingHorizontal: 20, paddingBottom: ins.bottom + 28, gap: 12 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, borderRadius: 20, backgroundColor: '#f6f2ff' }}>
-              <Ring uri={null} name={bk.staffName ?? bk.salon?.name ?? ''} size={52} />
+              <Ring uri={null} name={crew[0] ?? bk.salon?.name ?? ''} size={52} />
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text style={{ fontFamily: font.b, fontSize: 14, color: t.ink }}>{`${bk.services.map((x) => x.name).join(' + ')} · ${fmtPrice(price)}`}</Text>
-                <Text style={{ fontFamily: font.s, fontSize: 12, lineHeight: 17, color: t.muted }}>{`${bk.staffName ?? tr('bkAnyStaff')} · ${bk.date ? dateLabel(bk.date) : ''}, ${start}`}</Text>
+                <Text style={{ fontFamily: font.s, fontSize: 12, lineHeight: 17, color: t.muted }}>{`${crewText || tr('bkAnyStaff')} · ${bk.date ? dateLabel(bk.date) : ''}, ${start}`}</Text>
               </View>
               <View style={{ position: 'absolute', top: -11, right: 12, height: 24, paddingHorizontal: 10, borderRadius: 999, backgroundColor: '#1f9d5c', flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                 <Icon name="check" size={12} color="#fff" />
@@ -170,10 +165,10 @@ export default function Confirm() {
             <Text style={{ fontFamily: font.x, fontSize: 24, color: t.ink, textAlign: 'center', marginTop: 14 }}>{fill(tr('bkHeldTitle'), { t: start })}</Text>
             <Text style={{ fontFamily: font.s, fontSize: 14.5, lineHeight: 20, color: t.muted, textAlign: 'center', marginTop: 8 }}>{tr('bkHeldText')}</Text>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, borderRadius: 16, backgroundColor: t.surface, marginTop: 16 }}>
-              <Ring uri={null} name={bk.staffName ?? bk.salon?.name ?? ''} size={52} />
+              <Ring uri={null} name={crew[0] ?? bk.salon?.name ?? ''} size={52} />
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text style={{ fontFamily: font.b, fontSize: 14, color: t.ink }}>{`${bk.services.map((x) => x.name).join(' + ')} · ${fmtPrice(price)}`}</Text>
-                <Text style={{ fontFamily: font.s, fontSize: 12, lineHeight: 17, color: t.muted }}>{`${bk.staffName ?? tr('bkAnyStaff')} · ${bk.date ? dateLabel(bk.date) : ''}`}</Text>
+                <Text style={{ fontFamily: font.s, fontSize: 12, lineHeight: 17, color: t.muted }}>{`${crewText || tr('bkAnyStaff')} · ${bk.date ? dateLabel(bk.date) : ''}`}</Text>
               </View>
               <View style={{ position: 'absolute', top: -11, right: 12, height: 24, paddingHorizontal: 10, borderRadius: 999, backgroundColor: '#1f9d5c', flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                 <Icon name="check" size={12} color="#fff" />
@@ -197,7 +192,7 @@ export default function Confirm() {
               </>
             )}
             <View style={{ marginTop: 14, gap: 10 }}>
-              {sel && <Button label={fill(tr('bkHeldCta'), { t: sel })} onPress={() => { bk.patch({ time: sel }); setHeld(null); }} style={{ width: '100%' }} />}
+              {sel && <Button label={fill(tr('bkHeldCta'), { t: sel })} onPress={() => { bk.patch({ time: sel, slot: (held ?? []).find((x) => x.startTime === sel) ?? null }); setHeld(null); }} style={{ width: '100%' }} />}
               <Button kind="outline" label={tr('bkOtherDay')} onPress={() => router.replace(`/book/${salonId}/time` as any)} style={{ width: '100%' }} />
             </View>
           </View>

@@ -10,7 +10,9 @@ export type SalonBook = {
   id: string; name: string; address: string | null; coverUrl: string | null; logoUrl: string | null; rating: number | null; reviewCount: number;
   currency: string | null; services: BookService[]; staff: BookStaff[];
 };
-export type BasketSlot = { startTime: string; endTime: string; items: { serviceId: string; staffId: string | null; staffName: string | null }[] };
+/** One bookable chain. Every item carries its own master and its own start / end (parallel chains start together). */
+export type BasketSlotItem = { serviceId: string; staffId: string | null; staffName: string | null; startTime?: string; endTime?: string };
+export type BasketSlot = { startTime: string; endTime: string; items: BasketSlotItem[] };
 export type Booking = {
   id: string; salonId: string; salonName: string; serviceName: string; staffName: string | null; date: string; time: string; endTime: string;
   status: string; price: number | null; currency: string | null; coverUrl: string | null; address: string | null; lateMinutes: number | null; cancelledBy: string | null;
@@ -43,7 +45,7 @@ export async function basketSlots(salonId: string, date: string, items: { servic
   const r = await request<any>(`/api/public/studios/${encodeURIComponent(salonId)}/basket/slots`, 'POST', { date, items }).catch(() => null);
   return (Array.isArray(r?.slots) ? r.slots : []).map((sl: any) => ({
     startTime: hm(sl.startTime), endTime: hm(sl.endTime),
-    items: (Array.isArray(sl.items) ? sl.items : []).map((i: any) => ({ serviceId: String(i.serviceId), staffId: i.staffId != null ? String(i.staffId) : null, staffName: str(i.staffName) })),
+    items: (Array.isArray(sl.items) ? sl.items : []).map((i: any) => ({ serviceId: String(i.serviceId), staffId: i.staffId != null ? String(i.staffId) : null, staffName: str(i.staffName), startTime: i.startTime ? hm(i.startTime) : undefined, endTime: i.endTime ? hm(i.endTime) : undefined })),
   }));
 }
 

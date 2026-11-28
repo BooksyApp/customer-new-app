@@ -10,7 +10,7 @@ import { useI18n } from '@/i18n';
 import { Icon } from '@/components/Icon';
 import { Button, Ring } from '@/components/ui';
 import { BookNav, Steps, dateLabel, dayLong, dayShort, fmtDur, fmtPrice, isoDate, monthName, parseIso } from '@/components/booking-ui';
-import { basketSlots, type BasketSlot, type BookStaff } from '@/lib/api-booking';
+import { basketSlots, salonProfile, type BasketSlot, type BookService, type BookStaff } from '@/lib/api-booking';
 import { useBooking } from '@/lib/booking-state';
 import { font } from '@/theme/tokens';
 
@@ -68,33 +68,53 @@ function CalendarSheet({ open, value, onPick, onClose }: { open: boolean; value:
   );
 }
 
-/** F07: master, day and time. */
+/** F07: master per service, day and time. */
 export default function TimeStep() {
-  const { salonId = '' } = useLocalSearchParams<{ salonId: string }>();
+  const { salonId = '', serviceIds } = useLocalSearchParams<{ salonId: string; serviceIds?: string }>();
   const { t } = useTheme(); const { t: tr } = useI18n(); const ins = useSafeAreaInsets();
   const bk = useBooking();
+  // The salon page hands its picked services over as ?serviceIds=a,b; load the profile here and seed the basket, so the list is never shown again.
+  const [ready, setReady] = useState(!serviceIds);
+  useEffect(() => {
+    if (!serviceIds) return;
+    let live = true; bk.start(salonId);
+    salonProfile(salonId).then((sp) => {
+      if (!live) return;
+      const ids = serviceIds.split(',');
+      const picked = (sp?.services ?? []).filter((x) => ids.includes(x.id));
+      if (!sp || !picked.length) { router.replace(`/book/${salonId}` as any); return; }
+      bk.patch({ salon: sp, services: picked, staffByService: {}, date: null, time: null, slot: null }); setReady(true);
+    });
+    return () => { live = false; };
+  }, [salonId, serviceIds]); // eslint-disable-line react-hooks/exhaustive-deps
   const [slots, setSlots] = useState<BasketSlot[] | null>(null);
   const [cal, setCal] = useState(false);
   const today = useMemo(() => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; }, []);
   const strip = useMemo(() => Array.from({ length: DAYS }, (_, i) => isoDate(new Date(today.getFullYear(), today.getMonth(), today.getDate() + i))), [today]);
   const date = bk.date ?? strip[0];
   const mins = bk.services.reduce((a, s) => a + s.durationMinutes, 0);
-  const staff = useMemo<BookStaff[]>(() => (bk.salon?.staff ?? []).filter((p) => !p.serviceIds.length || bk.services.every((s) => p.serviceIds.includes(s.id))), [bk.salon, bk.services]);
+  // Only people who perform that service.
+  const staffFor = (sv: BookService): BookStaff[] => (bk.salon?.staff ?? []).filter((p) => !p.serviceIds.length || p.serviceIds.includes(sv.id));
+  const multi = bk.services.length > 1;
+  const items = useMemo(() => bk.services.map((s) => ({ serviceId: s.id, staffId: bk.staffByService[s.id]?.id ?? null })), [bk.services, bk.staffByService]);
+  const itemsKey = items.map((i) => `${i.serviceId}:${i.staffId ?? ''}`).join(',');
 
-  useEffect(() => { if (!bk.services.length) router.replace(`/book/${salonId}` as any); }, [bk.services.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (ready && !bk.services.length) router.replace(`/book/${salonId}` as any); }, [ready, bk.services.length]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (!bk.date) bk.patch({ date: strip[0] }); }, [strip]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
+    if (!ready || !items.length) return;
     let live = true; setSlots(null);
-    basketSlots(salonId, date, bk.services.map((s) => ({ serviceId: s.id, staffId: bk.staffId }))).then((r) => live && setSlots(r));
+    basketSlots(salonId, date, items).then((r) => live && setSlots(r));
     return () => { live = false; };
-  }, [salonId, date, bk.staffId, bk.services]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [ready, salonId, date, itemsKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const [hasSlots, setHasSlots] = useState<Record<string, boolean>>({});
   useEffect(() => {
-    let live = true;
-    Promise.all(strip.map((d) => basketSlots(salonId, d, bk.services.map((s) => ({ serviceId: s.id, staffId: bk.staffId }))).then((r) => [d, r.length > 0] as const)))
+    if (!ready || !items.length) return;
+    let live = true; setHasSlots({});
+    Promise.all(strip.map((d) => basketSlots(salonId, d, items).then((r) => [d, r.length > 0] as const)))
       .then((rows) => { if (live) setHasSlots(Object.fromEntries(rows)); });
     return () => { live = false; };
-  }, [salonId, strip, bk.staffId, bk.services]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [ready, salonId, strip, itemsKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const groups = useMemo(() => {
     const g: Record<string, BasketSlot[]> = { morning: [], day: [], evening: [] };
@@ -102,9 +122,11 @@ export default function TimeStep() {
     return g;
   }, [slots]);
   const chosen = (slots ?? []).find((s) => s.startTime === bk.time) ?? null;
-  const pickTime = (s: BasketSlot) => bk.patch({ time: s.startTime, staffName: bk.staffId ? bk.staffName : (s.items[0]?.staffName ?? null) });
-  const pickStaff = (p: BookStaff | null) => bk.patch({ staffId: p?.id ?? null, staffName: p?.name ?? null, time: null });
-  const pickDate = (iso: string) => bk.patch({ date: iso, time: null });
+  const pickTime = (s: BasketSlot) => bk.patch({ time: s.startTime, slot: s });
+  const pickStaff = (sv: BookService, p: BookStaff | null) => bk.patch({ staffByService: { ...bk.staffByService, [sv.id]: p ? { id: p.id, name: p.name } : null }, time: null, slot: null });
+  const pickDate = (iso: string) => bk.patch({ date: iso, time: null, slot: null });
+  // Masters of the chosen chain (the picked ones, or the ones the slot assigned for "any").
+  const crew = chosen ? Array.from(new Set(chosen.items.map((i) => i.staffName).filter(Boolean) as string[])) : [];
   const endOf = (s: BasketSlot) => s.endTime;
 
   const renderGroup = (key: 'morning' | 'day' | 'evening', label: string) => groups[key].length === 0 ? null : (
@@ -132,26 +154,41 @@ export default function TimeStep() {
       <ScrollView contentContainerStyle={{ paddingTop: ins.top + 10, paddingHorizontal: 16, paddingBottom: 150 }} showsVerticalScrollIndicator={false}>
         <BookNav title={tr('bkTimeAndStaff')} sub={`${bk.services.length} ${tr('bkServicesCount')} · ${fmtDur(mins)}`} />
         <Steps done={2} />
-        <Text style={{ fontFamily: font.b, fontSize: 16, color: t.ink, marginBottom: 10 }}>{tr('bkWho')}</Text>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -16 }} contentContainerStyle={{ paddingHorizontal: 16, gap: 10, paddingVertical: 4 }}>
-          <Pressable onPress={() => pickStaff(null)} accessibilityRole="button" accessibilityState={{ selected: bk.staffId == null }} style={{ width: 66, alignItems: 'center' }}>
-            <View style={{ width: 62, height: 62, borderRadius: 31, backgroundColor: t.vsoft, alignItems: 'center', justifyContent: 'center', marginBottom: 6, borderWidth: bk.staffId == null ? 2 : 0, borderColor: t.violet }}>
-              <Icon name="spark" size={24} color={t.violet} />
-            </View>
-            <Text style={{ fontFamily: font.b, fontSize: 12.5, color: t.ink }}>{tr('bkAnyStaff')}</Text>
-            <Text style={{ fontFamily: font.s, fontSize: 11, color: t.muted }}>{tr('bkFastest')}</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
+          <Text style={{ fontFamily: font.b, fontSize: 16, color: t.ink }}>{tr('bkWho')}</Text>
+          <Pressable onPress={() => router.replace(`/book/${salonId}` as any)} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center' }}>
+            <Text style={{ fontFamily: font.b, fontSize: 13, color: t.vtext }}>Xidmətləri dəyiş</Text>
           </Pressable>
-          {staff.map((p) => {
-            const on = bk.staffId === p.id;
-            return (
-              <Pressable key={p.id} onPress={() => pickStaff(p)} accessibilityRole="button" accessibilityLabel={p.name} accessibilityState={{ selected: on }} style={{ width: 66, alignItems: 'center' }}>
-                <Ring uri={p.avatarUrl} name={p.name} size={62} seen={!on} />
-                <Text numberOfLines={1} style={{ fontFamily: font.b, fontSize: 12.5, color: t.ink, marginTop: 6 }}>{p.name}</Text>
-                {p.rating != null && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}><Icon name="star" size={11} color={t.star} filled /><Text style={{ fontFamily: font.s, fontSize: 11, color: t.muted }}>{String(p.rating).replace('.', ',')}</Text></View>}
-              </Pressable>
-            );
-          })}
-        </ScrollView>
+        </View>
+        {bk.services.map((sv) => {
+          const pick = bk.staffByService[sv.id] ?? null; const list = staffFor(sv);
+          return (
+            <View key={sv.id} style={{ marginBottom: multi ? 14 : 0 }}>
+              {multi && (
+                <Text numberOfLines={1} style={{ fontFamily: font.s, fontSize: 13, color: t.muted, marginBottom: 4 }}>{`${sv.name} · ${fmtDur(sv.durationMinutes)}`}</Text>
+              )}
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -16 }} contentContainerStyle={{ paddingHorizontal: 16, gap: 10, paddingVertical: 4 }}>
+                <Pressable onPress={() => pickStaff(sv, null)} accessibilityRole="button" accessibilityLabel={`${sv.name}: ${tr('bkAnyStaff')}`} accessibilityState={{ selected: pick == null }} style={{ width: 66, alignItems: 'center' }}>
+                  <View style={{ width: multi ? 52 : 62, height: multi ? 52 : 62, borderRadius: 31, backgroundColor: t.vsoft, alignItems: 'center', justifyContent: 'center', marginBottom: 6, borderWidth: pick == null ? 2 : 0, borderColor: t.violet }}>
+                    <Icon name="spark" size={multi ? 20 : 24} color={t.violet} />
+                  </View>
+                  <Text style={{ fontFamily: font.b, fontSize: 12.5, color: t.ink }}>{tr('bkAnyStaff')}</Text>
+                  {!multi && <Text style={{ fontFamily: font.s, fontSize: 11, color: t.muted }}>{tr('bkFastest')}</Text>}
+                </Pressable>
+                {list.map((p) => {
+                  const on = pick?.id === p.id;
+                  return (
+                    <Pressable key={p.id} onPress={() => pickStaff(sv, p)} accessibilityRole="button" accessibilityLabel={`${sv.name}: ${p.name}`} accessibilityState={{ selected: on }} style={{ width: 66, alignItems: 'center' }}>
+                      <Ring uri={p.avatarUrl} name={p.name} size={multi ? 52 : 62} seen={!on} />
+                      <Text numberOfLines={1} style={{ fontFamily: font.b, fontSize: 12.5, color: t.ink, marginTop: 6 }}>{p.name.split(' ')[0]}</Text>
+                      {!multi && p.rating != null && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}><Icon name="star" size={11} color={t.star} filled /><Text style={{ fontFamily: font.s, fontSize: 11, color: t.muted }}>{String(p.rating).replace('.', ',')}</Text></View>}
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
+            </View>
+          );
+        })}
 
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 16, marginBottom: 10 }}>
           <Text style={{ fontFamily: font.b, fontSize: 16, color: t.ink }}>{tr('bkWhichDay')}</Text>
@@ -173,7 +210,7 @@ export default function TimeStep() {
           })}
         </View>
 
-        {slots === null ? (
+        {!ready || slots === null ? (
           <Text style={{ fontFamily: font.s, fontSize: 14, color: t.muted, marginTop: 20 }}>{tr('bkLoading')}</Text>
         ) : slots.length === 0 ? (
           <Text style={{ fontFamily: font.s, fontSize: 14, color: t.muted, marginTop: 20 }}>{tr('bkNoSlots')}</Text>
@@ -189,7 +226,7 @@ export default function TimeStep() {
       <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 112 + ins.bottom, paddingTop: 12, paddingHorizontal: 16, backgroundColor: t.surface, borderTopWidth: 1, borderTopColor: t.line, flexDirection: 'row', alignItems: 'flex-start', gap: 12 }}>
         <View style={{ flex: 1 }}>
           <Text style={{ fontFamily: font.b, fontSize: 15, color: t.ink }}>{chosen ? `${dateLabel(date)}, ${chosen.startTime}` : dateLabel(date)}</Text>
-          <Text style={{ fontFamily: font.s, fontSize: 12.5, color: t.muted, marginTop: 2 }}>{chosen ? [bk.staffName, `${chosen.startTime}–${endOf(chosen)}`, fmtPrice(bk.services.reduce((a, s) => a + (s.price ?? 0), 0))].filter(Boolean).join(' · ') : tr('bkPickTime')}</Text>
+          <Text style={{ fontFamily: font.s, fontSize: 12.5, color: t.muted, marginTop: 2 }}>{chosen ? [crew.join(', '), `${chosen.startTime}–${endOf(chosen)}`, fmtPrice(bk.services.reduce((a, s) => a + (s.price ?? 0), 0))].filter(Boolean).join(' · ') : tr('bkPickTime')}</Text>
         </View>
         <Button label={tr('bkContinue')} disabled={!chosen} onPress={() => router.push(`/book/${salonId}/confirm` as any)} style={{ height: 52 }} />
       </View>

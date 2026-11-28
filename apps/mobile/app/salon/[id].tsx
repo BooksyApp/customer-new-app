@@ -21,7 +21,7 @@ import { getSalon, getHours, getHighlights, getGallery, type SalonDetail, type H
 import { salonUrl } from '@/lib/referral';
 import { openSalonChat } from '@/lib/chat-link';
 import { myRefCode } from '@/lib/ref-links';
-import { bakuDow, bakuMinutes, money } from '@/lib/format';
+import { bakuDow, bakuMinutes, duration, money, PROOF_MIN } from '@/lib/format';
 
 type Tab = 'services' | 'team' | 'reviews' | 'about' | 'gallery';
 const TABS: { k: Tab; label: string }[] = [
@@ -92,6 +92,8 @@ export default function SalonPage() {
 
   const priced = salon.services.filter((s) => s.price > 0);
   const fromPrice = priced.length ? Math.min(...priced.map((s) => s.price)) : null;
+  const sel = salon.services.filter((x) => picked[x.id]);
+  const selTotal = sel.reduce((a, x) => a + (x.price ?? 0), 0); const selMins = sel.reduce((a, x) => a + x.durationMinutes, 0);
   const todayH = hours.find((h) => h.day === DAYS[bakuDow()]);
   const now = bakuMinutes();
   const toMin = (hm: string) => Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3, 5));
@@ -128,7 +130,7 @@ export default function SalonPage() {
               {[salon.ratingAverage != null ? `${salon.reviewCount} rəy` : null, salon.city].filter(Boolean).join(' · ')}
             </Text>
           </View>
-          {salon.weekBookings > 0 && (
+          {salon.weekBookings >= PROOF_MIN && (
             <View style={{ marginTop: 10, flexDirection: 'row', alignItems: 'center', gap: 7, alignSelf: 'flex-start', height: 28, paddingHorizontal: 12, borderRadius: 999, backgroundColor: t.gsoft }}>
               <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: t.guava }} />
               <Text style={{ fontFamily: font.x, fontSize: 12.5, color: t.gink }}>{`Bu həftə ${salon.weekBookings} nəfər yazılıb`}</Text>
@@ -183,16 +185,26 @@ export default function SalonPage() {
 
       <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingTop: 12, paddingBottom: Math.max(ins.bottom, 12), paddingHorizontal: 16, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: Platform.OS === 'android' ? (t.dark ? '#14111d' : '#fbf7f2') : t.tabBg, borderTopWidth: 1, borderTopColor: t.line }}>
         <View>
-          <Text style={{ fontFamily: font.s, fontSize: 12.5, color: t.muted }}>{salon.name}</Text>
-          {fromPrice != null && <Text style={{ fontFamily: font.x, fontSize: 19, color: t.ink }}>{`${money(fromPrice, salon.currency)}-dan`}</Text>}
+          {sel.length > 0 ? (
+            <>
+              <Text style={{ fontFamily: font.s, fontSize: 12.5, color: t.muted }}>{`${sel.length} xidmət · ${duration(selMins)}`}</Text>
+              <Text style={{ fontFamily: font.x, fontSize: 19, color: t.ink }}>{money(selTotal, salon.currency)}</Text>
+            </>
+          ) : (
+            <>
+              <Text style={{ fontFamily: font.s, fontSize: 12.5, color: t.muted }}>{salon.name}</Text>
+              {fromPrice != null && <Text style={{ fontFamily: font.x, fontSize: 19, color: t.ink }}>{`${money(fromPrice, salon.currency)}-dan`}</Text>}
+            </>
+          )}
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
         <Pressable onPress={() => openSalonChat(salon.id)} accessibilityRole="button" accessibilityLabel="Salona yaz" style={{ width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center', backgroundColor: t.surface, borderWidth: 1, borderColor: t.line }}>
           <Icon name="chat" size={22} color={t.vtext} />
         </Pressable>
         <Button label="Vaxt seç" size="lg" disabled={!salon.onlineBookingEnabled} onPress={() => {
-          const svc = Object.keys(picked).filter((k) => picked[k]);
-          router.push(`/book/${salon.id}${svc.length ? `?serviceIds=${svc.join(',')}` : ''}` as any);
+          // With services picked, go straight to master / time (the time step seeds the basket); Back returns here.
+          const svc = sel.map((x) => x.id);
+          router.push((svc.length ? `/book/${salon.id}/time?serviceIds=${svc.join(',')}` : `/book/${salon.id}`) as any);
         }} />
         </View>
       </View>

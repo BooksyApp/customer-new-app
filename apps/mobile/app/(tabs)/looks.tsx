@@ -24,6 +24,7 @@ const shadow = { textShadowColor: 'rgba(0,0,0,.35)', textShadowRadius: 6, textSh
 const PAGE = 24;
 const VIEWABILITY = { itemVisiblePercentThreshold: 60, minimumViewTime: 40 } as const; // stable object: FlashList needs it
 import { dockTop } from '@/lib/dock';
+import { PROOF_MIN } from '@/lib/format';
 const AnimatedFlashList: any = Animated.createAnimatedComponent(FlashList as any);
 
 type Rx = { liked: boolean; saved: boolean };
@@ -111,7 +112,7 @@ const Row = memo(function Row({ look, h, index, active, near, sy, rx, onLike, on
           </Pressable>
           {!!price && <Text numberOfLines={1} style={{ marginTop: 6, fontFamily: font.s, fontSize: 13, color: 'rgba(255,255,255,.9)' }}>{price}</Text>}
         </Animated.View>
-        {look.weeklyBookings > 0 && (
+        {look.weeklyBookings >= PROOF_MIN && (
           <Animated.View style={[{ position: 'absolute', left: 16, bottom: 62 + lift, height: 28, paddingHorizontal: 12, borderRadius: 14, backgroundColor: 'rgba(255,255,255,.16)', flexDirection: 'row', alignItems: 'center', gap: 7 }, infoSt]} pointerEvents="none">
             <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: '#ff7a98' }} />
             <Text style={{ fontFamily: font.s, fontSize: 12, color: '#fff' }}>{tr('proofWeek').replace('{n}', String(look.weeklyBookings))}</Text>

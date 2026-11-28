@@ -6,7 +6,7 @@ import { useTheme } from '@/theme/ThemeContext';
 import { font } from '@/theme/tokens';
 import { Icon } from '@/components/Icon';
 import { Photo } from '@/components/ui';
-import { km, hhmm, money } from '@/lib/format';
+import { km, hhmm, money, PROOF_MIN } from '@/lib/format';
 import type { SearchSalon } from '@/lib/api-search';
 
 /** Artifact F04 result card: 3 real photos (2fr + 1fr grid), rating, weekly bookings, next free times. */
@@ -29,7 +29,7 @@ export const SearchResultCard = memo(function SearchResultCard({ s, slots, dista
             <Photo uri={photos[1]} name={s.name} category={s.category} w={240} style={{ flex: 1 }} />
             <Photo uri={photos[2]} name={s.name} category={s.category} w={240} style={{ flex: 1 }} />
           </View>
-          {s.weeklyBookings > 0 && (
+          {s.weeklyBookings >= PROOF_MIN && (
             <View style={{ position: 'absolute', left: 10, bottom: 10, flexDirection: 'row', alignItems: 'center', gap: 7, height: 28, paddingLeft: 8, paddingRight: 12, borderRadius: 999, backgroundColor: 'rgba(255,255,255,.95)' }}>
               <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: t.guava }} />
               <Text style={{ fontFamily: font.x, fontSize: 12.5, color: '#b3173f' }}>{`Bu həftə ${s.weeklyBookings} rezerv`}</Text>

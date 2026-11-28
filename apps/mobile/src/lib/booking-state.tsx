@@ -1,8 +1,11 @@
 import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
-import type { BookService, SalonBook } from './api-booking';
+import type { BasketSlot, BookService, SalonBook } from './api-booking';
 
-export type BookSelection = { salonId: string | null; salon: SalonBook | null; services: BookService[]; staffId: string | null; staffName: string | null; date: string | null; time: string | null };
-const EMPTY: BookSelection = { salonId: null, salon: null, services: [], staffId: null, staffName: null, date: null, time: null };
+/** Master the customer picked for one service; a missing key (or null) means "any master". */
+export type StaffPick = { id: string; name: string } | null;
+/** staffByService: per-service master. slot: the chosen chain from basket/slots (per-service master, start and end), null until a time is picked. */
+export type BookSelection = { salonId: string | null; salon: SalonBook | null; services: BookService[]; staffByService: Record<string, StaffPick>; date: string | null; time: string | null; slot: BasketSlot | null };
+const EMPTY: BookSelection = { salonId: null, salon: null, services: [], staffByService: {}, date: null, time: null, slot: null };
 type Ctx = BookSelection & { start: (salonId: string) => void; patch: (p: Partial<BookSelection>) => void; reset: () => void };
 const Noop = () => {};
 const BookingCtx = createContext<Ctx>({ ...EMPTY, start: Noop, patch: Noop, reset: Noop });
