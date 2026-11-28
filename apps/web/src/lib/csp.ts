@@ -1,3 +1,12 @@
+/** The Sentry ingest origin (error reports from the browser and the server), for connect-src; "" without a DSN. */
+function sentryOrigin(): string {
+  try {
+    return new URL(process.env.NEXT_PUBLIC_SENTRY_DSN || process.env.SENTRY_DSN || "").origin;
+  } catch {
+    return "";
+  }
+}
+
 /** The API origin when it is not this site (development: :8090), for connect-src. */
 function apiOrigin(): string {
   try {
@@ -15,6 +24,7 @@ function apiOrigin(): string {
  */
 export function contentSecurityPolicy(nonce: string, dev = process.env.NODE_ENV !== "production"): string {
   const api = apiOrigin();
+  const sentry = sentryOrigin();
   return [
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${dev ? " 'unsafe-eval'" : ""}`,
@@ -23,7 +33,7 @@ export function contentSecurityPolicy(nonce: string, dev = process.env.NODE_ENV 
     "font-src 'self' data: https://fonts.gstatic.com",
     // Map workers are blob: URLs (MapLibre); tiles and style come from the OpenFreeMap origin (fetch).
     "worker-src 'self' blob:",
-    `connect-src 'self'${api ? " " + api : ""} https://tiles.openfreemap.org${dev ? " ws: wss:" : ""}`,
+    `connect-src 'self'${api ? " " + api : ""}${sentry ? " " + sentry : ""} https://tiles.openfreemap.org${dev ? " ws: wss:" : ""}`,
     "frame-src https://www.google.com https://maps.google.com",
     "frame-ancestors 'none'",
     "base-uri 'self'",
