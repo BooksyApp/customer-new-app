@@ -100,7 +100,7 @@ export default function Services() {
         )}
       </ScrollView>
       {bk.services.length > 0 && (
-        <View style={{ position: 'absolute', left: 12, right: 12, bottom: ins.bottom + 12, height: 70, borderRadius: 24, backgroundColor: t.ink, flexDirection: 'row', alignItems: 'center', paddingLeft: 16, paddingRight: 8, gap: 12 }}>
+        <View style={{ position: 'absolute', left: 12, right: 12, bottom: ins.bottom + 12, height: 70, borderRadius: 24, backgroundColor: t.surface, borderWidth: 1, borderColor: t.line, flexDirection: 'row', alignItems: 'center', paddingLeft: 16, paddingRight: 8, gap: 12 }}>
           <View style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: t.vsoft, alignItems: 'center', justifyContent: 'center' }}>
             <Text style={{ fontFamily: font.x, fontSize: 15, color: t.ink }}>{bk.services.length}</Text>
           </View>

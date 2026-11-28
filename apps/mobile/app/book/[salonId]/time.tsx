@@ -260,10 +260,10 @@ export default function TimeStep() {
       </ScrollView>
 
       {/* The one dark element on this step: summary + CTA only (same pill as the services step). */}
-      <View style={{ position: 'absolute', left: 12, right: 12, bottom: ins.bottom + 12, height: 70, borderRadius: 24, backgroundColor: t.ink, flexDirection: 'row', alignItems: 'center', paddingLeft: 16, paddingRight: 8, gap: 12 }}>
+      <View style={{ position: 'absolute', left: 12, right: 12, bottom: ins.bottom + 12, height: 70, borderRadius: 24, backgroundColor: t.surface, borderWidth: 1, borderColor: t.line, flexDirection: 'row', alignItems: 'center', paddingLeft: 16, paddingRight: 8, gap: 12 }}>
         <View style={{ flex: 1 }}>
-          <Text numberOfLines={1} style={{ fontFamily: font.b, fontSize: 15, color: '#fff' }}>{chosen ? `${dateLabel(date)}, ${chosen.startTime}` : dateLabel(date)}</Text>
-          <Text numberOfLines={1} style={{ fontFamily: font.s, fontSize: 12.5, color: '#cfc7e6', marginTop: 2 }}>{chosen ? fmtPrice(chosenTotal, chosenFrom) : tr('bkPickTime')}</Text>
+          <Text numberOfLines={1} style={{ fontFamily: font.b, fontSize: 15, color: t.ink }}>{chosen ? `${dateLabel(date)}, ${chosen.startTime}` : dateLabel(date)}</Text>
+          <Text numberOfLines={1} style={{ fontFamily: font.s, fontSize: 12.5, color: t.muted, marginTop: 2 }}>{chosen ? fmtPrice(chosenTotal, chosenFrom) : tr('bkPickTime')}</Text>
         </View>
         <Button label={tr('bkContinue')} disabled={!chosen} onPress={() => router.push(`/book/${salonId}/confirm` as any)} style={{ height: 52, paddingHorizontal: 20 }} />
       </View>
