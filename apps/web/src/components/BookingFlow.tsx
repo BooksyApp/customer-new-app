@@ -65,6 +65,14 @@ export function BookingFlow({ profile: p }: { profile: PublicSalonProfile }) {
   const adIds = (sp.get("ad") ?? "").split(",").filter((x) => x && x !== "-");
   const [adPick, setAdPick] = useState<string[]>(adIds);
   const [basket, setBasket] = useState<Record<string, BasketSlotItem[]>>({});
+  /** Slots the server had to run in another order than ticked (by start time). */
+  const [reorder, setReorder] = useState<Record<string, boolean>>({});
+  /** The chosen services in the order the slot runs them (the server may reorder a chain). */
+  const slotOrder = (list: PublicService[]) => {
+    const its = basket[time ?? ""] ?? [];
+    const at = (s: PublicService) => { const k = its.findIndex((i) => (s.combo ? String(i.packageId) === String(s.id) : String(i.serviceId) === String(s.id))); return k < 0 ? Number.MAX_SAFE_INTEGER : k; };
+    return [...list].sort((a, b) => at(a) - at(b));
+  };
   useEffect(() => { api.salonAddons(p.id).then(setAddons).catch(() => setAddons([])); }, [p.id]);
   const chosenAdd = (addons ?? []).filter((a) => adIds.includes(String(a.id)));
   // A combo is one basket item: it goes through the basket (no add-ons, no master picker).
@@ -104,7 +112,7 @@ export function BookingFlow({ profile: p }: { profile: PublicSalonProfile }) {
     let live = true;
     setSlots(null);
     if (multi || svc.combo) {
-      api.basketSlots(p.id, { date: day, items: svcs.map((s) => ({ serviceId: s.id, staffId: null })) }).then((r) => { if (!live) return; setBasket(Object.fromEntries(r.slots.map((x) => [x.startTime, x.items]))); setSlots(r.issues.length ? [] : r.slots.map((x) => x.startTime)); }).catch(() => live && setSlots([]));
+      api.basketSlots(p.id, { date: day, items: svcs.map((s) => ({ serviceId: s.id, staffId: null })) }).then((r) => { if (!live) return; setBasket(Object.fromEntries(r.slots.map((x) => [x.startTime, x.items]))); setReorder(Object.fromEntries(r.slots.map((x) => [x.startTime, x.reordered]))); setSlots(r.issues.length ? [] : r.slots.map((x) => x.startTime)); }).catch(() => live && setSlots([]));
     } else {
       const extra = chosenAdd.reduce((a, x) => a + (x.duration || 0), 0);
       api.slots(token, p.id, svc.id, day, staffId !== "any" ? staffId : undefined, extra || undefined).then((r) => live && setSlots(r)).catch(() => live && setSlots([]));
@@ -126,7 +134,7 @@ export function BookingFlow({ profile: p }: { profile: PublicSalonProfile }) {
       if (multi || svc.combo) {
         const its = basket[time] ?? [];
         // A combo goes as one item with no master (the server plans its steps); the others carry the master of the slot shown ("any" = auto).
-        const r = await api.createCartBooking(token, { businessId: p.id, appointmentDate: date, startTime: time, items: svcs.map((s) => {
+        const r = await api.createCartBooking(token, { businessId: p.id, appointmentDate: date, startTime: time, items: slotOrder(svcs).map((s) => {
           if (s.combo) return { serviceId: s.id, answers: answerList(s) };
           const it = its.find((i) => String(i.serviceId) === String(s.id));
           return { serviceId: s.id, staffId: it?.staffId ?? undefined, staffAutoAssigned: !!it?.staffId, answers: answerList(s) };
@@ -152,7 +160,7 @@ export function BookingFlow({ profile: p }: { profile: PublicSalonProfile }) {
     const cur = !p.currency || p.currency === "AZN" ? "₼" : p.currency;
     const price = (v?: number | null, from = false) => (v == null ? "" : `${money(v, locale)} ${cur}${from ? "-dan" : ""}`);
     const logo = realCover(assetUrl(p.logoUrl)) ?? realCover(p.coverImageUrl);
-    const sel = (step === "service" ? picks.map((i) => p.services.find((s) => String(s.id) === i)) : svcs).filter((s): s is PublicService => !!s);
+    const sel = (step === "service" ? picks.map((i) => p.services.find((s) => String(s.id) === i)) : slotOrder(svcs)).filter((s): s is PublicService => !!s);
     const adSel = step === "addons" ? (addons ?? []).filter((a) => adPick.includes(String(a.id))) : chosenAdd;
     const sumMin = sel.reduce((a, s) => a + (s.durationMinutes ?? 0), 0) + adSel.reduce((a, x) => a + (x.duration || 0), 0);
     // This service with the master it is booked with: the slot item's own price, else that master's price, else the list price.
@@ -261,7 +269,9 @@ export function BookingFlow({ profile: p }: { profile: PublicSalonProfile }) {
           const stf = tk.querySelectorAll(".row.gap12")[1]; if (stf) stf.innerHTML = `<div class="ring"><span style="width:34px;height:34px"><b style="font-size:13px">${esc((staff?.name ?? "?").charAt(0))}</b></span></div><div><b>${esc((multi ? itemStaff : staff?.name) || "İstənilən usta")}</b><div class="xs t-m b7">Usta</div></div>`;
           const rows = Array.from(tk.querySelectorAll<HTMLElement>(".row.sp")); const tot = rows[rows.length - 1];
           // A combo is one heading (its price) with its steps under it, grouped by packageId.
-          const lines = sel.map((s) => `<div class="row sp"><span>${esc(s.name)}</span><b>${esc(lineP(s))}</b></div>${s.combo ? stepLines(s).map((x) => `<div class="sm t-m b7" style="padding-left:12px;margin-top:-6px">${esc(x)}</div>`).join("") : ""}`).join("") + adSel.map((a) => `<div class="row sp"><span>${esc(a.name)}</span><b>${esc(price(a.price))}</b></div>`).join("");
+          // The running order of the slot, with the note when the server had to change the order ticked.
+          const note = reorder[time ?? ""] ? `<div class="xs t-m b7" style="margin:4px 0 6px">Xidmətlərin ardıcıllığı boş vaxta görə dəyişdirildi</div>` : "";
+          const lines = note + sel.map((s) => `<div class="row sp"><span>${esc(s.name)}</span><b>${esc(lineP(s))}</b></div>${s.combo ? stepLines(s).map((x) => `<div class="sm t-m b7" style="padding-left:12px;margin-top:-6px">${esc(x)}</div>`).join("") : ""}`).join("") + adSel.map((a) => `<div class="row sp"><span>${esc(a.name)}</span><b>${esc(price(a.price))}</b></div>`).join("");
           if (tot) { rows.slice(0, -1).forEach((x) => x.remove()); tot.insertAdjacentHTML("beforebegin", lines); tot.innerHTML = `<b style="font-size:18px">Cəmi</b><b style="font-size:22px">${esc(total)}</b>`; }
         }
         const fld = r.querySelector<HTMLElement>("label.fld b.ph");
