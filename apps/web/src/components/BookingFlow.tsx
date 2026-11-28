@@ -11,6 +11,7 @@ import { bookingSource } from "@/lib/bookingSource";
 import { formatWith } from "@/lib/dates";
 import { money, realCover } from "@/lib/format";
 import { cancelWindowText, fmtPrice, linePrice } from "@/lib/booking-pricing";
+import { bookingErrorText } from "@/lib/booking-errors";
 import { useSession } from "@/lib/session";
 import { esc, ic } from "@/lib/spec/h";
 import { SpecPage } from "./SpecPage";
@@ -154,7 +155,7 @@ export function BookingFlow({ profile: p }: { profile: PublicSalonProfile }) {
         setPending(String((r as { status?: unknown }).status ?? "").toUpperCase() === "PENDING");
         setDone(String((r as { id?: unknown }).id ?? ""));
       }
-    } catch (e) { if (e instanceof ApiError && e.status < 500) setErr(e.message); else setFailed(true); } finally { setBusy(false); }
+    } catch (e) { if (e instanceof ApiError && e.status < 500) setErr(bookingErrorText(e, "Rezerv edilmədi. Yenidən cəhd edin.")); else setFailed(true); } finally { setBusy(false); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token, svc, svcs, multi, basket, adIds, date, time, staffId, p.id, note, locale, answers]);
 
