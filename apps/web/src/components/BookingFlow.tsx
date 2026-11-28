@@ -67,7 +67,8 @@ export function BookingFlow({ profile: p }: { profile: PublicSalonProfile }) {
   const [basket, setBasket] = useState<Record<string, BasketSlotItem[]>>({});
   useEffect(() => { api.salonAddons(p.id).then(setAddons).catch(() => setAddons([])); }, [p.id]);
   const chosenAdd = (addons ?? []).filter((a) => adIds.includes(String(a.id)));
-  const addonStep = !!svc && !multi && !!addons?.length && !sp.has("ad");
+  // A combo is one basket item: it goes through the basket (no add-ons, no master picker).
+  const addonStep = !!svc && !multi && !svc.combo && !!addons?.length && !sp.has("ad");
   const [pickTime, setPickTime] = useState<string | null>(time);
   const [slots, setSlots] = useState<string[] | null>(null);
   const [busy, setBusy] = useState(false);
@@ -93,7 +94,7 @@ export function BookingFlow({ profile: p }: { profile: PublicSalonProfile }) {
   }, [sp, router, path]);
 
   const step: Step = done ? "done" : !svc ? "service" : addonStep ? "addons" : !date || !time ? "time" : "review";
-  const staffList = useMemo(() => (svc && !multi ? p.staff.filter((m) => !m.serviceIds || m.serviceIds.map(String).includes(String(svc.id))) : []), [p.staff, svc, multi]);
+  const staffList = useMemo(() => (svc && !multi && !svc.combo ? p.staff.filter((m) => !m.serviceIds || m.serviceIds.map(String).includes(String(svc.id))) : []), [p.staff, svc, multi]);
   const staff = staffList.find((m) => String(m.id) === staffId) ?? null;
   const here = `${path}?${sp.toString()}`;
   const [fid, fd, fm] = FR[failed && step === "review" ? "fail" : gate && step === "review" ? "gate" : step];
@@ -102,7 +103,7 @@ export function BookingFlow({ profile: p }: { profile: PublicSalonProfile }) {
     if ((step !== "time" && !gate) || !svc) return;
     let live = true;
     setSlots(null);
-    if (multi) {
+    if (multi || svc.combo) {
       api.basketSlots(p.id, { date: day, items: svcs.map((s) => ({ serviceId: s.id, staffId: null })) }).then((r) => { if (!live) return; setBasket(Object.fromEntries(r.slots.map((x) => [x.startTime, x.items]))); setSlots(r.issues.length ? [] : r.slots.map((x) => x.startTime)); }).catch(() => live && setSlots([]));
     } else {
       const extra = chosenAdd.reduce((a, x) => a + (x.duration || 0), 0);
@@ -122,9 +123,14 @@ export function BookingFlow({ profile: p }: { profile: PublicSalonProfile }) {
     if (Object.keys(gaps).length) { setErr("Məcburi suallara cavab verin."); return; }
     setBusy(true); setErr("");
     try {
-      if (multi) {
+      if (multi || svc.combo) {
         const its = basket[time] ?? [];
-        const r = await api.createCartBooking(token, { businessId: p.id, appointmentDate: date, startTime: time, items: svcs.map((s) => ({ serviceId: s.id, staffId: its.find((i) => String(i.serviceId) === String(s.id))?.staffId ?? undefined, answers: answerList(s) })), notes: note.trim() || undefined, paymentPreference: "SALON", locale, source: bookingSource() });
+        // A combo goes as one item with no master (the server plans its steps); the others carry the master of the slot shown ("any" = auto).
+        const r = await api.createCartBooking(token, { businessId: p.id, appointmentDate: date, startTime: time, items: svcs.map((s) => {
+          if (s.combo) return { serviceId: s.id, answers: answerList(s) };
+          const it = its.find((i) => String(i.serviceId) === String(s.id));
+          return { serviceId: s.id, staffId: it?.staffId ?? undefined, staffAutoAssigned: !!it?.staffId, answers: answerList(s) };
+        }), notes: note.trim() || undefined, paymentPreference: "SALON", locale, source: bookingSource() });
         setDone(r.visitId);
       } else {
         const r = await api.createBooking(token, { businessId: p.id, serviceId: svc.id, staffId: staffId !== "any" ? staffId : undefined, appointmentDate: date, startTime: time, notes: note.trim() || undefined, paymentPreference: "SALON", locale, source: bookingSource(), addonIds: adIds.length ? adIds : undefined, answers: answerList(svc) });
@@ -151,7 +157,15 @@ export function BookingFlow({ profile: p }: { profile: PublicSalonProfile }) {
     const sumMin = sel.reduce((a, s) => a + (s.durationMinutes ?? 0), 0) + adSel.reduce((a, x) => a + (x.duration || 0), 0);
     // This service with the master it is booked with: the slot item's own price, else that master's price, else the list price.
     const itemOf = (sid: string) => (basket[time ?? ""] ?? []).find((i) => String(i.serviceId) === String(sid)) ?? null;
-    const priceOf = (s: PublicService) => (multi ? linePrice(p.staff, s, itemOf(s.id)?.staffId, itemOf(s.id)) : linePrice(p.staff, s, staff?.id ?? null));
+    const stepName = (sid: string, s?: PublicService) => p.services.find((x) => String(x.id) === String(sid))?.name ?? s?.steps?.find((x) => String(x.serviceId) === String(sid))?.name ?? "";
+    /** The steps of one combo: the slot items that carry its packageId. */
+    const stepsOf = (s: PublicService) => (basket[time ?? ""] ?? []).filter((i) => i.packageId != null && String(i.packageId) === String(s.id));
+    const stepLines = (s: PublicService) => stepsOf(s).map((i) => `${stepName(i.serviceId, s)}${i.staffName ? ` · ${i.staffName}` : ""}${i.startTime ? ` · ${i.startTime}${i.endTime ? `–${i.endTime}` : ""}` : ""}`);
+    // A combo is priced by its steps when the slot gives each one a price, else by its own list price.
+    const priceOf = (s: PublicService) => {
+      if (s.combo) { const st = stepsOf(s); return st.length && st.every((i) => i.price != null) ? st.reduce((a, i) => a + (i.price ?? 0), 0) : s.price ?? null; }
+      return multi ? linePrice(p.staff, s, itemOf(s.id)?.staffId, itemOf(s.id)) : linePrice(p.staff, s, staff?.id ?? null);
+    };
     const sumPrice = sel.reduce((a, s) => a + (priceOf(s) ?? 0), 0) + adSel.reduce((a, x) => a + (x.price || 0), 0);
     // FROM and RANGE prices: a total over them uses the minimums and ends with "-dan".
     const anyFrom = sel.some((s) => s.priceFrom || s.priceType === "FROM" || s.priceType === "RANGE");
@@ -222,7 +236,12 @@ export function BookingFlow({ profile: p }: { profile: PublicSalonProfile }) {
         const S = desk ? 70 : 50;
         const sc = (id: string, nm: string, sub2: string, photo: string | null, on: boolean) => `<div data-act="staff:${esc(id)}" style="text-align:center;width:${S + 16}px;cursor:pointer"><div style="position:relative;display:inline-block">${id === "any" ? `<div class="ring v"><span style="width:${S}px;height:${S}px">${ic("spark")}</span></div>` : photo ? `<div class="ring ${on ? "" : "seen"}"><img src="${esc(photo)}" alt="" style="width:${S}px;height:${S}px"></div>` : `<div class="ring ${on ? "" : "seen"}"><img src="${esc(initialsFallback(nm))}" alt="" style="width:${S}px;height:${S}px"></div>`}${on ? `<span style="position:absolute;right:0;bottom:2px;width:22px;height:22px;border-radius:50%;background:var(--violet);color:#fff;display:flex;align-items:center;justify-content:center;border:2px solid var(--canvas)">${ic("check")}</span>` : ""}</div><b style="display:block;font-size:14px;margin-top:6px">${esc(nm)}</b><span class="xs t-m b7">${esc(sub2)}</span></div>`;
         const row = kim?.nextElementSibling;
-        if (multi) { if (kim) kim.style.display = "none"; if (row) (row as HTMLElement).style.display = "none"; }
+        if (multi || svc?.combo) {
+          if (kim) kim.style.display = "none";
+          if (row) (row as HTMLElement).style.display = "none";
+          // A combo has no master to pick: the system assigns every step.
+          if (svc?.combo && kim && !r.querySelector("[data-sys]")) kim.insertAdjacentHTML("afterend", '<div data-sys class="sm t-m b7" style="margin:0 0 8px">Ustanı sistem seçir</div>');
+        }
         if (row) row.innerHTML = sc("any", "İstənilən", "ən tez", null, staffId === "any") + staffList.map((m) => sc(String(m.id), m.name, m.rating != null ? `★ ${m.rating.toFixed(1).replace(".", ",")}${m.reviewCount ? ` (${m.reviewCount})` : ""}` : (m.role ?? ""), m.avatarUrl ? assetUrl(m.avatarUrl) : null, staffId === String(m.id))).join("");
         const gun = byText(r, "b, .h3", "Hansı gün?");
         const dayRow = gun?.parentElement?.nextElementSibling ?? (fid === "W09" ? Array.from(r.querySelectorAll<HTMLElement>(".row[style*=\"gap:8px\"]")).find((x) => /^\S+\s*\d{1,2}/.test((x.textContent ?? "").trim())) : null);
@@ -241,7 +260,8 @@ export function BookingFlow({ profile: p }: { profile: PublicSalonProfile }) {
           const vs = tk.querySelectorAll(".v"); if (vs[0]) vs[0].textContent = when; if (vs[1]) vs[1].textContent = time ?? "";
           const stf = tk.querySelectorAll(".row.gap12")[1]; if (stf) stf.innerHTML = `<div class="ring"><span style="width:34px;height:34px"><b style="font-size:13px">${esc((staff?.name ?? "?").charAt(0))}</b></span></div><div><b>${esc((multi ? itemStaff : staff?.name) || "İstənilən usta")}</b><div class="xs t-m b7">Usta</div></div>`;
           const rows = Array.from(tk.querySelectorAll<HTMLElement>(".row.sp")); const tot = rows[rows.length - 1];
-          const lines = sel.map((s) => `<div class="row sp"><span>${esc(s.name)}</span><b>${esc(lineP(s))}</b></div>`).join("") + adSel.map((a) => `<div class="row sp"><span>${esc(a.name)}</span><b>${esc(price(a.price))}</b></div>`).join("");
+          // A combo is one heading (its price) with its steps under it, grouped by packageId.
+          const lines = sel.map((s) => `<div class="row sp"><span>${esc(s.name)}</span><b>${esc(lineP(s))}</b></div>${s.combo ? stepLines(s).map((x) => `<div class="sm t-m b7" style="padding-left:12px;margin-top:-6px">${esc(x)}</div>`).join("") : ""}`).join("") + adSel.map((a) => `<div class="row sp"><span>${esc(a.name)}</span><b>${esc(price(a.price))}</b></div>`).join("");
           if (tot) { rows.slice(0, -1).forEach((x) => x.remove()); tot.insertAdjacentHTML("beforebegin", lines); tot.innerHTML = `<b style="font-size:18px">Cəmi</b><b style="font-size:22px">${esc(total)}</b>`; }
         }
         const fld = r.querySelector<HTMLElement>("label.fld b.ph");
@@ -281,7 +301,9 @@ export function BookingFlow({ profile: p }: { profile: PublicSalonProfile }) {
       }
       if (step === "done") {
         const lead = r.querySelector(".d1, .ttl")?.nextElementSibling; if (lead && svc) lead.innerHTML = `${esc(names)} · ${esc(p.name)}<br>${esc(formatWith(`${date}T${time}`, locale, { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }))}`;
-        const card = r.querySelector(".card"); const ln = card?.querySelector(".row.gap12"); if (ln && svc) ln.innerHTML = `<img class="av" src="${esc(logo ?? "")}" alt="" style="width:40px;height:40px"><div><b>${esc(p.name)}</b><div class="xs t-m b7">${esc(names)} · ${esc(total)}, salonda</div></div>`;
+        // Lines of the visit: a combo under its own name, its steps listed below it.
+        const groupedLines = sel.map((s) => [s.name, ...(s.combo ? stepLines(s) : [])].join(" · ")).map((x) => esc(x)).join("<br>");
+        const card = r.querySelector(".card"); const ln = card?.querySelector(".row.gap12"); if (ln && svc) ln.innerHTML = `<img class="av" src="${esc(logo ?? "")}" alt="" style="width:40px;height:40px"><div><b>${esc(p.name)}</b><div class="xs t-m b7">${groupedLines} · ${esc(total)}, salonda</div></div>`;
         r.querySelectorAll(".btn").forEach((b) => { const t = (b.textContent ?? "").trim(); if (t === "Rezervlərimə bax") act(b, "go:/bookings"); if (t === "Kəşfə qayıt") act(b, "go:/"); });
         r.querySelectorAll<HTMLElement>(".xs.b7").forEach((x) => { const t = (x.textContent ?? "").trim(); const c = x.previousElementSibling?.parentElement; if (!c) return; if (t === "Təqvimə əlavə et") act(c, "ics"); if (t === "Yol tarifi") act(c, "route"); if (t === "Dosta göndər") act(c, "share"); });
         r.querySelectorAll<HTMLElement>(".tg").forEach((x) => act(x, "tg"));
@@ -312,7 +334,7 @@ export function BookingFlow({ profile: p }: { profile: PublicSalonProfile }) {
       else if (a === "call") window.location.href = `tel:${v}`;
       else if (a === "signin" || a === "signup") { const m = (document.querySelector("[data-mail]") as HTMLInputElement | null)?.value ?? mail; router.push(`/signin?next=${encodeURIComponent(here)}${a === "signup" ? "&mode=up" : ""}${m ? `&email=${encodeURIComponent(m)}` : ""}`); }
       else if (a === "go") router.push(v);
-      else if (a === "ics") { if (token && done && !multi) void accountApi.downloadIcs(token, done).catch(() => undefined); else router.push("/bookings"); }
+      else if (a === "ics") { if (token && done && !multi && !svc?.combo) void accountApi.downloadIcs(token, done).catch(() => undefined); else router.push("/bookings"); }
       else if (a === "route") window.open(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${p.name} ${(p as { address?: string | null }).address ?? ""}`.trim())}`, "_blank", "noopener");
       else if (a === "share") { const u = `${location.origin}/salon/${p.slug ?? p.id}`; if (navigator.share) void navigator.share({ url: u, title: p.name }).catch(() => undefined); else void navigator.clipboard?.writeText(u); }
       else if (a === "tg") { const el = e.target as Element; const t = el.closest(".tg"); t?.classList.toggle("off"); }
@@ -329,7 +351,7 @@ export function BookingFlow({ profile: p }: { profile: PublicSalonProfile }) {
     };
     document.addEventListener("click", click); document.addEventListener("input", input);
     return () => { document.removeEventListener("click", click); document.removeEventListener("input", input); };
-  }, [failed, picks, adPick, multi, addons, pickTime, day, step, set, confirm, router, p.slug, p.id, here, mail]);
+  }, [failed, picks, adPick, multi, addons, pickTime, day, step, set, confirm, router, p.slug, p.id, here, mail, svc]);
 
   return <SpecPage plain key={`${fid}`} id={fid} desktop={fd} mobile={fm} />;
 }
