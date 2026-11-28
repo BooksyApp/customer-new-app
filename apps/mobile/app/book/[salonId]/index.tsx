@@ -105,7 +105,7 @@ export default function Services() {
             <Text style={{ fontFamily: font.x, fontSize: 15, color: t.ink }}>{bk.services.length}</Text>
           </View>
           <View style={{ flex: 1 }}>
-            <Text style={{ fontFamily: font.s, fontSize: 12.5, color: '#cfc7e6' }}>{fmtDur(mins)}</Text>
+            <Text style={{ fontFamily: font.s, fontSize: 12.5, color: t.muted }}>{fmtDur(mins)}</Text>
             <Text style={{ fontFamily: font.b, fontSize: 17, color: '#fff' }}>{fmtPrice(total, isInexact(bk.services))}</Text>
           </View>
           <Button label={tr('bkContinue')} onPress={() => router.push(`/book/${salonId}/time` as any)} style={{ height: 52, paddingHorizontal: 20 }} />
