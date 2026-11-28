@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { StyleProp, Text, View, ViewStyle } from 'react-native';
-import { Camera, Map as MapLibre, Marker, type StyleSpecification } from '@maplibre/maplibre-react-native';
+import type { StyleSpecification } from '@maplibre/maplibre-react-native';
 import { Image } from 'expo-image';
 import { Icon } from '@/components/Icon';
 import { useTheme } from '@/theme/ThemeContext';
@@ -8,6 +8,20 @@ import { ringColors } from '@/theme/tokens';
 import { thumb } from '@/lib/api';
 import { MAP_BG, mapStyle } from '@/lib/mapStyle';
 import type { MapMarker } from './Map';
+
+type MapLibreLib = typeof import('@maplibre/maplibre-react-native');
+/**
+ * MapLibre is a native module. A build without it (made before the package was added) must not fail on import, or every screen
+ * that shows a map (search, salon page) would not open at all. Loaded once; without it the panel is the plain cream frame.
+ */
+const ML: MapLibreLib | null = (() => { try { return require('@maplibre/maplibre-react-native') as MapLibreLib; } catch { return null; } })();
+
+/** A render-time failure of the native map view (not registered on this build) leaves the plain frame instead of crashing the screen. */
+class MapBoundary extends React.Component<{ children: React.ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  render() { return this.state.failed ? null : this.props.children; }
+}
 
 /**
  * Same map as the salon (business) app: MapLibre Native drawing OpenFreeMap "positron" tiles (OpenStreetMap data), recoloured warm cream by
@@ -50,18 +64,23 @@ export function MapPanel({ markers = [], center, onMarkerPress, style, interacti
   const STYLE = useState(() => mapStyle() as unknown as StyleSpecification)[0];
   const lngLat: [number, number] = [center.longitude, center.latitude];
   const z = zoom ?? 12.5;
+  const lib = ML;
   return (
     <View style={[{ borderRadius: 20, overflow: 'hidden', backgroundColor: MAP_BG }, style]} pointerEvents={interactive ? 'auto' : 'none'}>
-      <MapLibre style={{ flex: 1, backgroundColor: MAP_BG }} mapStyle={STYLE} androidView="texture" attribution={false} logo={false} compass={false}
-        dragPan={interactive} touchZoom={interactive} doubleTapZoom={interactive} doubleTapHoldZoom={interactive} touchRotate={false} touchPitch={false}>
-        <Camera initialViewState={{ center: lngLat, zoom: z }} />
-        {markers.map((m) => (
-          <Marker key={m.id} lngLat={[m.longitude, m.latitude]} anchor="bottom" onPress={() => onMarkerPress?.(m.id)}>
-            {m.image ? <SalonPin image={m.image} /> : <VioletPin violet={t.violet} />}
-          </Marker>
-        ))}
-      </MapLibre>
-      <OsmCredit />
+      {lib ? (
+        <MapBoundary>
+          <lib.Map style={{ flex: 1, backgroundColor: MAP_BG }} mapStyle={STYLE} androidView="texture" attribution={false} logo={false} compass={false}
+            dragPan={interactive} touchZoom={interactive} doubleTapZoom={interactive} doubleTapHoldZoom={interactive} touchRotate={false} touchPitch={false}>
+            <lib.Camera initialViewState={{ center: lngLat, zoom: z }} />
+            {markers.map((m) => (
+              <lib.Marker key={m.id} lngLat={[m.longitude, m.latitude]} anchor="bottom" onPress={() => onMarkerPress?.(m.id)}>
+                {m.image ? <SalonPin image={m.image} /> : <VioletPin violet={t.violet} />}
+              </lib.Marker>
+            ))}
+          </lib.Map>
+        </MapBoundary>
+      ) : null}
+      {lib ? <OsmCredit /> : null}
     </View>
   );
 }
