@@ -100,7 +100,7 @@ function Inner({ id }: { id: string }) {
       r.querySelectorAll<HTMLElement>(".srch").forEach((bar) => {
         if (!bar.querySelector("input")) {
           const tn = Array.from(bar.childNodes).find((n) => n.nodeType === 3 && (n.textContent ?? "").trim());
-          if (tn) { const inp = document.createElement("input"); inp.setAttribute("data-q", ""); inp.placeholder = (tn.textContent ?? "").trim(); inp.value = q; inp.style.cssText = "flex:1;min-width:0;background:transparent;border:0;outline:0;font:inherit;color:inherit"; tn.replaceWith(inp); }
+          if (tn) { const inp = document.createElement("input"); inp.setAttribute("data-q", ""); inp.placeholder = /^Gel lak/.test((tn.textContent ?? "").trim()) ? "Salon, xidmət və ya ünvan axtarın" : (tn.textContent ?? "").trim(); inp.value = q; inp.style.cssText = "flex:1;min-width:0;background:transparent;border:0;outline:0;font:inherit;color:inherit"; tn.replaceWith(inp); }
         }
         const go2 = bar.querySelector(".go"); if (go2) act(go2, "search");
       });
