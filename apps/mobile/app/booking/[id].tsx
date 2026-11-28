@@ -11,7 +11,7 @@ import { BottomSheet } from '@/components/BottomSheet';
 import { Icon } from '@/components/Icon';
 import { Button, Photo, Ring, Skeleton } from '@/components/ui';
 import { BackCircle, dateLabel, dayShort, fill, fmtDur, fmtPrice, isoDate, monthName, parseIso } from '@/components/booking-ui';
-import { ApiError, basketSlots, cancelBooking, lateBooking, listBookings, rescheduleBooking, submitReview, type BasketSlot, type Booking } from '@/lib/api-booking';
+import { ApiError, basketSlots, cancelBooking, lateBooking, cachedBookings, listBookings, rescheduleBooking, submitReview, type BasketSlot, type Booking } from '@/lib/api-booking';
 import { getSession, onSession } from '@/lib/session';
 import { openSalonChat } from '@/lib/chat-link';
 import { font } from '@/theme/tokens';
@@ -32,10 +32,23 @@ export default function BookingDetail() {
   const [review, setReview] = useState(sheet === 'review');
   const [reviewed, setReviewed] = useState(false);
   useEffect(() => onSession(setSess), []);
+  const [attempt, setAttempt] = useState(0);
+  const [sibs, setSibs] = useState<Booking[]>([]);
   useEffect(() => {
     if (!sess?.token) return;
-    listBookings(sess.token).then((rows) => setB(rows.find((r) => r.id === id) ?? 'error')).catch(() => setB('error'));
-  }, [id, sess?.token]);
+    let live = true;
+    // Open at once from the list the Bookings tab already loaded, then refresh in the background; only fail when there is nothing to show.
+    const hit = cachedBookings().find((r) => r.id === id);
+    if (hit) setB(hit); else setB(null);
+    const sibsOf = (rows: Booking[], me?: Booking) => (me?.visitId ? rows.filter((r) => r.visitId === me.visitId && r.id !== me.id) : []);
+    if (hit) setSibs(sibsOf(cachedBookings(), hit));
+    listBookings(sess.token).then((rows) => {
+      if (!live) return;
+      const me = rows.find((r) => r.id === id);
+      if (me) { setB(me); setSibs(sibsOf(rows, me)); } else if (!hit) setB('error');
+    }).catch(() => { if (live && !hit) setB('error'); });
+    return () => { live = false; };
+  }, [id, sess?.token, attempt]);
 
   if (!sess) {
     return (
@@ -53,7 +66,10 @@ export default function BookingDetail() {
     return (
       <View style={{ flex: 1, backgroundColor: t.canvas, paddingTop: ins.top + 10, paddingHorizontal: 16, gap: 14 }}>
         <BackCircle />
-        <Text style={{ fontFamily: font.s, fontSize: 14, color: t.gink }}>{tr('error')}</Text>
+        <View style={{ alignItems: 'center', paddingVertical: 40 }}>
+          <Text style={{ fontFamily: font.s, fontSize: 15, color: t.muted, textAlign: 'center' }}>{tr('error')}</Text>
+          <Button label={tr('bkRetry')} onPress={() => { setB(null); setAttempt((n) => n + 1); }} style={{ marginTop: 16, paddingHorizontal: 28 }} />
+        </View>
       </View>
     );
   }
@@ -86,8 +102,8 @@ export default function BookingDetail() {
             <Icon name={cancelled ? 'x' : 'check'} size={13} color={cancelled ? t.muted : t.ok} />
             <Text style={{ fontFamily: font.b, fontSize: 11.5, color: cancelled ? t.muted : t.ok }}>{cancelled ? tr('bkCancelledTag') : tr('bkConfirmedTag')}</Text>
           </View>
-          <Text style={{ fontFamily: font.x, fontSize: 26, letterSpacing: -0.6, color: t.ink, lineHeight: 30 }}>{b.serviceName}</Text>
-          <Text style={{ fontFamily: font.s, fontSize: 13.5, color: t.muted }}>{[b.salonName, b.address].filter(Boolean).join(' · ')}</Text>
+          <Text numberOfLines={3} style={{ fontFamily: font.x, fontSize: 26, letterSpacing: -0.6, color: t.ink, lineHeight: 30 }}>{b.serviceName}</Text>
+          <Text numberOfLines={3} style={{ fontFamily: font.s, fontSize: 13.5, color: t.muted }}>{[b.salonName, b.address].filter(Boolean).join(' · ')}</Text>
           <View style={{ flexDirection: 'row', gap: 12, marginTop: 4 }}>
             <View style={{ flex: 1 }}>
               <Text style={{ fontFamily: font.s, fontSize: 11.5, color: t.muted, textTransform: 'uppercase' }}>{tr('bkDate')}</Text>
@@ -100,11 +116,26 @@ export default function BookingDetail() {
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 }}>
             <Ring uri={null} name={b.staffName ?? b.salonName} size={40} />
-            <View style={{ flex: 1 }}>
-              <Text style={{ fontFamily: font.b, fontSize: 14, color: t.ink }}>{b.staffName ?? tr('bkAnyStaff')}</Text>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text numberOfLines={1} style={{ fontFamily: font.b, fontSize: 14, color: t.ink }}>{b.staffName ?? tr('bkAnyStaff')}</Text>
               <Text style={{ fontFamily: font.s, fontSize: 12, color: t.muted }}>{tr('bkMaster')}</Text>
             </View>
           </View>
+          {sibs.length > 0 && (
+            <View style={{ gap: 6, paddingTop: 4 }}>
+              <Text style={{ fontFamily: font.s, fontSize: 11.5, color: t.muted, textTransform: 'uppercase' }}>Eyni ziyarətin digər xidmətləri</Text>
+              {sibs.map((x) => (
+                <Pressable key={x.id} onPress={() => router.replace(`/booking/${x.id}` as any)} accessibilityRole="button" accessibilityLabel={x.serviceName}
+                  style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 16, backgroundColor: t.surface, borderWidth: 1, borderColor: t.line }}>
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text numberOfLines={1} style={{ fontFamily: font.b, fontSize: 14, color: t.ink }}>{x.serviceName}</Text>
+                    <Text numberOfLines={1} style={{ fontFamily: font.s, fontSize: 12.5, color: t.muted }}>{[x.staffName, x.endTime ? `${x.time}–${x.endTime}` : x.time].filter(Boolean).join(' · ')}</Text>
+                  </View>
+                  <Icon name="chev" size={16} color={t.ink3} />
+                </Pressable>
+              ))}
+            </View>
+          )}
           {b.price != null && (
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', borderTopWidth: 1, borderTopColor: t.line, paddingTop: 12 }}>
               <Text style={{ fontFamily: font.b, fontSize: 16, color: t.ink }}>{tr('bkTotalAtSalon')}</Text>

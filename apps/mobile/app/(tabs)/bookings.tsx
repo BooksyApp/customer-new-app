@@ -194,16 +194,20 @@ function NextCard({ b, days }: { b: Booking; days: number }) {
   const { t } = useTheme(); const { t: tr } = useI18n();
   return (
     <View style={{ borderRadius: 24, backgroundColor: t.dark ? '#2a2340' : t.ink, padding: 18, marginTop: 6 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
-        <Text style={{ fontFamily: font.x, fontSize: 40, color: '#fff', letterSpacing: -1 }}>{`${days} ${tr('bkDaysUnit')}`}</Text>
-        <Text style={{ fontFamily: font.s, fontSize: 15, color: '#cfc7e6' }}>{tr('bkLeft')}</Text>
-      </View>
-      <Text style={{ fontFamily: font.x, fontSize: 18, color: '#fff', marginTop: 10 }}>{b.serviceName}</Text>
-      <Text style={{ fontFamily: font.s, fontSize: 13.5, color: '#cfc7e6', marginTop: 4 }}>{`${dateLabel(b.date)} · ${b.time} · ${b.salonName}`}</Text>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12 }}>
-        <Photo uri={b.coverUrl} name={b.salonName} w={92} style={{ width: 34, height: 34, borderRadius: 17 }} />
-        <Text style={{ flex: 1, fontFamily: font.s, fontSize: 12.5, color: '#fff' }}>{[b.staffName, b.price != null ? fmtPrice(b.price) : null, tr('bkPayAtSalonShort')].filter(Boolean).join(' · ')}</Text>
-      </View>
+      {/* The whole top of the card opens the booking (the buttons below keep their own actions). */}
+      <Pressable noScale onPress={() => router.push(`/booking/${b.id}` as any)} accessibilityRole="button" accessibilityLabel={b.serviceName}>
+        <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
+          <Text style={{ fontFamily: font.x, fontSize: 40, color: '#fff', letterSpacing: -1 }}>{`${days} ${tr('bkDaysUnit')}`}</Text>
+          <Text style={{ fontFamily: font.s, fontSize: 15, color: '#cfc7e6' }}>{tr('bkLeft')}</Text>
+        </View>
+        <Text numberOfLines={2} style={{ fontFamily: font.x, fontSize: 18, color: '#fff', marginTop: 10 }}>{b.serviceName}</Text>
+        <Text numberOfLines={2} style={{ fontFamily: font.s, fontSize: 13.5, color: '#cfc7e6', marginTop: 4 }}>{`${dateLabel(b.date)} · ${b.time} · ${b.salonName}`}</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12 }}>
+          <Photo uri={b.coverUrl} name={b.salonName} w={92} style={{ width: 34, height: 34, borderRadius: 17 }} />
+          <Text numberOfLines={2} style={{ flex: 1, minWidth: 0, fontFamily: font.s, fontSize: 12.5, color: '#fff' }}>{[b.staffName, b.price != null ? fmtPrice(b.price) : null, tr('bkPayAtSalonShort')].filter(Boolean).join(' · ')}</Text>
+          <Icon name="chev" size={16} color="#cfc7e6" />
+        </View>
+      </Pressable>
       <View style={{ flexDirection: 'row', gap: 8, marginTop: 14 }}>
         <Button kind="white" size="md" label={tr('bkRoute')} onPress={() => Linking.openURL(`https://maps.google.com/?q=${encodeURIComponent(b.address ?? b.salonName)}`).catch(() => {})} style={{ flex: 1 }} />
         {/* Calendar write is not wired yet (expo-calendar is in deps, unused), so the action stays disabled as in F11. */}
@@ -218,10 +222,10 @@ const Row = React.memo(function Row({ b }: { b: Booking }) {
   const { t } = useTheme();
   return (
     <Pressable onPress={() => router.push(`/booking/${b.id}` as any)} accessibilityRole="button" accessibilityLabel={b.serviceName} style={{ flexDirection: 'row', gap: 12, alignItems: 'center', backgroundColor: t.surface, borderRadius: 22, padding: 10, borderWidth: 1, borderColor: t.line }}>
-      <Photo uri={b.coverUrl} name={b.salonName} w={160} style={{ width: 58, height: 58, borderRadius: 16 }} />
+      <Photo uri={b.coverUrl} name={b.salonName} w={160} style={{ width: 58, height: 58, borderRadius: 16, flexShrink: 0 }} />
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text numberOfLines={1} style={{ fontFamily: font.b, fontSize: 14.5, color: t.ink }}>{`${b.serviceName}`}</Text>
-        <Text numberOfLines={1} style={{ fontFamily: font.s, fontSize: 12.5, color: t.muted, marginTop: 2 }}>{`${dateLabel(b.date)} · ${b.time} · ${b.salonName}`}</Text>
+        <Text numberOfLines={2} style={{ fontFamily: font.b, fontSize: 14.5, color: t.ink }}>{`${b.serviceName}`}</Text>
+        <Text numberOfLines={2} style={{ fontFamily: font.s, fontSize: 12.5, color: t.muted, marginTop: 2 }}>{`${dateLabel(b.date)} · ${b.time} · ${b.salonName}`}</Text>
       </View>
       <Icon name="chev" size={18} color={t.ink3} />
     </Pressable>
@@ -240,14 +244,14 @@ const PastCard = React.memo(function PastCard({ b }: { b: Booking }) {
           <Text style={{ fontFamily: font.b, fontSize: 11.5, color: cancelled ? t.muted : '#1d1730' }}>{cancelled ? tr(b.cancelledBy === 'SALON' ? 'bkBySalon' : 'bkByCustomer') : tr('bkDone')}</Text>
         </View>
         <View style={{ position: 'absolute', left: 14, right: 14, bottom: 12 }}>
-          <Text style={{ fontFamily: font.b, fontSize: 17, letterSpacing: -0.2, color: '#fff' }}>{b.serviceName}</Text>
-          <Text style={{ fontFamily: font.s, fontSize: 12.5, color: '#fff' }}>{`${b.salonName} · ${dateLabel(b.date)}`}</Text>
+          <Text numberOfLines={2} style={{ fontFamily: font.b, fontSize: 17, letterSpacing: -0.2, color: '#fff' }}>{b.serviceName}</Text>
+          <Text numberOfLines={1} style={{ fontFamily: font.s, fontSize: 12.5, color: '#fff' }}>{`${b.salonName} · ${dateLabel(b.date)}`}</Text>
         </View>
       </Pressable>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingVertical: 10 }}>
         <Photo uri={null} name={b.staffName ?? b.salonName} w={60} style={{ width: 30, height: 30, borderRadius: 15 }} />
-        <View style={{ flex: 1 }}>
-          <Text style={{ fontFamily: font.b, fontSize: 13.5, color: t.ink }}>{[b.staffName, b.price != null ? fmtPrice(b.price) : null].filter(Boolean).join(' · ')}</Text>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text numberOfLines={1} style={{ fontFamily: font.b, fontSize: 13.5, color: t.ink }}>{[b.staffName, b.price != null ? fmtPrice(b.price) : null].filter(Boolean).join(' · ')}</Text>
           <Text style={{ fontFamily: font.s, fontSize: 12.5, color: t.muted }}>{cancelled ? b.time : tr('bkPayAtSalonShort')}</Text>
         </View>
         {!cancelled && <Button kind="soft" size="sm" label={tr('bkReview')} onPress={() => router.push(`/booking/${b.id}?sheet=review` as any)} />}

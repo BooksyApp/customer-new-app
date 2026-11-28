@@ -1,5 +1,5 @@
 import React from 'react';
-import { Linking, Share, View } from 'react-native';
+import { Linking, Platform, Share, View } from 'react-native';
 import { Pressable } from '@/components/Pressable';
 import { Text } from '@/components/Text';
 import { useTheme } from '@/theme/ThemeContext';
@@ -8,7 +8,7 @@ import { Icon } from '@/components/Icon';
 import { Button } from '@/components/ui';
 import { MapPanel } from '@/components/Map';
 import type { HoursDay, SalonDetail } from '@/lib/api-salon';
-import { bakuDow } from '@/lib/format';
+import { addressLine, bakuDow } from '@/lib/format';
 
 const DAYS = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY'];
 const DAY_AZ = ['Bazar ertəsi', 'Çərşənbə axşamı', 'Çərşənbə', 'Cümə axşamı', 'Cümə', 'Şənbə', 'Bazar'];
@@ -19,18 +19,30 @@ export function AboutTab({ salon, hours }: { salon: SalonDetail; hours: HoursDay
   const today = bakuDow();
   const hasGeo = salon.latitude != null && salon.longitude != null;
   const center = { latitude: salon.latitude ?? 40.4093, longitude: salon.longitude ?? 49.8671 };
-  const directions = () => { if (hasGeo) Linking.openURL(`https://maps.google.com/?q=${center.latitude},${center.longitude}`).catch(() => {}); };
+  const where = addressLine(salon.address, salon.city);
+  // Directions in the phone's own maps app (Apple Maps on iPhone, the default geo handler on Android); the web link is the fallback.
+  const directions = () => {
+    if (!hasGeo) return;
+    const { latitude: la, longitude: lo } = center;
+    const web = `https://www.google.com/maps/dir/?api=1&destination=${la},${lo}`;
+    const native = Platform.select({ ios: `http://maps.apple.com/?daddr=${la},${lo}&q=${encodeURIComponent(salon.name)}`, android: `geo:${la},${lo}?q=${la},${lo}(${encodeURIComponent(salon.name)})`, default: web }) ?? web;
+    Linking.openURL(native).catch(() => Linking.openURL(web).catch(() => {}));
+  };
 
   return (
     <View style={{ marginTop: 14, gap: 14 }}>
       {!!salon.about && <Text style={{ fontFamily: font.m, fontSize: 14, color: t.ink, lineHeight: 21 }}>{salon.about}</Text>}
-      {hasGeo && <MapPanel style={{ height: 150 }} center={center} markers={[{ id: salon.id, ...center, title: salon.name }]} />}
-      {!!salon.address && (
+      {hasGeo && (
+        <Pressable noScale onPress={directions} accessibilityRole="button" accessibilityLabel="Marşrut">
+          <MapPanel style={{ height: 170 }} interactive={false} zoom={15} center={center} markers={[{ id: salon.id, ...center, title: salon.name }]} />
+        </Pressable>
+      )}
+      {!!where && (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <View style={{ flex: 1 }}>
-            <Text style={{ fontFamily: font.b, fontSize: 14.5, color: t.ink }}>{salon.address}</Text>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text numberOfLines={3} style={{ fontFamily: font.b, fontSize: 14.5, lineHeight: 20, color: t.ink }}>{where}</Text>
           </View>
-          {hasGeo && <Button kind="soft" size="sm" label="Yol tarifi" onPress={directions} />}
+          {hasGeo && <Button kind="soft" size="sm" label="Marşrut" onPress={directions} />}
         </View>
       )}
       {hours.length > 0 && (

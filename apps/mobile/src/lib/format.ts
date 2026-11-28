@@ -41,3 +41,11 @@ export const azDate = (iso: string) => `${Number(iso.slice(8, 10))} ${AZ_MONTHS[
 
 /** Social-proof counts ("Bu həftə N rezerv") are shown only from this many real bookings; below it they read as noise. */
 export const PROOF_MIN = 10;
+
+/** Street address plus city, without repeating the city when the address already names it. */
+export function addressLine(address: string | null | undefined, city: string | null | undefined): string {
+  const a = (address ?? '').trim(); const c = (city ?? '').trim();
+  if (!a) return c;
+  if (!c || a.toLocaleLowerCase('az').includes(c.toLocaleLowerCase('az'))) return a;
+  return `${a}, ${c}`;
+}

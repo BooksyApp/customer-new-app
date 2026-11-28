@@ -17,6 +17,8 @@ export type Booking = {
   id: string; salonId: string; salonName: string; serviceName: string; staffName: string | null; date: string; time: string; endTime: string;
   status: string; price: number | null; currency: string | null; coverUrl: string | null; address: string | null; lateMinutes: number | null; cancelledBy: string | null;
   serviceId?: string | null; staffId?: string | null;
+  /** Rows of one multi-service visit share this id (the cart makes one booking per service). */
+  visitId?: string | null;
 };
 
 const hm = (v: unknown) => String(v ?? '').slice(0, 5);
@@ -39,14 +41,85 @@ export async function salonProfile(id: string): Promise<SalonBook | null> {
   };
 }
 
-/** Bookable start times on a date for the chosen services (a multi-service basket). Empty on failure. */
-export async function basketSlots(salonId: string, date: string, items: { serviceId: string; staffId: string | null }[]): Promise<BasketSlot[]> {
+type SlotItems = { serviceId: string; staffId: string | null }[];
+const itemsKeyOf = (items: SlotItems) => items.map((i) => `${i.serviceId}:${i.staffId ?? ''}`).join(',');
+const parseSlots = (raw: any): BasketSlot[] => (Array.isArray(raw) ? raw : []).map((sl: any) => ({
+  startTime: hm(sl.startTime), endTime: hm(sl.endTime),
+  items: (Array.isArray(sl.items) ? sl.items : []).map((i: any) => ({ serviceId: String(i.serviceId), staffId: i.staffId != null ? String(i.staffId) : null, staffName: str(i.staffName), startTime: i.startTime ? hm(i.startTime) : undefined, endTime: i.endTime ? hm(i.endTime) : undefined })),
+}));
+
+/** One in-memory cache for every day of a basket: key salon|items|date, ~60 s. Changing the date never refetches a cached day. */
+const SLOT_TTL = 60_000;
+const dayCache = new Map<string, { at: number; slots: BasketSlot[] }>();
+const inflight = new Map<string, Promise<unknown>>();
+const dayKey = (salonId: string, items: SlotItems, date: string) => `${salonId}|${itemsKeyOf(items)}|${date}`;
+export const cachedDay = (salonId: string, items: SlotItems, date: string): BasketSlot[] | undefined => {
+  const hit = dayCache.get(dayKey(salonId, items, date));
+  return hit && Date.now() - hit.at < SLOT_TTL ? hit.slots : undefined;
+};
+const putDay = (salonId: string, items: SlotItems, date: string, slots: BasketSlot[]) => { dayCache.set(dayKey(salonId, items, date), { at: Date.now(), slots }); };
+/** After a booking is created or a 409: whatever was cached is stale. */
+export const clearSlotCache = () => { dayCache.clear(); inflight.clear(); };
+const once = <T,>(key: string, run: () => Promise<T>): Promise<T> => {
+  const cur = inflight.get(key) as Promise<T> | undefined;
+  if (cur) return cur;
+  const p = run().finally(() => { if (inflight.get(key) === p) inflight.delete(key); });
+  inflight.set(key, p);
+  return p;
+};
+
+/** Bookable start times on one date for the chosen services (uncached). Empty on failure. */
+export async function basketSlots(salonId: string, date: string, items: SlotItems): Promise<BasketSlot[]> {
   if (MOCK) return mockSlots(date);
   const r = await request<any>(`/api/public/studios/${encodeURIComponent(salonId)}/basket/slots`, 'POST', { date, items }).catch(() => null);
-  return (Array.isArray(r?.slots) ? r.slots : []).map((sl: any) => ({
-    startTime: hm(sl.startTime), endTime: hm(sl.endTime),
-    items: (Array.isArray(sl.items) ? sl.items : []).map((i: any) => ({ serviceId: String(i.serviceId), staffId: i.staffId != null ? String(i.staffId) : null, staffName: str(i.staffName), startTime: i.startTime ? hm(i.startTime) : undefined, endTime: i.endTime ? hm(i.endTime) : undefined })),
-  }));
+  return parseSlots(r?.slots);
+}
+/** One day through the cache; concurrent callers share one request. Failures are not cached. */
+export function basketDay(salonId: string, date: string, items: SlotItems): Promise<BasketSlot[]> {
+  const hit = cachedDay(salonId, items, date);
+  if (hit) return Promise.resolve(hit);
+  return once(`d|${dayKey(salonId, items, date)}`, async () => {
+    if (MOCK) return mockSlots(date);
+    const r = await request<any>(`/api/public/studios/${encodeURIComponent(salonId)}/basket/slots`, 'POST', { date, items });
+    const slots = parseSlots(r?.slots); putDay(salonId, items, date, slots); return slots;
+  }).catch(() => [] as BasketSlot[]);
+}
+
+let rangeSupported = true;
+const addDays = (iso: string, n: number) => { const d = new Date(`${iso}T12:00:00`); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+/**
+ * Slots for `days` days from `from` in one request (POST .../basket/slots/range). An old server (404 / 405) falls back to per-day requests,
+ * three at a time, `first` date first. `onDay` fires as each day lands, so the selected day shows without waiting for the strip.
+ */
+export function basketSlotsRange(salonId: string, from: string, days: number, items: SlotItems, onDay?: (date: string, slots: BasketSlot[]) => void, first?: string): Promise<void> {
+  const dates = Array.from({ length: days }, (_, i) => addDays(from, i));
+  const todo = dates.filter((d) => { const hit = cachedDay(salonId, items, d); if (hit) { onDay?.(d, hit); return false; } return true; });
+  if (!todo.length) return Promise.resolve();
+  const perDay = async () => {
+    const order = first && todo.includes(first) ? [first, ...todo.filter((d) => d !== first)] : todo;
+    let next = 0;
+    await Promise.all(Array.from({ length: Math.min(3, order.length) }, async () => {
+      while (next < order.length) { const d = order[next++]; onDay?.(d, await basketDay(salonId, d, items)); }
+    }));
+  };
+  if (MOCK || !rangeSupported) return perDay();
+  return once(`r|${dayKey(salonId, items, from)}|${days}`, async () => {
+    try {
+      const r = await request<any>(`/api/public/studios/${encodeURIComponent(salonId)}/basket/slots/range`, 'POST', { from, days, items });
+      const rows: any[] = Array.isArray(r?.days) ? r.days : [];
+      if (!rows.length) throw new ApiError('empty range', 404);
+      for (const row of rows) { const d = String(row.date ?? '').slice(0, 10); if (!d) continue; const slots = parseSlots(row.slots); putDay(salonId, items, d, slots); onDay?.(d, slots); }
+    } catch (e) {
+      if (e instanceof ApiError && (e.status === 404 || e.status === 405)) { rangeSupported = false; await perDay(); }
+      else await perDay();
+    }
+  });
+}
+
+/** Warm the cache for the next six days; the salon page calls it as "Vaxt seç" is pressed, before the time step even mounts. */
+export function prefetchSlots(salonId: string, serviceIds: string[]) {
+  const t = new Date(); const from = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
+  void basketSlotsRange(salonId, from, 6, serviceIds.map((serviceId) => ({ serviceId, staffId: null }))).catch(() => {});
 }
 
 /** Books the visit. Guests never reach this: the confirm step needs a session. Pays at the salon. */
@@ -68,13 +141,16 @@ const norm = (r: any): Booking => {
     staffName: str(r.staffName), date: at.slice(0, 10), time: at.slice(11, 16), endTime: end.slice(11, 16), status: String(r.status ?? ''),
     price: num(r.priceAfterDiscount) ?? num(r.price), currency: str(r.currency), coverUrl: assetUrl(str(r.coverImageUrl)) ?? null, address: str(r.addressFull),
     lateMinutes: typeof r.lateMinutes === 'number' ? r.lateMinutes : null, cancelledBy: str(r.cancelledBy),
-    serviceId: str(r.serviceId), staffId: str(r.staffId),
+    serviceId: str(r.serviceId), staffId: str(r.staffId), visitId: str(r.visitId),
   };
 };
+/** Last list fetched: the detail screen opens from it at once instead of refetching the whole list on every tap. */
+let bookingCache: Booking[] = [];
+export const cachedBookings = () => bookingCache;
 export async function listBookings(token: string): Promise<Booking[]> {
-  if (MOCK) return mockBookings();
+  if (MOCK) return (bookingCache = mockBookings());
   const rows = await request<any[]>('/api/customer/bookings', 'GET', undefined, token);
-  return (Array.isArray(rows) ? rows : []).map(norm);
+  return (bookingCache = (Array.isArray(rows) ? rows : []).map(norm));
 }
 
 /** Contract section 6: own booking, same day only. */

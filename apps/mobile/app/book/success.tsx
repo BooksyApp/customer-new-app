@@ -52,10 +52,10 @@ export default function Success() {
 
         <View style={{ marginTop: 24, backgroundColor: t.surface, borderRadius: 24, padding: 16, borderWidth: 1, borderColor: t.line }}>
           <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
-            <Photo uri={bk.salon?.coverUrl} name={salon} w={92} style={{ width: 48, height: 48, borderRadius: 24 }} />
-            <View style={{ flex: 1 }}>
-              <Text style={{ fontFamily: font.b, fontSize: 15, color: t.ink }}>{salon}</Text>
-              <Text style={{ fontFamily: font.s, fontSize: 12.5, color: t.muted, marginTop: 2 }}>{rows.length ? `${fmtPrice(Number(total))}, ${tr('bkPayAtSalonShort')}` : `${services} · ${fmtPrice(Number(total))}, ${tr('bkPayAtSalonShort')}`}</Text>
+            <Photo uri={bk.salon?.coverUrl} name={salon} w={92} style={{ width: 48, height: 48, borderRadius: 24, flexShrink: 0 }} />
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text numberOfLines={2} style={{ fontFamily: font.b, fontSize: 15, color: t.ink }}>{salon}</Text>
+              <Text numberOfLines={2} style={{ fontFamily: font.s, fontSize: 12.5, color: t.muted, marginTop: 2 }}>{rows.length ? `${fmtPrice(Number(total))}, ${tr('bkPayAtSalonShort')}` : `${services} · ${fmtPrice(Number(total))}, ${tr('bkPayAtSalonShort')}`}</Text>
             </View>
           </View>
           {rows.length > 0 && (
@@ -63,10 +63,10 @@ export default function Success() {
               {rows.map((r, i) => (
                 <View key={i} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12 }}>
                   <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text numberOfLines={1} style={{ fontFamily: font.b, fontSize: 14, color: t.ink }}>{r.n}</Text>
+                    <Text numberOfLines={2} style={{ fontFamily: font.b, fontSize: 14, color: t.ink }}>{r.n}</Text>
                     {!!r.w && <Text numberOfLines={1} style={{ fontFamily: font.s, fontSize: 12.5, color: t.muted }}>{r.w}</Text>}
                   </View>
-                  <Text style={{ fontFamily: font.b, fontSize: 14, color: t.ink }}>{r.b ? `${r.a}–${r.b}` : r.a}</Text>
+                  <Text style={{ fontFamily: font.b, fontSize: 14, color: t.ink, flexShrink: 0 }}>{r.b ? `${r.a}–${r.b}` : r.a}</Text>
                 </View>
               ))}
             </View>

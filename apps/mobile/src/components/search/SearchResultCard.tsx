@@ -38,9 +38,9 @@ export const SearchResultCard = memo(function SearchResultCard({ s, slots, dista
         </View>
         <View style={{ paddingHorizontal: 8, paddingTop: 10, paddingBottom: 6 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-            <Text numberOfLines={1} style={{ flexShrink: 1, fontFamily: font.x, fontSize: 17.5, letterSpacing: -0.2, color: t.ink }}>{s.name}</Text>
+            <Text numberOfLines={2} style={{ flex: 1, minWidth: 0, fontFamily: font.x, fontSize: 17.5, letterSpacing: -0.2, color: t.ink }}>{s.name}</Text>
             {s.ratingAverage != null && (
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 0 }}>
                 <Icon name="star" size={15} color={t.star} filled />
                 <Text style={{ fontFamily: font.x, fontSize: 14, color: t.ink }}>{s.ratingAverage.toFixed(1).replace('.', ',')}</Text>
                 <Text style={{ fontFamily: font.s, fontSize: 14, color: t.muted }}>{`(${s.reviewCount})`}</Text>

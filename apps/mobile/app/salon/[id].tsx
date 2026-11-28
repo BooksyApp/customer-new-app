@@ -18,10 +18,11 @@ import { ReviewsTab } from '@/components/salon/ReviewsTab';
 import { AboutTab } from '@/components/salon/AboutTab';
 import { GalleryTab } from '@/components/salon/GalleryTab';
 import { getSalon, getHours, getHighlights, getGallery, type SalonDetail, type HoursDay, type Highlight, type GalleryItem } from '@/lib/api-salon';
+import { prefetchSlots } from '@/lib/api-booking';
 import { salonUrl } from '@/lib/referral';
 import { openSalonChat } from '@/lib/chat-link';
 import { myRefCode } from '@/lib/ref-links';
-import { bakuDow, bakuMinutes, duration, money, PROOF_MIN } from '@/lib/format';
+import { bakuDow, bakuMinutes, addressLine, duration, money, PROOF_MIN } from '@/lib/format';
 
 type Tab = 'services' | 'team' | 'reviews' | 'about' | 'gallery';
 const TABS: { k: Tab; label: string }[] = [
@@ -92,6 +93,7 @@ export default function SalonPage() {
 
   const priced = salon.services.filter((s) => s.price > 0);
   const fromPrice = priced.length ? Math.min(...priced.map((s) => s.price)) : null;
+  const where = addressLine(salon.address, salon.city);
   const sel = salon.services.filter((x) => picked[x.id]);
   const selTotal = sel.reduce((a, x) => a + (x.price ?? 0), 0); const selMins = sel.reduce((a, x) => a + x.durationMinutes, 0);
   const todayH = hours.find((h) => h.day === DAYS[bakuDow()]);
@@ -118,7 +120,7 @@ export default function SalonPage() {
               <Text style={{ fontFamily: font.b, fontSize: 12, color: t.ok }}>{`Açıqdır, ${openUntil}-dək`}</Text>
             </View>
           )}
-          <Text style={{ paddingTop: 44, fontFamily: font.x, fontSize: 28, letterSpacing: -0.8, lineHeight: 31, color: t.ink }}>{salon.name}</Text>
+          <Text numberOfLines={3} style={{ paddingTop: 44, fontFamily: font.x, fontSize: 28, letterSpacing: -0.8, lineHeight: 31, color: t.ink }}>{salon.name}</Text>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 6, flexWrap: 'wrap' }}>
             {salon.ratingAverage != null && (
               <>
@@ -126,10 +128,14 @@ export default function SalonPage() {
                 <Text style={{ fontFamily: font.b, fontSize: 13.5, color: t.ink }}>{salon.ratingAverage.toFixed(1).replace('.', ',')}</Text>
               </>
             )}
-            <Text style={{ fontFamily: font.s, fontSize: 13.5, color: t.muted }}>
-              {[salon.ratingAverage != null ? `${salon.reviewCount} rəy` : null, salon.city].filter(Boolean).join(' · ')}
-            </Text>
+            {salon.ratingAverage != null && <Text style={{ fontFamily: font.s, fontSize: 13.5, color: t.muted }}>{`${salon.reviewCount} rəy`}</Text>}
           </View>
+          {!!where && (
+            <Pressable onPress={() => setTab('about')} accessibilityRole="button" accessibilityLabel={where} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 6, marginTop: 6 }}>
+              <View style={{ marginTop: 2 }}><Icon name="pin" size={14} color={t.muted} /></View>
+              <Text numberOfLines={2} ellipsizeMode="tail" style={{ flex: 1, minWidth: 0, fontFamily: font.s, fontSize: 13.5, lineHeight: 19, color: t.muted }}>{where}</Text>
+            </Pressable>
+          )}
           {salon.weekBookings >= PROOF_MIN && (
             <View style={{ marginTop: 10, flexDirection: 'row', alignItems: 'center', gap: 7, alignSelf: 'flex-start', height: 28, paddingHorizontal: 12, borderRadius: 999, backgroundColor: t.gsoft }}>
               <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: t.guava }} />
@@ -170,7 +176,7 @@ export default function SalonPage() {
 
       <Animated.View pointerEvents="none" style={[{ position: 'absolute', top: 0, left: 0, right: 0, height: ins.top + 56, backgroundColor: t.canvas, borderBottomWidth: 1, borderBottomColor: t.line, justifyContent: 'flex-end' }, barSt]}>
         <View style={{ height: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 112, gap: 8 }}>
-          <Text numberOfLines={1} style={{ fontFamily: font.x, fontSize: 17, letterSpacing: -0.3, color: t.ink, flexShrink: 1 }}>{salon.name}</Text>
+          <Text numberOfLines={1} style={{ fontFamily: font.x, fontSize: 17, letterSpacing: -0.3, color: t.ink, flexShrink: 1, minWidth: 0 }}>{salon.name}</Text>
           {salon.ratingAverage != null && <><Icon name="star" size={13} color={t.star} filled /><Text style={{ fontFamily: font.b, fontSize: 13, color: t.ink }}>{salon.ratingAverage.toFixed(1).replace('.', ',')}</Text></>}
         </View>
       </Animated.View>
@@ -204,6 +210,7 @@ export default function SalonPage() {
         <Button label="Vaxt seç" size="lg" disabled={!salon.onlineBookingEnabled} onPress={() => {
           // With services picked, go straight to master / time (the time step seeds the basket); Back returns here.
           const svc = sel.map((x) => x.id);
+          if (svc.length) prefetchSlots(salon.id, svc);
           router.push((svc.length ? `/book/${salon.id}/time?serviceIds=${svc.join(',')}` : `/book/${salon.id}`) as any);
         }} />
         </View>

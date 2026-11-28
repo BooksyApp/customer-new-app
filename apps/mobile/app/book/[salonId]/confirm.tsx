@@ -13,7 +13,7 @@ import { Icon } from '@/components/Icon';
 import { AuthForm } from '@/components/AuthForm';
 import { Button, Photo, Ring } from '@/components/ui';
 import { BookNav, Steps, addMin, dateLabel, fill, fmtDur, fmtPrice } from '@/components/booking-ui';
-import { ApiError, basketSlots, createBooking, type BasketSlot } from '@/lib/api-booking';
+import { ApiError, basketSlots, clearSlotCache, createBooking, type BasketSlot } from '@/lib/api-booking';
 import { useBooking } from '@/lib/booking-state';
 import { getSession, onSession } from '@/lib/session';
 import { font } from '@/theme/tokens';
@@ -23,8 +23,9 @@ import { font } from '@/theme/tokens';
 const FORM_HEAD = 'Rezervi tamamlamaq üçün hesabınıza daxil olun';
 const FORM_INTRO = 'Seçiminiz yadda qalır: daxil olduqdan və ya hesab yaratdıqdan sonra elə bu addıma qayıdırsınız.';
 const FORM_SAVED = 'Yadda saxlandı';
-const FORM_CANCEL = 'Ləğv qaydası';
+const FORM_CANCEL = 'Rezervi və ya vaxtı sonradan «Rezervlərim» bölməsindən dəyişə və ya ləğv edə bilərsiniz.';
 const FORM_LEGAL = 'Davam etməklə İstifadə şərtləri və Məxfilik siyasəti ilə razılaşırsınız.';
+const FORM_LEGAL_BAR = 'Rezerv etməklə İstifadə şərtləri və Məxfilik siyasəti ilə razılaşırsınız.';
 export default function Confirm() {
   const { salonId = '' } = useLocalSearchParams<{ salonId: string }>();
   const { t } = useTheme(); const { t: tr } = useI18n(); const ins = useSafeAreaInsets();
@@ -35,6 +36,7 @@ export default function Confirm() {
   const [err, setErr] = useState<string | null>(null);
   const [held, setHeld] = useState<BasketSlot[] | null>(null);
   const [heldPick, setHeldPick] = useState<string | null>(null);
+  const [barH, setBarH] = useState(150);
 
   useEffect(() => onSession(setSess), []);
   useEffect(() => {
@@ -60,11 +62,12 @@ export default function Confirm() {
     if (!sess || busy || !bk.date || !bk.time) return;
     setBusy(true); setErr(null);
     try {
+      clearSlotCache();
       await createBooking(sess.token, { salonId, date: bk.date, time: bk.time, items, notes: note.trim() || undefined });
       router.replace({ pathname: '/book/success', params: { salon: bk.salon?.name ?? '', date: bk.date, time: bk.time, staff: crewText, total: String(price), services: bk.services.map((x) => x.name).join(' · '), lines: JSON.stringify(lines.map((l) => ({ n: l.s.name, w: l.staff, a: l.from, b: l.to }))) } } as any);
     } catch (e) {
       if (e instanceof ApiError && (e.status === 409 || e.status === 422) && bk.date) {
-        setHeldPick(null);
+        clearSlotCache(); setHeldPick(null);
         setHeld(await basketSlots(salonId, bk.date, bk.services.map((s) => ({ serviceId: s.id, staffId: bk.staffByService[s.id]?.id ?? null }))));
       } else setErr(tr('error'));
     } finally { setBusy(false); }
@@ -75,17 +78,17 @@ export default function Confirm() {
 
   return (
     <View style={{ flex: 1, backgroundColor: t.canvas }}>
-      <ScrollView contentContainerStyle={{ paddingTop: ins.top + 10, paddingHorizontal: 16, paddingBottom: 130 }} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={{ paddingTop: ins.top + 10, paddingHorizontal: 16, paddingBottom: barH + 20 }} showsVerticalScrollIndicator={false}>
         <BookNav title={tr('bkConfirmTitle')} sub={tr('bkLastStep')} />
         <Steps done={3} />
         <View style={{ backgroundColor: t.surface, borderRadius: 28, overflow: 'hidden', borderWidth: 1, borderColor: t.line }}>
           <LinearGradient colors={['#e6deff', '#fff7f3', '#ffe0e7']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ padding: 16, paddingHorizontal: 18, flexDirection: 'row', gap: 12, alignItems: 'center' }}>
-            <Photo uri={bk.salon?.logoUrl ?? bk.salon?.coverUrl} name={bk.salon?.name ?? ''} w={92} style={{ width: 46, height: 46, borderRadius: 23, borderWidth: 2, borderColor: '#fff' }} />
-            <View style={{ flex: 1 }}>
-              <Text style={{ fontFamily: font.b, fontSize: 16, color: t.ink }}>{bk.salon?.name ?? ''}</Text>
+            <Photo uri={bk.salon?.logoUrl ?? bk.salon?.coverUrl} name={bk.salon?.name ?? ''} w={92} style={{ width: 46, height: 46, borderRadius: 23, borderWidth: 2, borderColor: '#fff', flexShrink: 0 }} />
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text numberOfLines={2} style={{ fontFamily: font.b, fontSize: 16, color: t.ink }}>{bk.salon?.name ?? ''}</Text>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 }}>
                 {bk.salon?.rating != null && <Icon name="star" size={13} color={t.muted} filled />}
-                <Text style={{ fontFamily: font.s, fontSize: 12.5, color: t.muted }}>{[bk.salon?.rating != null ? String(bk.salon.rating).replace('.', ',') : null, bk.salon?.address].filter(Boolean).join(' · ')}</Text>
+                <Text numberOfLines={1} style={{ flex: 1, minWidth: 0, fontFamily: font.s, fontSize: 12.5, color: t.muted }}>{[bk.salon?.rating != null ? String(bk.salon.rating).replace('.', ',') : null, bk.salon?.address].filter(Boolean).join(' · ')}</Text>
               </View>
             </View>
           </LinearGradient>
@@ -108,10 +111,10 @@ export default function Confirm() {
             {bk.services.map((s) => (
               <View key={s.id} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12, paddingVertical: 6 }}>
                 <View style={{ flex: 1, minWidth: 0 }}>
-                  <Text style={{ fontFamily: font.b, fontSize: 14.5, color: t.ink }}>{s.name}</Text>
-                  <Text style={{ fontFamily: font.s, fontSize: 12.5, color: t.muted, marginTop: 1 }}>{[lines.find((l) => l.s.id === s.id)?.staff ?? tr('bkAnyStaff'), (() => { const l = lines.find((x) => x.s.id === s.id); return l ? (l.to ? `${l.from}–${l.to}` : l.from) : ''; })()].filter(Boolean).join(' · ')}</Text>
+                  <Text numberOfLines={2} style={{ fontFamily: font.b, fontSize: 14.5, color: t.ink }}>{s.name}</Text>
+                  <Text numberOfLines={1} style={{ fontFamily: font.s, fontSize: 12.5, color: t.muted, marginTop: 1 }}>{[lines.find((l) => l.s.id === s.id)?.staff ?? tr('bkAnyStaff'), (() => { const l = lines.find((x) => x.s.id === s.id); return l ? (l.to ? `${l.from}–${l.to}` : l.from) : ''; })()].filter(Boolean).join(' · ')}</Text>
                 </View>
-                <Text style={{ fontFamily: font.s, fontSize: 14, color: t.ink }}>{fmtPrice(s.price)}</Text>
+                <Text style={{ fontFamily: font.s, fontSize: 14, color: t.ink, flexShrink: 0 }}>{fmtPrice(s.price)}</Text>
               </View>
             ))}
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', borderTopWidth: 1, borderTopColor: t.line, marginTop: 6, paddingTop: 10, paddingBottom: 6 }}>
@@ -126,16 +129,17 @@ export default function Confirm() {
         </View>
         <TextInput value={note} onChangeText={setNote} placeholder={tr('bkNote')} placeholderTextColor={t.muted} accessibilityLabel={tr('bkNote')} multiline
           style={{ marginTop: 14, minHeight: 50, borderRadius: 16, backgroundColor: t.surface, borderWidth: 1, borderColor: t.line, paddingHorizontal: 16, paddingVertical: 14, fontFamily: font.s, fontSize: 14, color: t.ink }} />
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 12 }}>
-          <Text style={{ fontFamily: font.s, fontSize: 13, color: t.muted }}>{sess ? `${sess.name} · ${sess.email}` : null}</Text>
-          <Text style={{ fontFamily: font.b, fontSize: 13, color: t.vtext }}>{FORM_CANCEL}</Text>
+        <View style={{ marginTop: 14, gap: 6, paddingHorizontal: 4 }}>
+          {!!sess && <Text numberOfLines={1} style={{ fontFamily: font.s, fontSize: 13, lineHeight: 18, color: t.muted }}>{`${sess.name} · ${sess.email}`}</Text>}
+          <Text style={{ fontFamily: font.s, fontSize: 12.5, lineHeight: 18, color: t.muted }}>{`Ümumi müddət: ${fmtDur(mins)}`}</Text>
+          <Text style={{ fontFamily: font.s, fontSize: 12.5, lineHeight: 18, color: t.muted }}>{FORM_CANCEL}</Text>
         </View>
-        <Text style={{ fontFamily: font.s, fontSize: 12.5, color: t.muted, marginTop: 4 }}>{fmtDur(mins)}</Text>
       </ScrollView>
 
-      <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingTop: 12, paddingHorizontal: 16, paddingBottom: ins.bottom + 12, backgroundColor: t.surface, borderTopWidth: 1, borderTopColor: t.line }}>
-        {err ? <Text accessibilityRole="alert" style={{ fontFamily: font.s, fontSize: 13, color: t.gink, marginBottom: 8 }}>{err}</Text> : null}
+      <View onLayout={(e) => setBarH(e.nativeEvent.layout.height)} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingTop: 12, paddingHorizontal: 16, paddingBottom: Math.max(ins.bottom, 12) + 8, backgroundColor: t.surface, borderTopWidth: 1, borderTopColor: t.line }}>
+        {err ? <Text accessibilityRole="alert" style={{ fontFamily: font.s, fontSize: 13, lineHeight: 18, color: t.gink, marginBottom: 8 }}>{err}</Text> : null}
         <Button label={tr('bkBook')} onPress={submit} disabled={busy} style={{ width: '100%' }} />
+        <Text style={{ fontFamily: font.s, fontSize: 11.5, lineHeight: 16, color: t.muted, textAlign: 'center', marginTop: 10 }}>{FORM_LEGAL_BAR}</Text>
       </View>
 
       <BottomSheet open={!sess} onClose={() => router.back()} contentStyle={{ paddingHorizontal: 20, paddingBottom: ins.bottom + 28, gap: 12 }}>

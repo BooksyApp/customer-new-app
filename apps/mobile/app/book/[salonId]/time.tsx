@@ -10,7 +10,7 @@ import { useI18n } from '@/i18n';
 import { Icon } from '@/components/Icon';
 import { Button, Ring } from '@/components/ui';
 import { BookNav, Steps, dateLabel, dayLong, dayShort, fmtDur, fmtPrice, isoDate, monthName, parseIso } from '@/components/booking-ui';
-import { basketSlots, salonProfile, type BasketSlot, type BookService, type BookStaff } from '@/lib/api-booking';
+import { basketDay, basketSlotsRange, cachedDay, prefetchSlots, salonProfile, type BasketSlot, type BookService, type BookStaff } from '@/lib/api-booking';
 import { useBooking } from '@/lib/booking-state';
 import { font } from '@/theme/tokens';
 
@@ -78,6 +78,7 @@ export default function TimeStep() {
   useEffect(() => {
     if (!serviceIds) return;
     let live = true; bk.start(salonId);
+    prefetchSlots(salonId, serviceIds.split(',')); // times start loading before the profile is back
     salonProfile(salonId).then((sp) => {
       if (!live) return;
       const ids = serviceIds.split(',');
@@ -87,7 +88,8 @@ export default function TimeStep() {
     });
     return () => { live = false; };
   }, [salonId, serviceIds]); // eslint-disable-line react-hooks/exhaustive-deps
-  const [slots, setSlots] = useState<BasketSlot[] | null>(null);
+  // One map of day -> slots for the current basket. Seeded from the cache, filled as days land; a day that is not in the map is still loading.
+  const [byDate, setByDate] = useState<Record<string, BasketSlot[]>>({});
   const [cal, setCal] = useState(false);
   const today = useMemo(() => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; }, []);
   const strip = useMemo(() => Array.from({ length: DAYS }, (_, i) => isoDate(new Date(today.getFullYear(), today.getMonth(), today.getDate() + i))), [today]);
@@ -101,20 +103,31 @@ export default function TimeStep() {
 
   useEffect(() => { if (ready && !bk.services.length) router.replace(`/book/${salonId}` as any); }, [ready, bk.services.length]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (!bk.date) bk.patch({ date: strip[0] }); }, [strip]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The whole strip in one go (range endpoint, or per-day fallback with the selected date first). Starts as soon as the services are known.
+  const dateRef = React.useRef(date); dateRef.current = date;
   useEffect(() => {
     if (!ready || !items.length) return;
-    let live = true; setSlots(null);
-    basketSlots(salonId, date, items).then((r) => live && setSlots(r));
+    let live = true;
+    const seed: Record<string, BasketSlot[]> = {};
+    strip.forEach((d) => { const hit = cachedDay(salonId, items, d); if (hit) seed[d] = hit; });
+    setByDate(seed);
+    basketSlotsRange(salonId, strip[0], DAYS, items, (d, sl) => { if (live) setByDate((m) => (m[d] === sl ? m : { ...m, [d]: sl })); }, dateRef.current).then(() => {
+      // A day the range could not deliver (failed request): ask for it alone so the screen never hangs on a skeleton.
+      if (live && strip.includes(dateRef.current)) basketDay(salonId, dateRef.current, items).then((sl) => live && setByDate((m) => (m[dateRef.current] ? m : { ...m, [dateRef.current]: sl })));
+    });
+    return () => { live = false; };
+  }, [ready, salonId, itemsKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  // A date picked from the calendar outside the strip: one cached request, shared with any other caller.
+  useEffect(() => {
+    if (!ready || !items.length || strip.includes(date)) return;
+    let live = true;
+    const hit = cachedDay(salonId, items, date);
+    if (hit) { setByDate((m) => ({ ...m, [date]: hit })); return; }
+    basketDay(salonId, date, items).then((sl) => live && setByDate((m) => ({ ...m, [date]: sl })));
     return () => { live = false; };
   }, [ready, salonId, date, itemsKey]); // eslint-disable-line react-hooks/exhaustive-deps
-  const [hasSlots, setHasSlots] = useState<Record<string, boolean>>({});
-  useEffect(() => {
-    if (!ready || !items.length) return;
-    let live = true; setHasSlots({});
-    Promise.all(strip.map((d) => basketSlots(salonId, d, items).then((r) => [d, r.length > 0] as const)))
-      .then((rows) => { if (live) setHasSlots(Object.fromEntries(rows)); });
-    return () => { live = false; };
-  }, [ready, salonId, strip, itemsKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const slots: BasketSlot[] | null = byDate[date] ?? null;
+  const hasSlots: Record<string, boolean> = useMemo(() => Object.fromEntries(Object.entries(byDate).map(([d, v]) => [d, v.length > 0])), [byDate]);
 
   const groups = useMemo(() => {
     const g: Record<string, BasketSlot[]> = { morning: [], day: [], evening: [] };
@@ -211,7 +224,13 @@ export default function TimeStep() {
         </View>
 
         {!ready || slots === null ? (
-          <Text style={{ fontFamily: font.s, fontSize: 14, color: t.muted, marginTop: 20 }}>{tr('bkLoading')}</Text>
+          <View accessibilityLabel={tr('bkLoading')} style={{ marginTop: 14, gap: 8 }}>
+            {[0, 1, 2].map((r) => (
+              <View key={r} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: r ? 6 : 0 }}>
+                {[0, 1, 2, 3].map((c) => <View key={c} style={{ width: '23.5%', height: 44, borderRadius: 14, backgroundColor: t.fill, opacity: 0.7 }} />)}
+              </View>
+            ))}
+          </View>
         ) : slots.length === 0 ? (
           <Text style={{ fontFamily: font.s, fontSize: 14, color: t.muted, marginTop: 20 }}>{tr('bkNoSlots')}</Text>
         ) : (
