@@ -22,6 +22,20 @@ const nextConfig = {
   // The monorepo root, so the standalone trace keeps packages/shared and the server lands
   // at .next/standalone/apps/web/server.js (see Dockerfile.web). ESM has no __dirname.
   outputFileTracingRoot: path.join(path.dirname(fileURLToPath(import.meta.url)), "../../"),
+  // Old site paths (booqi-web) keep working: 301 to the page that replaced them. Query strings
+  // carry over. /legal/* needs no rule: the same paths exist here.
+  async redirects() {
+    return [
+      { source: "/activity", destination: "/bookings", permanent: true },
+      { source: "/activity/:id", destination: "/bookings/:id", permanent: true },
+      { source: "/profile", destination: "/me/profile", permanent: true },
+      { source: "/saved", destination: "/me/saved", permanent: true },
+      { source: "/rewards", destination: "/me/loyalty", permanent: true },
+      { source: "/support", destination: "/help", permanent: true },
+      { source: "/salon/:id/book", destination: "/salon/:id", permanent: true },
+      { source: "/categories", destination: "/search", permanent: true },
+    ];
+  },
   images: {
     // SEC-25: only booqi's own uploads on the API origin (from NEXT_PUBLIC_API_BASE, so
     // staging and production each allow themselves). Anything else is rendered unoptimised
