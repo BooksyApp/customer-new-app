@@ -14,7 +14,7 @@ import { Icon } from '@/components/Icon';
 import * as Location from 'expo-location';
 import { Button, MeshBg, Photo, Ring, Skeleton } from '@/components/ui';
 import { dateLabel, fill, fmtPrice, isoDate, monthName, parseIso } from '@/components/booking-ui';
-import { bookingEta, bookingStatusTag, listBookings, packageTitle, salonProfile, type Booking, type BookingEta } from '@/lib/api-booking';
+import { bookingEta, bookingStatusTag, groupVisits, listBookings, packageTitle, salonProfile, type Booking, type BookingEta } from '@/lib/api-booking';
 import { getSession, isSessionReady, loadSession, onSession } from '@/lib/session';
 import { api, type Salon } from '@/lib/api';
 import { font } from '@/theme/tokens';
@@ -49,7 +49,8 @@ export default function Bookings() {
 
   const today = useMemo(() => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; }, []);
   const todayIso = isoDate(today);
-  const list = rows ?? [];
+  // One card per visit: the rows that share a visitId are folded into one.
+  const list = useMemo(() => groupVisits(rows ?? []), [rows]);
   const upcoming = useMemo(() => list.filter((b) => !isCancelled(b) && !isPast(b, todayIso)).sort(byTime), [list, todayIso]);
   useEffect(() => { if (rows) setNavBadges({ bookings: upcoming.length }); }, [rows, upcoming.length]);
   const past = useMemo(() => list.filter((b) => isCancelled(b) || isPast(b, todayIso)).sort((a, b) => byTime(b, a)), [list, todayIso]);
@@ -124,6 +125,7 @@ export default function Bookings() {
                 <Ring size={46} uri={staffAvatar} name={next.staffName ?? next.salonName} />
               </View>
               <Text style={{ fontFamily: font.s, fontSize: 13, color: '#cfc7e6' }}>{tr('bkTodayLeave')}</Text>
+              <HeroTag b={next} />
               <Text style={{ fontFamily: font.x, fontSize: 26, color: '#fff', letterSpacing: -0.5 }}>{`${next.time} · ${next.salonName}`}</Text>
               <Text style={{ fontFamily: font.s, fontSize: 13.5, color: '#cfc7e6' }}>{[next.serviceName, next.staffName, etaText].filter(Boolean).join(' · ')}</Text>
               <View style={{ height: 36, marginTop: 12, marginBottom: 14 }}>
@@ -190,6 +192,17 @@ export default function Bookings() {
   );
 }
 
+/** Status pill on the dark "next visit" cards: a request still waiting for the salon must not look confirmed. */
+function HeroTag({ b }: { b: Booking }) {
+  const tag = bookingStatusTag(b);
+  if (!tag.label) return null;
+  return (
+    <View style={{ alignSelf: 'flex-start', height: 24, paddingHorizontal: 10, borderRadius: 999, justifyContent: 'center', marginTop: 8, backgroundColor: tag.tone === 'wait' ? '#f2a516' : 'rgba(255,255,255,.16)' }}>
+      <Text style={{ fontFamily: font.b, fontSize: 11.5, color: tag.tone === 'wait' ? '#1d1730' : '#fff' }}>{tag.label}</Text>
+    </View>
+  );
+}
+
 function NextCard({ b, days }: { b: Booking; days: number }) {
   const { t } = useTheme(); const { t: tr } = useI18n();
   return (
@@ -200,6 +213,7 @@ function NextCard({ b, days }: { b: Booking; days: number }) {
           <Text style={{ fontFamily: font.x, fontSize: 40, color: '#fff', letterSpacing: -1 }}>{`${days} ${tr('bkDaysUnit')}`}</Text>
           <Text style={{ fontFamily: font.s, fontSize: 15, color: '#cfc7e6' }}>{tr('bkLeft')}</Text>
         </View>
+        <HeroTag b={b} />
         <Text numberOfLines={2} style={{ fontFamily: font.x, fontSize: 18, color: '#fff', marginTop: 10 }}>{b.serviceName}</Text>
         <Text numberOfLines={2} style={{ fontFamily: font.s, fontSize: 13.5, color: '#cfc7e6', marginTop: 4 }}>{`${dateLabel(b.date)} · ${b.time} · ${b.salonName}`}</Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12 }}>
@@ -227,7 +241,8 @@ const Row = React.memo(function Row({ b }: { b: Booking }) {
       <Photo uri={b.coverUrl} name={b.salonName} w={160} style={{ width: 58, height: 58, borderRadius: 16, flexShrink: 0 }} />
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text numberOfLines={2} style={{ fontFamily: font.b, fontSize: 14.5, color: t.ink }}>{combo ?? b.serviceName}</Text>
-        <Text numberOfLines={2} style={{ fontFamily: font.s, fontSize: 12.5, color: t.muted, marginTop: 2 }}>{`${combo ? `${b.serviceName} · ` : ''}${dateLabel(b.date)} · ${b.time} · ${b.salonName}`}</Text>
+        <Text numberOfLines={2} style={{ fontFamily: font.s, fontSize: 12.5, color: t.muted, marginTop: 2 }}>{`${combo ? `${b.serviceName} · ` : ''}${dateLabel(b.date)} · ${b.endTime && b.parts ? `${b.time}–${b.endTime}` : b.time} · ${b.salonName}`}</Text>
+        {b.parts && b.staffName ? <Text numberOfLines={1} style={{ fontFamily: font.s, fontSize: 12.5, color: t.muted, marginTop: 1 }}>{[b.staffName, b.price != null ? fmtPrice(b.price) : null].filter(Boolean).join(' · ')}</Text> : null}
         {b.status.toUpperCase() === 'PENDING' && <Text style={{ fontFamily: font.b, fontSize: 12, color: t.vtext, marginTop: 2 }}>{bookingStatusTag(b).label}</Text>}
       </View>
       <Icon name="chev" size={18} color={t.ink3} />
@@ -257,7 +272,7 @@ const PastCard = React.memo(function PastCard({ b }: { b: Booking }) {
           <Text numberOfLines={1} style={{ fontFamily: font.b, fontSize: 13.5, color: t.ink }}>{[b.staffName, b.price != null ? fmtPrice(b.price) : null].filter(Boolean).join(' · ')}</Text>
           <Text style={{ fontFamily: font.s, fontSize: 12.5, color: t.muted }}>{cancelled ? b.time : tr('bkPayAtSalonShort')}</Text>
         </View>
-        {!cancelled && !/NO_SHOW|PENDING/i.test(b.status) && <Button kind="soft" size="sm" label={tr('bkReview')} onPress={() => router.push(`/booking/${b.id}?sheet=review` as any)} />}
+        {!cancelled && !b.reviewed && !/NO_SHOW|PENDING/i.test(b.status) && <Button kind="soft" size="sm" label={tr('bkReview')} onPress={() => router.push(`/booking/${b.id}?sheet=review` as any)} />}
         <Button kind="ink" size="sm" label={tr('bkRebook')} onPress={() => router.push(`/book/${b.salonId}` as any)} />
       </View>
     </View>

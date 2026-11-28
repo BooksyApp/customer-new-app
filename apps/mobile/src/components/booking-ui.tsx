@@ -62,7 +62,13 @@ export function fmtDur(min: number) {
   return [h ? `${h} saat` : '', m ? `${m} dəq` : ''].filter(Boolean).join(' ') || '0 dəq';
 }
 /** `35 ₼`; for a "from" price (`priceType` FROM, or a total that includes one) `35 ₼-dan`. */
-export const fmtPrice = (n: number | null | undefined, priceType?: string | boolean | null) => (n == null ? '' : `${Math.round(n)} ₼${priceType === 'FROM' || priceType === true ? '-dan' : ''}`);
+export const fmtPrice = (n: number | null | undefined, priceType?: string | boolean | null, priceMax?: number | null) => {
+  if (n == null) return '';
+  if (priceType === 'RANGE' && priceMax != null && priceMax > n) return `${Math.round(n)}–${Math.round(priceMax)} ₼`;
+  return `${Math.round(n)} ₼${priceType === 'FROM' || priceType === 'RANGE' || priceType === true ? '-dan' : ''}`;
+};
+/** Does a list of services contain a price that is not exact (a total over it reads "…-dan")? */
+export const isInexact = (xs: { priceType?: string | null }[]) => xs.some((x) => x.priceType === 'FROM' || x.priceType === 'RANGE');
 
 /** Replaces {key} placeholders in an i18n string. */
 export const fill = (s: string, v: Record<string, string>) => s.replace(/\{(\w+)\}/g, (_, k) => v[k] ?? '');

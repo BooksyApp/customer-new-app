@@ -5,7 +5,7 @@ export { ApiError };
 const MOCK = process.env.EXPO_PUBLIC_USE_MOCKS === '1';
 
 export type BookQuestion = { text: string; required: boolean };
-export type BookService = { id: string; name: string; price: number | null; durationMinutes: number; category: string | null; photoUrl: string | null; priceType?: string | null; questions?: BookQuestion[];
+export type BookService = { id: string; name: string; price: number | null; durationMinutes: number; category: string | null; photoUrl: string | null; priceType?: string | null; priceMax?: number | null; questions?: BookQuestion[];
   /** A combo is one basket item; the server expands it into its steps (each with its own master and time). */ combo?: boolean; steps?: { serviceId: string; name: string; durationMinutes: number }[] };
 export type BookStaff = { id: string; name: string; avatarUrl: string | null; rating: number | null; reviewCount: number; serviceIds: string[]; /** Per-service price override of this master (serviceId -> price). */ terms?: Record<string, number> };
 export type SalonBook = {
@@ -14,7 +14,7 @@ export type SalonBook = {
 };
 /** One bookable chain. Every item carries its own master and its own start / end (parallel chains start together). */
 export type BasketSlotItem = { serviceId: string; staffId: string | null; staffName: string | null; startTime?: string; endTime?: string; /** This master's price for the service, when the server sends it. */ price?: number | null; priceType?: string | null; /** Steps of one combo share these. */ packageId?: string | null; packageName?: string | null };
-export type BasketSlot = { startTime: string; endTime: string; items: BasketSlotItem[] };
+export type BasketSlot = { startTime: string; endTime: string; items: BasketSlotItem[]; /** The items come back in the order they will run, which is not the order the customer ticked. */ reordered?: boolean };
 export type Booking = {
   id: string; salonId: string; salonName: string; serviceName: string; staffName: string | null; date: string; time: string; endTime: string;
   status: string; price: number | null; currency: string | null; coverUrl: string | null; address: string | null; lateMinutes: number | null; cancelledBy: string | null;
@@ -25,6 +25,12 @@ export type Booking = {
   cancellationReason?: string | null;
   /** Rows of one multi-service visit share this id (the cart makes one booking per service). */
   visitId?: string | null;
+  /** 0-based order of this part inside its visit. */
+  visitIndex?: number | null;
+  /** Set on the card of a multi-part visit (list / detail): the parts, in running order. */
+  parts?: Booking[];
+  /** The customer already reviewed this visit, when the API says so. */
+  reviewed?: boolean;
 };
 
 const hm = (v: unknown) => String(v ?? '').slice(0, 5);
@@ -52,7 +58,7 @@ export async function salonProfile(id: string): Promise<SalonBook | null> {
   if (!r) return null;
   const services: BookService[] = (Array.isArray(r.services) ? r.services : []).map((s: any) => ({
     id: String(s.id), name: String(s.name ?? ''), price: num(s.price), durationMinutes: num(s.durationMinutes) ?? 0, category: str(s.category), photoUrl: assetUrl(str(s.photoUrl)) ?? null,
-    priceType: str(s.priceType), questions: parseQuestions(s.questions), combo: s.combo === true,
+    priceType: str(s.priceType), priceMax: num(s.priceMax), questions: parseQuestions(s.questions), combo: s.combo === true,
     steps: (Array.isArray(s.steps) ? s.steps : []).map((x: any) => ({ serviceId: String(x.serviceId), name: String(x.name ?? ''), durationMinutes: num(x.durationMinutes) ?? 0 })),
   }));
   const staff: BookStaff[] = (Array.isArray(r.staff) ? r.staff : []).map((p: any) => ({
@@ -68,9 +74,13 @@ export async function salonProfile(id: string): Promise<SalonBook | null> {
 }
 
 type SlotItems = { serviceId: string; staffId: string | null }[];
+/** Rescheduling: the booking whose own time counts as free (needs the customer's token). Part of every cache key, so a reschedule never reuses a normal booking's days. */
+export type SlotOpts = { excludeBookingId?: string; token?: string };
+const ck = (salonId: string, o?: SlotOpts) => (o?.excludeBookingId ? `${salonId}#x${o.excludeBookingId}` : salonId);
+const slotBody = (o: SlotOpts | undefined, b: Record<string, unknown>) => (o?.excludeBookingId ? { ...b, excludeBookingId: o.excludeBookingId } : b);
 const itemsKeyOf = (items: SlotItems) => items.map((i) => `${i.serviceId}:${i.staffId ?? ''}`).join(',');
 const parseSlots = (raw: any): BasketSlot[] => (Array.isArray(raw) ? raw : []).map((sl: any) => ({
-  startTime: hm(sl.startTime), endTime: hm(sl.endTime),
+  startTime: hm(sl.startTime), endTime: hm(sl.endTime), reordered: sl.reordered === true,
   items: (Array.isArray(sl.items) ? sl.items : []).map((i: any) => ({ serviceId: String(i.serviceId), staffId: i.staffId != null ? String(i.staffId) : null, staffName: str(i.staffName), startTime: i.startTime ? hm(i.startTime) : undefined, endTime: i.endTime ? hm(i.endTime) : undefined,
     price: num(i.price), priceType: str(i.priceType), packageId: i.packageId != null ? String(i.packageId) : null, packageName: str(i.packageName) })),
 }));
@@ -88,8 +98,8 @@ const SLOT_TTL = 60_000;
 const dayCache = new Map<string, { at: number; slots: BasketSlot[] }>();
 const inflight = new Map<string, Promise<unknown>>();
 const dayKey = (salonId: string, items: SlotItems, date: string) => `${salonId}|${itemsKeyOf(items)}|${date}`;
-export const cachedDay = (salonId: string, items: SlotItems, date: string): BasketSlot[] | undefined => {
-  const hit = dayCache.get(dayKey(salonId, items, date));
+export const cachedDay = (salonId: string, items: SlotItems, date: string, o?: SlotOpts): BasketSlot[] | undefined => {
+  const hit = dayCache.get(dayKey(ck(salonId, o), items, date));
   return hit && Date.now() - hit.at < SLOT_TTL ? hit.slots : undefined;
 };
 const putDay = (salonId: string, items: SlotItems, date: string, slots: BasketSlot[]) => { dayCache.set(dayKey(salonId, items, date), { at: Date.now(), slots }); };
@@ -104,9 +114,9 @@ const once = <T,>(key: string, run: () => Promise<T>): Promise<T> => {
 };
 
 /** Bookable start times on one date for the chosen services (uncached). Empty on failure. */
-export async function basketSlots(salonId: string, date: string, items: SlotItems): Promise<BasketSlot[]> {
+export async function basketSlots(salonId: string, date: string, items: SlotItems, o?: SlotOpts): Promise<BasketSlot[]> {
   if (MOCK) return mockSlots(date);
-  const r = await request<any>(`/api/public/studios/${encodeURIComponent(salonId)}/basket/slots`, 'POST', { date, items }).catch(() => null);
+  const r = await request<any>(`/api/public/studios/${encodeURIComponent(salonId)}/basket/slots`, 'POST', slotBody(o, { date, items }), o?.excludeBookingId ? o.token : undefined).catch(() => null);
   return parseSlots(r?.slots);
 }
 /** One day through the cache; concurrent callers share one request. Failures are not cached. */
@@ -176,7 +186,7 @@ export async function createBooking(token: string, p: { salonId: string; date: s
 
 /** One thing the customer books: an ordinary service, or a combo with its steps (slot items sharing a packageId). */
 export type SlotUnit = {
-  key: string; title: string; combo: boolean; price: number | null; from: boolean;
+  key: string; title: string; combo: boolean; price: number | null; from: boolean; priceType?: string | null; priceMax?: number | null;
   steps: { serviceId: string; name: string; staffId: string | null; staff: string | null; from: string | null; to: string | null }[];
 };
 /**
@@ -189,7 +199,7 @@ export function slotUnits(salon: SalonBook | null, services: BookService[], slot
   services.forEach((s) => { names.set(s.id, s.name); (s.steps ?? []).forEach((x) => names.set(x.serviceId, x.name)); });
   const combos = services.filter((s) => s.combo);
   if (!slot) {
-    return services.map((s) => ({ key: s.id, title: s.name, combo: !!s.combo, price: linePrice(salon, s, picks[s.id]?.id ?? null), from: s.priceType === 'FROM',
+    return services.map((s) => ({ key: s.id, title: s.name, combo: !!s.combo, price: linePrice(salon, s, picks[s.id]?.id ?? null), from: s.priceType === 'FROM' || s.priceType === 'RANGE', priceType: s.priceType, priceMax: s.priceMax,
       steps: s.combo ? [] : [{ serviceId: s.id, name: s.name, staffId: picks[s.id]?.id ?? null, staff: picks[s.id]?.name ?? null, from: start || null, to: null }] }));
   }
   const units: SlotUnit[] = []; const paid = new Map<string, boolean>(); let nth = 0;
@@ -197,12 +207,14 @@ export function slotUnits(salon: SalonBook | null, services: BookService[], slot
     const step = { serviceId: it.serviceId, name: names.get(it.serviceId) ?? '', staffId: it.staffId, staff: it.staffName ?? picks[it.serviceId]?.name ?? null, from: it.startTime ?? (start || null), to: it.endTime ?? null };
     if (it.packageId) {
       let u = units.find((x) => x.key === it.packageId);
-      if (!u) { const c = combos[nth++]; u = { key: it.packageId, title: it.packageName ?? c?.name ?? '', combo: true, price: 0, from: c?.priceType === 'FROM', steps: [] }; units.push(u); paid.set(it.packageId, true); }
+      if (!u) { const c = combos[nth++]; u = { key: it.packageId, title: it.packageName ?? c?.name ?? '', combo: true, price: 0, from: c?.priceType === 'FROM' || c?.priceType === 'RANGE', steps: [] }; units.push(u); paid.set(it.packageId, true); }
       u.steps.push(step);
       if (it.price == null) paid.set(it.packageId, false); else u.price = (u.price ?? 0) + it.price;
     } else {
       const svc = services.find((x) => x.id === it.serviceId);
-      units.push({ key: `${idx}`, title: step.name, combo: false, price: svc ? linePrice(salon, svc, it.staffId, it) : it.price ?? null, from: svc?.priceType === 'FROM' || it.priceType === 'FROM', steps: [step] });
+      const price = svc ? linePrice(salon, svc, it.staffId, it) : it.price ?? null;
+      const kind = svc?.priceType ?? it.priceType ?? null; const exact = svc ? price === svc.price : false;
+      units.push({ key: `${idx}`, title: step.name, combo: false, price, from: kind === 'FROM' || kind === 'RANGE', priceType: kind, priceMax: kind === 'RANGE' && exact ? svc?.priceMax ?? null : null, steps: [step] });
     }
   });
   // A combo whose steps carry no price falls back to the combo's own list price.
@@ -220,9 +232,36 @@ const norm = (r: any): Booking => {
     price: num(r.priceAfterDiscount) ?? num(r.price), currency: str(r.currency), coverUrl: assetUrl(str(r.coverImageUrl)) ?? null, address: str(r.addressFull),
     lateMinutes: typeof r.lateMinutes === 'number' ? r.lateMinutes : null, cancelledBy: str(r.cancelledBy),
     cancellationReason: str(r.cancellationReason) ?? (r.cancelledBy && String(r.cancelledBy).toUpperCase() !== 'CUSTOMER' ? str(r.cancellationNote) : null),
-    serviceId: str(r.serviceId), staffId: str(r.staffId), visitId: str(r.visitId), packageId: r.packageId != null ? String(r.packageId) : null,
+    serviceId: str(r.serviceId), staffId: str(r.staffId), visitId: str(r.visitId), visitIndex: typeof r.visitIndex === 'number' ? r.visitIndex : null, reviewed: r.reviewed === true || r.hasReview === true || r.reviewId != null, packageId: r.packageId != null ? String(r.packageId) : null,
   };
 };
+const STATUS_ORDER = ['PENDING', 'CONFIRMED', 'COMPLETED', 'NO_SHOW'];
+/**
+ * The rows of one visit as one booking: first start - last end, the services and masters of its parts, the visit total, and the
+ * "worst" live status (pending before confirmed; all parts cancelled = cancelled). Parts are in running order (visitIndex, then time).
+ */
+export function mergeVisit(rows: Booking[]): Booking {
+  const parts = [...rows].sort((a, b) => (a.visitIndex ?? 99) - (b.visitIndex ?? 99) || `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`));
+  const first = parts[0];
+  if (parts.length < 2) return first;
+  const open = parts.filter((p) => !/CANCEL|DECLIN|REJECT/i.test(p.status));
+  const shown = open.length ? open : parts;
+  const status = STATUS_ORDER.find((s) => parts.some((p) => p.status.toUpperCase() === s)) ?? first.status;
+  const samePkg = first.packageId && parts.every((p) => p.packageId === first.packageId) ? first.packageId : null;
+  const staff = Array.from(new Set(shown.map((p) => p.staffName).filter(Boolean) as string[]));
+  return {
+    ...first, parts, status, packageId: samePkg, serviceName: shown.map((p) => p.serviceName).join(' + '), staffName: staff.length ? staff.join(', ') : null,
+    time: shown[0].time, endTime: shown[shown.length - 1].endTime, price: shown.reduce<number | null>((a, p) => (a == null || p.price == null ? null : a + p.price), 0),
+    reviewed: parts.some((p) => p.reviewed),
+  };
+}
+/** The list with every multi-part visit folded into one card (rows without a visitId stay as they are). */
+export function groupVisits(rows: Booking[]): Booking[] {
+  const out: Booking[] = []; const seen = new Map<string, Booking[]>();
+  rows.forEach((r) => { if (!r.visitId) { out.push(r); return; } const g = seen.get(r.visitId); if (g) g.push(r); else { const n = [r]; seen.set(r.visitId, n); out.push(r); } });
+  return out.map((r) => (r.visitId && (seen.get(r.visitId)?.length ?? 0) > 1 ? mergeVisit(seen.get(r.visitId) as Booking[]) : r));
+}
+
 /** Last list fetched: the detail screen opens from it at once instead of refetching the whole list on every tap. */
 let bookingCache: Booking[] = [];
 export const cachedBookings = () => bookingCache;
@@ -285,8 +324,11 @@ export function bookingErrorText(e: unknown, fallback: string): string {
   return fallback;
 }
 
-export const cancelBooking = (token: string, id: string) =>
-  MOCK ? Promise.resolve() : request<void>(`/api/customer/bookings/${encodeURIComponent(id)}/cancel`, 'POST', undefined, token);
+export const cancelBooking = (token: string, id: string, reason?: string) =>
+  MOCK ? Promise.resolve() : request<void>(`/api/customer/bookings/${encodeURIComponent(id)}/cancel`, 'POST', reason ? { reason } : undefined, token);
+/** Cancels every part of a multi-service visit at once. */
+export const cancelVisit = (token: string, visitId: string, reason?: string) =>
+  MOCK ? Promise.resolve({}) : request<unknown>(`/api/customer/bookings/visit/${encodeURIComponent(visitId)}/cancel`, 'POST', reason ? { reason } : undefined, token);
 
 /** Leave time hint. Null when the server has none or on failure; lat/lng optional. */
 export type BookingEta = { minutesUntilStart: number; leaveBy: string | null; travelMinutes: number | null; distanceKm: number | null };

@@ -10,7 +10,7 @@ import { useTheme } from '@/theme/ThemeContext';
 import { useI18n } from '@/i18n';
 import { Icon } from '@/components/Icon';
 import { Button, Skeleton } from '@/components/ui';
-import { BookNav, Steps, fmtDur, fmtPrice } from '@/components/booking-ui';
+import { BookNav, Steps, fmtDur, fmtPrice, isInexact } from '@/components/booking-ui';
 import { salonProfile, type BookService, type SalonBook } from '@/lib/api-booking';
 import { useBooking } from '@/lib/booking-state';
 import { aura, font } from '@/theme/tokens';
@@ -86,7 +86,7 @@ export default function Services() {
                     <Text style={{ fontFamily: font.b, fontSize: 15.5, color: t.ink }}>{s.name}</Text>
                     <Text style={{ fontFamily: font.s, fontSize: 13, color: t.muted, marginTop: 2 }}>{[fmtDur(s.durationMinutes), s.combo ? (s.steps ?? []).map((x) => x.name).join(' + ') : (salon?.staff ?? []).filter((p) => p.serviceIds.includes(s.id)).map((p) => p.name.split(' ')[0]).join(', ')].filter(Boolean).join(' · ')}</Text>
                   </View>
-                  <Text style={{ fontFamily: font.b, fontSize: 15.5, color: t.ink }}>{s.price != null ? fmtPrice(s.price, s.priceType) : ''}</Text>
+                  <Text style={{ fontFamily: font.b, fontSize: 15.5, color: t.ink }}>{s.price != null ? fmtPrice(s.price, s.priceType, s.priceMax) : ''}</Text>
                   <Pressable onPress={() => toggle(s)} accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={s.name}
                     style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' }}>
                     <View style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? t.violet : 'transparent', borderWidth: on ? 0 : 1.5, borderColor: t.ink3 }}>
@@ -106,7 +106,7 @@ export default function Services() {
           </View>
           <View style={{ flex: 1 }}>
             <Text style={{ fontFamily: font.s, fontSize: 12.5, color: '#cfc7e6' }}>{fmtDur(mins)}</Text>
-            <Text style={{ fontFamily: font.b, fontSize: 17, color: '#fff' }}>{fmtPrice(total, bk.services.some((x) => x.priceType === 'FROM'))}</Text>
+            <Text style={{ fontFamily: font.b, fontSize: 17, color: '#fff' }}>{fmtPrice(total, isInexact(bk.services))}</Text>
           </View>
           <Button label={tr('bkContinue')} onPress={() => router.push(`/book/${salonId}/time` as any)} style={{ height: 52, paddingHorizontal: 20 }} />
         </View>

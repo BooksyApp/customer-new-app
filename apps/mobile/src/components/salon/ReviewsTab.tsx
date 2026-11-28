@@ -50,6 +50,8 @@ const ReviewCard = memo(function ReviewCard({ r, salonName }: { r: SalonReview; 
 export function ReviewsTab({ reviews, salonName, ratingAverage, reviewCount }: { reviews: SalonReview[]; salonName: string; ratingAverage: number | null; reviewCount: number }) {
   const { t } = useTheme();
   const [withPhotos, setWithPhotos] = useState(false);
+  // With every review loaded the mean of them is the truth (one decimal: 4,5, never a rounded 5).
+  const headline = reviews.length > 0 && reviews.length >= reviewCount ? reviews.reduce((a, r) => a + r.rating, 0) / reviews.length : ratingAverage;
   const withPhotoCount = reviews.filter((r) => r.photos.length > 0).length;
   const rows = withPhotos ? reviews.filter((r) => r.photos.length > 0) : reviews;
   // Bars use the reviews loaded for this page, not the full rating histogram.
@@ -59,7 +61,7 @@ export function ReviewsTab({ reviews, salonName, ratingAverage, reviewCount }: {
     <View>
       <View style={{ flexDirection: 'row', gap: 16, alignItems: 'center', padding: 14, borderRadius: 20, backgroundColor: t.surface, marginTop: 12 }}>
         <View>
-          <Text style={{ fontFamily: font.x, fontSize: 46, letterSpacing: -1.8, lineHeight: 50, color: t.ink }}>{ratingAverage != null ? ratingAverage.toFixed(1).replace('.', ',') : '—'}</Text>
+          <Text style={{ fontFamily: font.x, fontSize: 46, letterSpacing: -1.8, lineHeight: 50, color: t.ink }}>{headline != null ? headline.toFixed(1).replace('.', ',') : '—'}</Text>
           <Text style={{ fontFamily: font.s, fontSize: 12, color: t.muted, marginTop: 6 }}>{`${reviewCount} rəy`}</Text>
         </View>
         <View style={{ flex: 1, gap: 5 }}>

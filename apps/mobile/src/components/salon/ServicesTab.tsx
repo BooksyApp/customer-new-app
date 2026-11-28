@@ -11,6 +11,9 @@ import type { SalonService, SalonStaff } from '@/lib/api-salon';
 
 /** Artifact F13: most booked services as large tiles, category chips, then the photo list with a + toggle. */
 const COMBOS = 'Dəstlər';
+/** `30 ₼`, FROM `30 ₼-dan`, RANGE `30–50 ₼` (`30 ₼-dan` while the top is unknown). */
+const priceTxt = (s: SalonService, currency: string | null) => (s.priceType === 'RANGE' && s.priceMax != null && s.priceMax > s.price ? `${String(s.price).replace('.', ',')}–${money(s.priceMax, currency)}`
+  : `${money(s.price, currency)}${s.priceType === 'FROM' || s.priceType === 'RANGE' ? '-dan' : ''}`);
 export function ServicesTab({ services, staff, currency, picked, onToggle }: { services: SalonService[]; staff: SalonStaff[]; currency: string | null; picked: Record<string, boolean>; onToggle: (id: string) => void }) {
   const { t } = useTheme();
   const [cat, setCat] = useState<string | null>(null);
@@ -55,7 +58,7 @@ export function ServicesTab({ services, staff, currency, picked, onToggle }: { s
                 </View>
                 <View style={{ position: 'absolute', left: 10, right: 10, bottom: 10 }}>
                   <Text numberOfLines={2} style={{ fontFamily: font.b, fontSize: 14.5, color: '#fff' }}>{s.name}</Text>
-                  <Text style={{ fontFamily: font.s, fontSize: 12, color: 'rgba(255,255,255,.9)', marginTop: 2 }}>{[duration(s.durationMinutes), `${money(s.price, currency)}${s.priceType === 'FROM' ? '-dan' : ''}`].join(' · ')}</Text>
+                  <Text style={{ fontFamily: font.s, fontSize: 12, color: 'rgba(255,255,255,.9)', marginTop: 2 }}>{[duration(s.durationMinutes), priceTxt(s, currency)].join(' · ')}</Text>
                   <Text style={{ fontFamily: font.s, fontSize: 11.5, color: 'rgba(255,255,255,.75)', marginTop: 1 }}>{`Bu ay ${s.bookingCount30d} rezerv`}</Text>
                 </View>
               </Pressable>
@@ -92,7 +95,7 @@ export function ServicesTab({ services, staff, currency, picked, onToggle }: { s
               <Text numberOfLines={1} style={{ fontFamily: font.b, fontSize: 15.5, color: t.ink }}>{s.name}</Text>
               <Text numberOfLines={s.combo ? 2 : 1} style={{ fontFamily: font.s, fontSize: 13, color: t.muted, marginTop: 2 }}>{(s.combo ? [s.steps.map((x) => x.name).join(' + '), duration(s.durationMinutes)] : [duration(s.durationMinutes), staffFor(s.id)]).filter(Boolean).join(' · ')}</Text>
             </View>
-            <Text style={{ fontFamily: font.b, fontSize: 15.5, color: t.ink }}>{`${money(s.price, currency)}${s.priceType === 'FROM' ? '-dan' : ''}`}</Text>
+            <Text style={{ fontFamily: font.b, fontSize: 15.5, color: t.ink }}>{priceTxt(s, currency)}</Text>
             <Pressable onPress={() => toggle(s.id)} accessibilityRole="button" accessibilityLabel={s.name} accessibilityState={{ selected: !!picked[s.id] }}
               style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
               <View style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: picked[s.id] ? t.violet : t.surface, borderWidth: picked[s.id] ? 0 : 1, borderColor: t.line }}>

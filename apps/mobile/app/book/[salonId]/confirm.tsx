@@ -65,7 +65,10 @@ export default function Confirm() {
   // "any" items go with the master the slot assigned (so the booking is the slot shown), flagged as the system's choice.
   // A combo goes as one item with no master (the server plans its steps); the others carry the master of the slot.
   const stepOf = (id: string) => units.filter((u) => !u.combo).flatMap((u) => u.steps).find((x) => x.serviceId === id);
-  const items = bk.services.map((sv) => ({
+  // Cart items go in the slot's running order (the server planned the chain in that order); without a slot, as ticked.
+  const combosOf = bk.services.filter((x) => x.combo); let nthCombo = 0;
+  const ordered = slot ? units.map((u) => (u.combo ? combosOf[nthCombo++] : bk.services.find((x) => x.id === u.steps[0]?.serviceId))).filter((x): x is typeof bk.services[number] => !!x) : bk.services;
+  const items = (ordered.length === bk.services.length ? ordered : bk.services).map((sv) => ({
     serviceId: sv.id, staffId: sv.combo ? null : stepOf(sv.id)?.staffId ?? bk.staffByService[sv.id]?.id ?? null, auto: !sv.combo && !bk.staffByService[sv.id],
     answers: (sv.questions ?? []).map((q) => ({ question: q.text, answer: answerOf(sv.id, q.text).trim() })).filter((a) => a.answer),
   }));
@@ -143,7 +146,7 @@ export default function Confirm() {
                     <Text numberOfLines={2} style={{ fontFamily: font.b, fontSize: 14.5, color: t.ink }}>{u.title}</Text>
                     {!u.combo && u.steps[0] ? <Text numberOfLines={1} style={{ fontFamily: font.s, fontSize: 12.5, color: t.muted, marginTop: 1 }}>{[u.steps[0].staff ?? tr('bkAnyStaff'), u.steps[0].from ? (u.steps[0].to ? `${u.steps[0].from}–${u.steps[0].to}` : u.steps[0].from) : null].filter(Boolean).join(' · ')}</Text> : null}
                   </View>
-                  <Text style={{ fontFamily: font.s, fontSize: 14, color: t.ink, flexShrink: 0 }}>{fmtPrice(u.price, u.from)}</Text>
+                  <Text style={{ fontFamily: font.s, fontSize: 14, color: t.ink, flexShrink: 0 }}>{fmtPrice(u.price, u.priceType ?? u.from, u.priceMax)}</Text>
                 </View>
                 {u.combo && u.steps.map((x, i) => (
                   <Text key={i} numberOfLines={2} style={{ fontFamily: font.s, fontSize: 12.5, color: t.muted, marginTop: 2, paddingLeft: 10 }}>{[x.name, x.staff, x.from ? (x.to ? `${x.from}–${x.to}` : x.from) : null].filter(Boolean).join(' · ')}</Text>
@@ -155,6 +158,7 @@ export default function Confirm() {
               <Text style={{ fontFamily: font.b, fontSize: 18, color: t.ink }}>{fmtPrice(price, anyFrom)}</Text>
             </View>
           </View>
+          {slot?.reordered ? <Text style={{ fontFamily: font.s, fontSize: 12.5, lineHeight: 17, color: t.muted, paddingHorizontal: 18, paddingTop: 6 }}>Xidmətlərin ardıcıllığı boş vaxta görə dəyişdirildi</Text> : null}
           <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center', margin: 8, marginHorizontal: 18, marginBottom: 18, padding: 12, borderRadius: 16, backgroundColor: t.oksoft }}>
             <Icon name="wallet" size={20} color={t.ok} />
             <Text style={{ flex: 1, fontFamily: font.s, fontSize: 13, lineHeight: 18, color: t.ok }}>{tr('bkPayAtSalon')}</Text>

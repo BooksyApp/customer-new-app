@@ -1,6 +1,6 @@
 import { request, assetUrl, num, str } from './api';
 
-export type SalonService = { id: string; name: string; durationMinutes: number; price: number; category: string | null; photoUrl: string | null; bookingCount30d: number; priceType: string | null; combo: boolean; steps: { serviceId: string; name: string; durationMinutes: number }[] };
+export type SalonService = { id: string; name: string; durationMinutes: number; price: number; category: string | null; photoUrl: string | null; bookingCount30d: number; priceType: string | null; priceMax: number | null; combo: boolean; steps: { serviceId: string; name: string; durationMinutes: number }[] };
 export type SalonStaff = { id: string; fullName: string; role: string | null; avatarUrl: string | null; serviceIds: string[]; nextFree: string | null; rating: number | null; reviewCount: number };
 export type SalonReview = {
   id: string; rating: number; comment: string | null; authorName: string | null; createdAt: string; staffName: string | null; staffAvatarUrl: string | null;
@@ -22,7 +22,7 @@ const count = (v: unknown) => (typeof v === 'number' ? v : 0);
 
 const toService = (r: any): SalonService => ({
   id: String(r.id), name: String(r.name ?? ''), durationMinutes: count(r.durationMinutes), price: num(r.price) ?? 0, category: str(r.category),
-  photoUrl: photo(r.photoUrl), bookingCount30d: count(r.bookingCount30d), priceType: str(r.priceType), combo: r.combo === true,
+  photoUrl: photo(r.photoUrl), bookingCount30d: count(r.bookingCount30d), priceType: str(r.priceType), priceMax: num(r.priceMax), combo: r.combo === true,
   steps: arr(r.steps).map((x) => ({ serviceId: String(x.serviceId), name: String(x.name ?? ''), durationMinutes: count(x.durationMinutes) })),
 });
 const toStaff = (r: any): SalonStaff => ({
