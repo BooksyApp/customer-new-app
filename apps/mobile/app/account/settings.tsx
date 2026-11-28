@@ -1,10 +1,13 @@
 import React, { useState } from 'react';
-import { View } from 'react-native';
+import { Linking, View } from 'react-native';
+import { router } from 'expo-router';
+import Constants from 'expo-constants';
 import { Pressable } from '@/components/Pressable';
 import { Text } from '@/components/Text';
-import { Button } from '@/components/ui';
+import { Icon } from '@/components/Icon';
+import { Button, Ring } from '@/components/ui';
 import { BottomSheet } from '@/components/BottomSheet';
-import { Field, GLbl, Group, Page, Row, SignedOut, Toggle, useLoad, useSession } from '@/components/acct';
+import { Field, GLbl, Group, Page, Row, Toggle, useLoad, useSession } from '@/components/acct';
 import { useTheme } from '@/theme/ThemeContext';
 import { useI18n, type Lang } from '@/i18n';
 import { font } from '@/theme/tokens';
@@ -13,91 +16,167 @@ import { signOut, usePushPerm } from '@/lib/push';
 import { openAppSettings } from '@/lib/permissions';
 import { shareText } from '@/lib/share';
 
-const KEYS: [A.NotifKey, string][] = [['BOOKING_REMINDER', 'acNBookingReminder'], ['BOOKING_CHANGE', 'acNBookingChange'], ['SALON_NEWS', 'acNSalonNews'], ['LOOKS_STORIES', 'acNLooks'], ['MESSAGES', 'acNMessages'], ['SUPPORT_REPLY', 'acNSupport']];
+const SITE = 'https://getbooqi.tech';
+const KEYS: [A.NotifKey, string, string][] = [['BOOKING_REMINDER', 'acNBookingReminder', 'stNBookingReminderS'], ['BOOKING_CHANGE', 'acNBookingChange', 'stNBookingChangeS'], ['SALON_NEWS', 'acNSalonNews', 'stNSalonNewsS'], ['LOOKS_STORIES', 'acNLooks', 'stNLooksS'], ['MESSAGES', 'acNMessages', 'stNMessagesS'], ['SUPPORT_REPLY', 'acNSupport', 'stNSupportS']];
 const CH: [keyof A.NotifChannels, string][] = [['push', 'acChPush'], ['email', 'acChEmail'], ['sms', 'acChSms']];
+const open = (path: string) => { Linking.openURL(`${SITE}${path}`).catch(() => {}); };
 
-/** F35 Ayarlar: theme previews, language, notifications (per type and channel), consent, password, privacy, sign out. Works signed out for theme and language. */
+/** Mini screen drawn inside a theme preview card. */
+function Mini({ bg, card, l1, l2, flex }: { bg: string; card: string; l1: string; l2: string; flex?: boolean }) {
+  return (
+    <View style={{ flex: flex ? 1 : undefined, width: flex ? undefined : '100%', height: '100%', backgroundColor: bg, padding: 8, gap: 5 }}>
+      <View style={{ height: 34, borderRadius: 8, backgroundColor: card }} />
+      <View style={{ height: 8, borderRadius: 4, width: '70%', backgroundColor: l1 }} /><View style={{ height: 8, borderRadius: 4, width: '45%', backgroundColor: l2 }} />
+    </View>
+  );
+}
+
+/** Ayarlar: account, notifications (per type and channel + phone push), appearance and language, privacy and legal, help, sign out, delete account, version. Signed out: appearance, language, legal, help. */
 export default function Settings() {
   const { t, mode, setMode } = useTheme(); const { t: tr, lang, setLang } = useI18n(); const s = useSession();
-  const prefs = useLoad(A.notifPrefs); const cons = useLoad(A.consent);
-  const [sheet, setSheet] = useState<null | 'pw' | 'privacy' | 'licenses'>(null);
+  const prefs = useLoad(A.notifPrefs); const cons = useLoad(A.consent); const prof = useLoad(A.profile);
+  const [sheet, setSheet] = useState<null | 'pw' | 'privacy' | 'licenses' | 'out' | 'del'>(null);
   const [cur, setCur] = useState(''); const [nw, setNw] = useState(''); const [m, setM] = useState<string | null>(null);
+  const [pw, setPw] = useState(''); const [delErr, setDelErr] = useState(false); const [saveErr, setSaveErr] = useState(false);
   const tk = s?.token; const push = usePushPerm(s?.email);
+  const red = t.dark ? '#ff8a80' : '#b42318';
+  const fail = (reload: () => void) => () => { setSaveErr(true); reload(); };
   const setCh = async (k: A.NotifKey, ch: keyof A.NotifChannels, v: boolean) => {
     if (!tk || !prefs.d) return;
+    setSaveErr(false);
     prefs.setD({ ...prefs.d, [k]: { ...prefs.d[k], [ch]: v } });
-    A.setNotifPrefs(tk, { [k]: { [ch]: v } }).then(prefs.setD).catch(prefs.reload);
+    A.setNotifPrefs(tk, { [k]: { [ch]: v } }).then(prefs.setD).catch(fail(prefs.reload));
   };
-  const setCons = (b: Partial<A.Consent>) => { if (!tk || !cons.d) return; cons.setD({ ...cons.d, ...b }); A.setConsent(tk, b).then(cons.setD).catch(cons.reload); };
-  const themes: [typeof mode, string, string, string, string][] = [['system', 'acSystem', '#fbf7f2', '#e3dace', '#6f52ed'], ['light', 'acLight', '#ffffff', '#e3dace', '#e3dace'], ['dark', 'acDark', '#14111d', '#332d40', '#332d40']];
+  const setCons = (b: Partial<A.Consent>) => { if (!tk || !cons.d) return; setSaveErr(false); cons.setD({ ...cons.d, ...b }); A.setConsent(tk, b).then(cons.setD).catch(fail(cons.reload)); };
+  const doDelete = async () => { setDelErr(false); try { await A.deleteAccount(tk!, pw); setSheet(null); await signOut(); } catch { setDelErr(true); } };
+  const themes: [typeof mode, string][] = [['system', 'acSystem'], ['light', 'acLight'], ['dark', 'acDark']];
   const langs: [Lang, string][] = [['az', 'Azərbaycan'], ['en', 'English'], ['ru', 'Русский']];
+  const L = { bg: '#fbf7f2', card: '#efe8df', l1: '#e3dace', l2: '#6f52ed' }; const D = { bg: '#14111d', card: '#2a2538', l1: '#332d40', l2: '#6f52ed' };
+  const name = prof.d?.fullName || s?.name || ''; const email = prof.d?.email || s?.email || '';
+  const pushSub = push.perm === 'granted' ? tr('stPushOn') : push.perm === 'settings' ? tr('stPushBlocked') : tr('stPushAsk');
+  const version = Constants.expoConfig?.version ?? '';
+  const sheetTitle = { fontFamily: font.x, fontSize: 22, color: t.ink } as const;
+  const note = (txt: string) => <Text style={{ fontFamily: font.s, fontSize: 12.5, lineHeight: 17, color: t.muted, marginTop: 8, marginHorizontal: 4 }}>{txt}</Text>;
   return (
     <Page title={tr('acSettings')}>
-      <GLbl>{tr('acAppearance')}</GLbl>
-      <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
-        {themes.map(([k, label, bg, l1, l2]) => { const on = mode === k; return (
-          <Pressable key={k} onPress={() => setMode(k)} accessibilityRole="radio" accessibilityState={{ selected: on }} accessibilityLabel={tr(label)} noScale style={{ flex: 1, alignItems: 'center' }}>
-            <View style={{ width: '100%', height: 92, borderRadius: 14, backgroundColor: bg, padding: 8, gap: 5, overflow: 'hidden', borderWidth: on ? 2 : 1, borderColor: on ? t.violet : t.line }}>
-              <View style={{ height: 34, borderRadius: 8, backgroundColor: k === 'dark' ? '#2a2538' : '#efe8df' }} />
-              <View style={{ height: 8, borderRadius: 4, width: '70%', backgroundColor: l1 }} /><View style={{ height: 8, borderRadius: 4, width: k === 'system' ? '40%' : '50%', backgroundColor: l2 }} />
-            </View>
-            <Text style={{ fontFamily: font.b, fontSize: 12.5, color: on ? t.vtext : t.ink, marginTop: 6 }}>{tr(label)}</Text>
-          </Pressable>); })}
-      </View>
-      <GLbl>{tr('acGeneral')}</GLbl>
-      <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
-        {langs.map(([k, n]) => { const on = lang === k; return (
-          <Pressable key={k} onPress={() => setLang(k)} accessibilityRole="radio" accessibilityState={{ selected: on }} style={{ flex: 1, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? t.ink : t.surface, borderWidth: on ? 0 : 1, borderColor: t.line }}>
-            <Text style={{ fontFamily: font.b, fontSize: 14, color: on ? t.canvas : t.ink }}>{n}</Text>
-          </Pressable>); })}
-      </View>
-
       {tk ? (
         <>
+          <GLbl>{tr('acAccount')}</GLbl>
+          <Group>
+            <Pressable onPress={() => router.push('/account/personal' as any)} accessibilityRole="button" accessibilityLabel={tr('acPersonal')} noScale>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 72, paddingVertical: 10 }}>
+                <Ring size={48} uri={prof.d?.photoUrl} name={name} flat />
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontFamily: font.b, fontSize: 15.5, color: t.ink }} numberOfLines={1}>{name || tr('acPersonal')}</Text>
+                  <Text style={{ fontFamily: font.m, fontSize: 12.5, color: t.muted, marginTop: 1 }} numberOfLines={1}>{email}</Text>
+                </View>
+                <Icon name="chev" size={16} color={t.ink3} />
+              </View>
+            </Pressable>
+            <Row icon="lock" label={tr('acChangePw')} onPress={() => { setCur(''); setNw(''); setM(null); setSheet('pw'); }} />
+          </Group>
+
           <GLbl>{tr('acNotifs')}</GLbl>
+          {saveErr ? <Text accessibilityRole="alert" style={{ fontFamily: font.s, fontSize: 12.5, color: red, marginTop: 8, marginHorizontal: 4 }}>{tr('stSaveFail')}</Text> : null}
           {push.perm !== 'unavailable' && push.perm !== 'checking' ? (
             <Group>
-              <Row icon="bell" label="Telefonda bildirişlər" sub={push.perm === 'granted' ? 'Rezerv və mesaj bildirişləri açıqdır. Söndürmək üçün Ayarlara keç.' : push.perm === 'settings' ? 'Telefon ayarlarında söndürülüb. Açmaq üçün toxun.' : 'Rezerv xatırlatmalarını və salon mesajlarını al.'}
-                right={<Toggle on={push.perm === 'granted'} label="Telefonda bildirişlər" onChange={() => { if (push.perm === 'granted') openAppSettings(); else void push.enable(); }} />} />
+              <Row icon="bell" label={tr('stPushRow')} sub={pushSub}
+                right={<Toggle on={push.perm === 'granted'} label={tr('stPushRow')} onChange={() => { if (push.perm === 'granted') openAppSettings(); else void push.enable(); }} />} />
             </Group>) : null}
           <Group>
-            {KEYS.map(([k, lbl]) => (
+            {KEYS.map(([k, lbl, sub]) => (
               <View key={k} style={{ paddingVertical: 12, gap: 8 }}>
-                <Text style={{ fontFamily: font.s, fontSize: 14.5, color: t.ink }}>{tr(lbl)}</Text>
+                <View>
+                  <Text style={{ fontFamily: font.s, fontSize: 14.5, color: t.ink }}>{tr(lbl)}</Text>
+                  <Text style={{ fontFamily: font.m, fontSize: 12, color: t.muted, marginTop: 1 }}>{tr(sub)}</Text>
+                </View>
                 <View style={{ flexDirection: 'row', gap: 8 }}>
                   {CH.map(([ch, cl]) => { const on = !!prefs.d?.[k]?.[ch]; return (
                     <Pressable key={ch} disabled={!prefs.d} onPress={() => setCh(k, ch, !on)} accessibilityRole="switch" accessibilityState={{ checked: on }} accessibilityLabel={`${tr(lbl)} ${tr(cl)}`} noScale
-                      style={{ height: 32, paddingHorizontal: 14, borderRadius: 16, backgroundColor: on ? t.vsoft : t.fill, borderWidth: 1, borderColor: on ? t.violet : t.line, justifyContent: 'center' }}>
+                      style={{ height: 32, paddingHorizontal: 14, borderRadius: 16, backgroundColor: on ? t.vsoft : t.fill, borderWidth: 1, borderColor: on ? t.violet : t.line, justifyContent: 'center', opacity: prefs.d ? 1 : 0.5 }}>
                       <Text style={{ fontFamily: font.b, fontSize: 12.5, color: on ? t.vtext : t.muted }}>{tr(cl)}</Text>
                     </Pressable>); })}
                 </View>
               </View>))}
           </Group>
+          {note(tr('stNotifHint'))}
+          <GLbl>{tr('stOffers')}</GLbl>
           <Group>
             <Row icon="mail" label={tr('acMarketingMail')} sub={tr('acMarketingMailS')} right={<Toggle on={!!cons.d?.allowMarketingEmails} disabled={!cons.d} label={tr('acMarketingMail')} onChange={(v) => setCons({ allowMarketingEmails: v })} />} />
             <Row icon="phone" label={tr('acMarketingSms')} right={<Toggle on={!!cons.d?.allowSmsNotifications} disabled={!cons.d} label={tr('acMarketingSms')} onChange={(v) => setCons({ allowSmsNotifications: v })} />} />
           </Group>
-          <GLbl>{tr('acAccount')}</GLbl>
-          <Group>
-            <Row icon="lock" label={tr('acChangePw')} onPress={() => { setCur(''); setNw(''); setM(null); setSheet('pw'); }} />
-            <Row icon="shield" label={tr('acPrivacy')} onPress={() => { setM(null); setSheet('privacy'); }} />
-            <Row icon="out" label={tr('acSignOut')} danger onPress={() => { void signOut(); }} />
+        </>
+      ) : null}
+
+      <GLbl>{tr('stLangTheme')}</GLbl>
+      <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }} accessibilityRole="radiogroup">
+        {themes.map(([k, label]) => { const on = mode === k; return (
+          <Pressable key={k} onPress={() => setMode(k)} accessibilityRole="radio" accessibilityState={{ selected: on }} accessibilityLabel={tr(label)} noScale style={{ flex: 1, alignItems: 'center' }}>
+            <View style={{ width: '100%', height: 92, borderRadius: 14, overflow: 'hidden', flexDirection: 'row', borderWidth: on ? 2 : 1, borderColor: on ? t.violet : t.line }}>
+              {k === 'system' ? <><Mini flex {...L} /><Mini flex {...D} /></> : <Mini {...(k === 'dark' ? D : { ...L, bg: '#ffffff' })} />}
+            </View>
+            <Text style={{ fontFamily: font.b, fontSize: 12.5, color: on ? t.vtext : t.ink, marginTop: 6 }}>{tr(label)}</Text>
+          </Pressable>); })}
+      </View>
+      <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }} accessibilityRole="radiogroup">
+        {langs.map(([k, n]) => { const on = lang === k; return (
+          <Pressable key={k} onPress={() => setLang(k)} accessibilityRole="radio" accessibilityState={{ selected: on }} accessibilityLabel={n} style={{ flex: 1, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? t.ink : t.surface, borderWidth: on ? 0 : 1, borderColor: t.line }}>
+            <Text style={{ fontFamily: font.b, fontSize: 14, color: on ? t.canvas : t.ink }}>{n}</Text>
+          </Pressable>); })}
+      </View>
+
+      <GLbl>{tr('stLegal')}</GLbl>
+      <Group>
+        {tk ? <Row icon="shield" label={tr('acPrivacy')} onPress={() => { setM(null); setSheet('privacy'); }} /> : null}
+        <Row icon="paper" label={tr('stTerms')} onPress={() => open('/legal/terms')} />
+        <Row icon="eye" label={tr('stPolicy')} onPress={() => open('/legal/privacy')} />
+        <Row icon="info" label={tr('stLicenses')} onPress={() => setSheet('licenses')} />
+      </Group>
+
+      <GLbl>{tr('stHelp')}</GLbl>
+      <Group>
+        <Row icon="help" label={tr('stFaq')} onPress={() => open('/help')} />
+        <Row icon="chat" label={tr('stContact')} onPress={() => router.push('/account/support' as any)} />
+      </Group>
+
+      {tk ? (
+        <>
+          <Group style={{ marginTop: 28 }}>
+            <Row icon="out" label={tr('acSignOut')} danger onPress={() => setSheet('out')} />
+          </Group>
+          <Group style={{ marginTop: 12 }}>
+            <Row icon="trash" label={tr('acDeleteAcc')} danger onPress={() => { setPw(''); setDelErr(false); setSheet('del'); }} />
           </Group>
         </>
       ) : null}
-      <GLbl>Haqqında</GLbl>
-      <Group>
-        <Row icon="info" label="Lisenziyalar" onPress={() => setSheet('licenses')} />
-      </Group>
+      {version ? <Text style={{ fontFamily: font.m, fontSize: 12, color: t.ink3, textAlign: 'center', marginTop: 24 }}>{`${tr('stVersion')} ${version}`}</Text> : null}
+
       <BottomSheet open={sheet === 'licenses'} onClose={() => setSheet(null)}>
         <View style={{ padding: 20, gap: 10 }}>
-          <Text style={{ fontFamily: font.x, fontSize: 22, color: t.ink }}>Lisenziyalar</Text>
+          <Text style={sheetTitle}>{tr('stLicenses')}</Text>
           <Text style={{ fontFamily: font.s, fontSize: 13, lineHeight: 18, color: t.muted }}>{'"Solar Icon Set by 480 Design (figma.com/community/file/1166831539721848736), licensed CC BY 4.0"'}</Text>
+        </View>
+      </BottomSheet>
+      <BottomSheet open={sheet === 'out'} onClose={() => setSheet(null)}>
+        <View style={{ padding: 20, gap: 6 }}>
+          <Text style={sheetTitle}>{tr('stSignOutQ')}</Text>
+          <Text style={{ fontFamily: font.s, fontSize: 14, lineHeight: 20, color: t.muted }}>{tr('stSignOutS')}</Text>
+          <Button label={tr('acSignOut')} onPress={() => { setSheet(null); void signOut(); }} style={{ marginTop: 12 }} />
+          <Button label={tr('acCancel')} kind="soft" onPress={() => setSheet(null)} style={{ marginTop: 8 }} />
+        </View>
+      </BottomSheet>
+      <BottomSheet open={sheet === 'del'} onClose={() => setSheet(null)}>
+        <View style={{ padding: 20, gap: 6 }}>
+          <Text style={sheetTitle}>{tr('acDeleteAcc')}</Text>
+          <Text style={{ fontFamily: font.s, fontSize: 14, lineHeight: 20, color: t.muted }}>{tr('acDeleteText')}</Text>
+          <Field label={tr('password')} value={pw} onChangeText={setPw} secureTextEntry error={delErr} />
+          <Button label={tr('acDeleteDo')} kind="outline" onPress={doDelete} disabled={!pw} style={{ marginTop: 12 }} />
+          <Button label={tr('acCancel')} kind="soft" onPress={() => setSheet(null)} style={{ marginTop: 8 }} />
         </View>
       </BottomSheet>
       <BottomSheet open={sheet === 'pw'} onClose={() => setSheet(null)}>
         <View style={{ padding: 20, gap: 4 }}>
-          <Text style={{ fontFamily: font.x, fontSize: 22, color: t.ink }}>{tr('acChangePw')}</Text>
+          <Text style={sheetTitle}>{tr('acChangePw')}</Text>
           <Field label={tr('acCurPw')} value={cur} onChangeText={setCur} secureTextEntry />
           <Field label={tr('acNewPw')} value={nw} onChangeText={setNw} secureTextEntry />
           {m ? <Text style={{ fontFamily: font.s, fontSize: 12, color: m === 'ok' ? t.ok : '#b42318', marginTop: 6 }}>{m === 'ok' ? tr('acSaved2') : tr('error')}</Text> : null}
@@ -106,7 +185,7 @@ export default function Settings() {
       </BottomSheet>
       <BottomSheet open={sheet === 'privacy'} onClose={() => setSheet(null)}>
         <View style={{ padding: 20, gap: 10 }}>
-          <Text style={{ fontFamily: font.x, fontSize: 22, color: t.ink }}>{tr('acPrivacy')}</Text>
+          <Text style={sheetTitle}>{tr('acPrivacy')}</Text>
           <Button label={tr('acExport')} kind="soft" onPress={async () => { try { shareText(await A.exportMyData(tk!), 'booqi-my-data.json'); } catch { setM('err'); } }} />
           <Text style={{ fontFamily: font.s, fontSize: 13, lineHeight: 18, color: t.muted }}>{tr('acEraseText')}</Text>
           <Button label={tr('acErase')} kind="outline" onPress={async () => { try { await A.eraseMyData(tk!); setM('ok'); } catch { setM('err'); } }} />

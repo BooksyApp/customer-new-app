@@ -62,10 +62,10 @@ export function Group({ children, style }: { children: React.ReactNode; style?: 
 }
 export function Row({ icon, label, sub, value, onPress, danger, right, badge, loading }: { icon?: string; label: string; sub?: string; value?: string; onPress?: () => void; danger?: boolean; right?: React.ReactNode; badge?: number; loading?: boolean }) {
   const { t } = useTheme();
-  const col = danger ? '#b42318' : t.ink;
+  const dng = t.dark ? '#ff8a80' : '#b42318'; const col = danger ? dng : t.ink;
   const inner = (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52, opacity: loading ? 0.5 : 1 }}>
-      {icon ? <Icon name={icon} size={20} color={danger ? '#b42318' : t.vtext} /> : null}
+      {icon ? <Icon name={icon} size={20} color={danger ? dng : t.vtext} /> : null}
       <View style={{ flex: 1, paddingVertical: sub ? 8 : 0 }}>
         <Text style={{ fontFamily: font.s, fontSize: 14.5, color: col }}>{label}</Text>
         {sub ? <Text style={{ fontFamily: font.m, fontSize: 12, color: t.muted, marginTop: 1 }}>{sub}</Text> : null}
