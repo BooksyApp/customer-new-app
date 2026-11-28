@@ -4,7 +4,7 @@
  * Blocks whose API is still deferred are hidden unless NEXT_PUBLIC_USE_MOCKS=true.
  */
 import { clientMarket } from "@/lib/market";
-import { api, assetUrl, salonPath, type Look, type PublicSalon } from "@/lib/api";
+import { api, assetUrl, salonPath, type Look, type PublicSalon, type SavedSalon } from "@/lib/api";
 import { PROOF_MIN, realCover } from "@/lib/format";
 import { openStory } from "@/components/StoryViewer";
 import { brandFallback, initialsFallback } from "@/lib/brandFallback";
@@ -533,11 +533,19 @@ function renderLooks(ctx: Ctx) {
 async function looks(ctx: Ctx) { feed.idx = 0; await loadFeed(ctx); renderLooks(ctx); }
 
 // ---- saved (me/saved on the W02 frame) ----------------------------------------------------------------------------
+/** A saved salon from the favorites row, in the shape the salon card reads (fields the list does not send stay empty). */
+const favSalon = (f: SavedSalon): PublicSalon => ({
+  id: f.businessId, logoUrl: null, slug: null, name: f.name, currency: null, businessAddress: f.address, latitude: null, longitude: null, minPrice: null,
+  hasTeam: false, coverImageUrl: f.coverImageUrl, ratingAverage: f.ratingAverage, reviewCount: f.reviewCount, createdAt: null, recentBookings: 0, category: f.category,
+  onlineBookingEnabled: false, verified: false, featured: false, discountPercent: null, discountEndsOn: null,
+});
 async function saved(ctx: Ctx) {
   if (!ctx.token) { ctx.router.replace(`/signin?next=${encodeURIComponent(ctx.here)}`); return; }
-  const [ids, all, sl] = await Promise.all([api.savedSalons(ctx.token), loadSalons(), api.savedLooks(ctx.token)]);
-  savedIds = new Set(ids.map(String)); feed.saved = new Set(sl.items.map((l) => l.id));
-  const mine = all.filter((s) => savedIds.has(String(s.id)));
+  // The saved list comes from the favorites rows themselves (the server joins the salon name, address and cover).
+  // Matching them against the public salon list dropped every salon outside that list, so the page looked empty.
+  const [favs, all, sl] = await Promise.all([api.myFavorites(ctx.token).catch(() => [] as SavedSalon[]), loadSalons(), api.savedLooks(ctx.token)]);
+  savedIds = new Set(favs.map((f) => String(f.businessId))); feed.saved = new Set(sl.items.map((l) => l.id));
+  const mine = favs.map((f) => all.find((s) => String(s.id) === String(f.businessId)) ?? favSalon(f));
   for (const r of ctx.roots) {
     if (r.closest(".mob")) {
       const mb = r.querySelector<HTMLElement>(".mb"); if (!mb) continue;
