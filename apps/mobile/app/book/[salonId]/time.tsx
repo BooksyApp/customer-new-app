@@ -140,8 +140,6 @@ export default function TimeStep() {
   const pickStaff = (sv: BookService, p: BookStaff | null) => bk.patch({ staffByService: { ...bk.staffByService, [sv.id]: p ? { id: p.id, name: p.name } : null }, time: null, slot: null });
   const pickDate = (iso: string) => bk.patch({ date: iso, time: null, slot: null });
   // Masters of the chosen chain (the picked ones, or the ones the slot assigned for "any").
-  const crew = chosen ? Array.from(new Set(chosen.items.map((i) => i.staffName).filter(Boolean) as string[])) : [];
-  const endOf = (s: BasketSlot) => s.endTime;
   // Price of the chosen chain: the slot's items (a combo's steps grouped), their own price, else master override / list price.
   const chosenUnits = slotUnits(bk.salon, bk.services, chosen, bk.staffByService);
   const chosenTotal = chosenUnits.reduce((a, u) => a + (u.price ?? 0), 0);
@@ -154,10 +152,7 @@ export default function TimeStep() {
 
   const renderGroup = (key: 'morning' | 'day' | 'evening', label: string) => groups[key].length === 0 ? null : (
     <View key={key}>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 14, marginBottom: 8 }}>
-        <Text style={{ fontFamily: font.s, fontSize: 13, color: t.muted }}>{label}</Text>
-        <Text style={{ fontFamily: font.s, fontSize: 13, color: t.muted }}>{`${groups[key].length} ${tr('bkFreeTimes')}`}</Text>
-      </View>
+      <Text style={{ fontFamily: font.s, fontSize: 13, color: t.muted, marginTop: 16, marginBottom: 10 }}>{label}</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         {groups[key].map((s) => {
           const on = chosen != null && slotsKey(chosen) === slotsKey(s);
@@ -174,7 +169,7 @@ export default function TimeStep() {
 
   return (
     <View style={{ flex: 1, backgroundColor: t.canvas }}>
-      <ScrollView contentContainerStyle={{ paddingTop: ins.top + 10, paddingHorizontal: 16, paddingBottom: 150 }} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={{ paddingTop: ins.top + 10, paddingHorizontal: 16, paddingBottom: ins.bottom + 110 }} showsVerticalScrollIndicator={false}>
         <BookNav title={tr('bkTimeAndStaff')} sub={`${bk.services.length} ${tr('bkServicesCount')} · ${fmtDur(mins)}`} />
         <Steps done={2} />
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
@@ -224,7 +219,7 @@ export default function TimeStep() {
           );
         })}
 
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 16, marginBottom: 10 }}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 28, marginBottom: 12 }}>
           <Text style={{ fontFamily: font.b, fontSize: 16, color: t.ink }}>{tr('bkWhichDay')}</Text>
           <Pressable onPress={() => setCal(true)} accessibilityRole="button" accessibilityLabel={tr('bkPickDay')} style={{ minHeight: 44, justifyContent: 'center' }}>
             <Text style={{ fontFamily: font.s, fontSize: 13, color: t.muted }}>{monthName(parseIso(date))}</Text>
@@ -235,10 +230,10 @@ export default function TimeStep() {
             const on = iso === date; const d = parseIso(iso);
             return (
               <Pressable key={iso} onPress={() => pickDate(iso)} accessibilityRole="button" accessibilityLabel={dayLong(iso)} accessibilityState={{ selected: on }}
-                style={{ flex: 1, height: 70, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? t.ink : t.surface, borderWidth: on ? 0 : 1, borderColor: t.line }}>
-                <Text style={{ fontFamily: font.s, fontSize: 11.5, color: on ? t.line : t.muted }}>{dayShort(iso)}</Text>
-                <Text style={{ fontFamily: font.x, fontSize: 18, color: on ? '#fff' : hasSlots[iso] === false ? '#9a93ad' : t.ink, lineHeight: 22 }}>{d.getDate()}</Text>
-                {hasSlots[iso] !== undefined && <View style={{ width: 5, height: 5, borderRadius: 3, marginTop: 4, backgroundColor: on ? '#ffc2cf' : hasSlots[iso] ? t.ok : '#c9c3d6' }} />}
+                style={{ flex: 1, height: 70, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? t.vsoft : t.surface, borderWidth: on ? 2 : 1, borderColor: on ? t.violet : t.line }}>
+                <Text style={{ fontFamily: font.s, fontSize: 11.5, color: on ? t.vtext : t.muted }}>{dayShort(iso)}</Text>
+                <Text style={{ fontFamily: font.x, fontSize: 18, color: hasSlots[iso] === false ? '#9a93ad' : t.ink, lineHeight: 22 }}>{d.getDate()}</Text>
+                {hasSlots[iso] !== undefined && <View style={{ width: 5, height: 5, borderRadius: 3, marginTop: 4, backgroundColor: on ? t.violet : hasSlots[iso] ? t.ok : '#c9c3d6' }} />}
               </Pressable>
             );
           })}
@@ -256,6 +251,7 @@ export default function TimeStep() {
           <Text style={{ fontFamily: font.s, fontSize: 14, color: t.muted, marginTop: 20 }}>{issueText ?? tr('bkNoSlots')}</Text>
         ) : (
           <>
+            <Text style={{ fontFamily: font.b, fontSize: 16, color: t.ink, marginTop: 28 }}>{tr('bkWhichTime')}</Text>
             {renderGroup('morning', tr('bkMorning'))}
             {renderGroup('day', tr('bkDay'))}
             {renderGroup('evening', tr('bkEvening'))}
@@ -263,12 +259,13 @@ export default function TimeStep() {
         )}
       </ScrollView>
 
-      <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 112 + ins.bottom, paddingTop: 12, paddingHorizontal: 16, backgroundColor: t.surface, borderTopWidth: 1, borderTopColor: t.line, flexDirection: 'row', alignItems: 'flex-start', gap: 12 }}>
+      {/* The one dark element on this step: summary + CTA only (same pill as the services step). */}
+      <View style={{ position: 'absolute', left: 12, right: 12, bottom: ins.bottom + 12, height: 70, borderRadius: 24, backgroundColor: t.ink, flexDirection: 'row', alignItems: 'center', paddingLeft: 16, paddingRight: 8, gap: 12 }}>
         <View style={{ flex: 1 }}>
-          <Text style={{ fontFamily: font.b, fontSize: 15, color: t.ink }}>{chosen ? `${dateLabel(date)}, ${chosen.startTime}` : dateLabel(date)}</Text>
-          <Text style={{ fontFamily: font.s, fontSize: 12.5, color: t.muted, marginTop: 2 }}>{chosen ? [crew.join(', '), `${chosen.startTime}–${endOf(chosen)}`, fmtPrice(chosenTotal, chosenFrom)].filter(Boolean).join(' · ') : tr('bkPickTime')}</Text>
+          <Text numberOfLines={1} style={{ fontFamily: font.b, fontSize: 15, color: '#fff' }}>{chosen ? `${dateLabel(date)}, ${chosen.startTime}` : dateLabel(date)}</Text>
+          <Text numberOfLines={1} style={{ fontFamily: font.s, fontSize: 12.5, color: '#cfc7e6', marginTop: 2 }}>{chosen ? fmtPrice(chosenTotal, chosenFrom) : tr('bkPickTime')}</Text>
         </View>
-        <Button label={tr('bkContinue')} disabled={!chosen} onPress={() => router.push(`/book/${salonId}/confirm` as any)} style={{ height: 52 }} />
+        <Button label={tr('bkContinue')} disabled={!chosen} onPress={() => router.push(`/book/${salonId}/confirm` as any)} style={{ height: 52, paddingHorizontal: 20 }} />
       </View>
 
       <CalendarSheet open={cal} value={date} onPick={pickDate} onClose={() => setCal(false)} />

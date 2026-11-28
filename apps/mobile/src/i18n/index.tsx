@@ -65,6 +65,7 @@ const D: Record<string, Record<Lang, string>> = {
   bkServicesCount: { az: 'xidmət', en: 'services', ru: 'услуги' },
   bkWho: { az: 'Kim?', en: 'Who?', ru: 'Кто?' },
   bkWhichDay: { az: 'Hansı gün?', en: 'Which day?', ru: 'Какой день?' },
+  bkWhichTime: { az: 'Hansı vaxt?', en: 'Which time?', ru: 'Какое время?' },
   bkAnyStaff: { az: 'İstənilən', en: 'Anyone', ru: 'Любой' },
   bkFastest: { az: 'ən tez', en: 'soonest', ru: 'ближайший' },
   bkFreeTimes: { az: 'boş vaxt', en: 'free times', ru: 'свободно' },
