@@ -12,7 +12,7 @@ import "@/styles/spec.css";
 import "@/styles/glue.css";
 
 const jakarta = Plus_Jakarta_Sans({ subsets: ["latin", "latin-ext"], weight: ["400", "500", "600", "700", "800"], variable: "--font-jakarta", display: "swap" });
-const SITE = process.env.NEXT_PUBLIC_SITE_URL || "https://new-app.getbooqi.tech";
+const SITE = process.env.NEXT_PUBLIC_SITE_URL || "https://getbooqi.tech";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE),
