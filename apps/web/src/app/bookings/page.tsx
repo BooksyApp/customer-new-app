@@ -1,6 +1,6 @@
-import { BookingsSwitch } from "@/components/BookingsSwitch";
+import { BookingsView } from "@/components/BookingsView";
 
-export const metadata = { title: "Rezervlər", robots: { index: false } };
+export const metadata = { title: "Rezervlərim", robots: { index: false } };
 export default function Page() {
-  return <BookingsSwitch />;
+  return <BookingsView />;
 }

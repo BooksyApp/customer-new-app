@@ -6,6 +6,7 @@ import { api, ApiError, mergeVisits, salonPath, type CustomerBooking as B } from
 import { downloadBookingIcs } from "@/lib/api-booking";
 import { bookingErrorText } from "@/lib/booking-errors";
 import { cancelWindowText } from "@/lib/booking-pricing";
+import { dayDiff, pastOf, upcomingOf } from "@/lib/bookings-view";
 import { canCancel, groupOf, statusLabel } from "@/lib/booking-status";
 import { brandFallback, initialsFallback } from "@/lib/brandFallback";
 import { realCover } from "@/lib/format";
@@ -27,7 +28,6 @@ const dayShort = (s: string) => azDate(new Date(s));
 const price = (b: B) => { const v = b.priceAfterDiscount ?? b.price; return v != null ? `${fmt(v)} ${cur(b.currency)}` : ""; };
 /** A combo shows its own name (the rows carry only its id, looked up in the salon profile); else the services joined. */
 const names = (b: B) => (b.packageId && st.combo[b.packageId]) || (b.visitServices?.length ? b.visitServices.join(" + ") : b.serviceName ?? "");
-const dayDiff = (s: string) => Math.round((new Date(iso(new Date(s))).getTime() - new Date(iso(new Date())).getTime()) / 86400000);
 
 type St = {
   list: B[]; tab: "up" | "past"; cur: B | null; mins: number; panel: "late" | "resched" | "cancel" | null; days: string[]; day: string; slots: Record<string, string[]>; time: string | null; busy: boolean; msg: string; late: string;
@@ -39,8 +39,8 @@ type St = {
   windows: Record<string, number | null>;
 };
 const st: St = { list: [], tab: "up", cur: null, mins: 10, panel: null, days: [], day: "", slots: {}, time: null, busy: false, msg: "", late: "", reason: REASONS[0], combo: {}, windows: {} };
-const upcoming = () => st.list.filter((b) => groupOf(b) === "upcoming").sort((a, b) => a.startAt.localeCompare(b.startAt));
-const pastList = () => st.list.filter((b) => groupOf(b) !== "upcoming").sort((a, b) => b.startAt.localeCompare(a.startAt));
+const upcoming = () => upcomingOf(st.list);
+const pastList = () => pastOf(st.list);
 let ctxRef: Ctx;
 
 /** The visits of the customer: one row per visit (a multi-service visit arrives as one row per service). */
