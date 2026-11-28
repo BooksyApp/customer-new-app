@@ -6,6 +6,7 @@ import { Pressable } from '@/components/Pressable';
 import { Text } from '@/components/Text';
 import { SignedOut, useLoad, useSession } from '@/components/acct';
 import { BookNav } from '@/components/booking-ui';
+import { EmptyState } from '@/components/EmptyState';
 import { MeshBg } from '@/components/ui';
 import { useTheme } from '@/theme/ThemeContext';
 import { useI18n } from '@/i18n';
@@ -56,7 +57,7 @@ export default function Notifications() {
           </Pressable>
         )}
         {L.d && items.length === 0 && (
-          <Text style={{ textAlign: 'center', fontFamily: font.m, fontSize: 15, lineHeight: 22, color: t.muted, marginTop: 60, paddingHorizontal: 24 }}>{tr('acNotifNone')}</Text>
+          <EmptyState icon="bell" title={tr('ntEmptyT')} text={tr('ntEmptyS')} cta={tr('ntEmptyCta')} onCta={() => router.push('/(tabs)/search' as any)} style={{ paddingTop: 56 }} />
         )}
         {items.map((n) => (
           <Pressable key={n.id} onPress={() => open(n)} accessibilityRole="button" style={{ flexDirection: 'row', gap: 10, padding: 14, borderRadius: 16, backgroundColor: t.surface, borderWidth: 0.5, borderColor: t.line, marginBottom: 8 }}>

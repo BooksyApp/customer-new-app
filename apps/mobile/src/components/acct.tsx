@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/EmptyState';
 import React, { useEffect, useState } from 'react';
 import { ScrollView, StyleProp, TextInput, TextInputProps, View, ViewStyle } from 'react-native';
 import { router, usePathname } from 'expo-router';
@@ -131,16 +132,8 @@ export function Chip({ label, on, onPress }: { label: string; on?: boolean; onPr
 export const Card = ({ children, style }: { children: React.ReactNode; style?: StyleProp<ViewStyle> }) => { const { t } = useTheme(); return <View style={[{ backgroundColor: t.surface, borderRadius: 16, padding: 12 }, cardShadow as any, style]}>{children}</View>; };
 
 /** Empty / unavailable / error state with an aura icon tile, as the artifact's F25 empty. */
-export function Empty({ icon, title, text, cta, onCta }: { icon: string; title: string; text?: string; cta?: string; onCta?: () => void }) {
-  const { t } = useTheme();
-  return (
-    <View style={{ alignItems: 'center', paddingVertical: 40, paddingHorizontal: 12, gap: 8 }}>
-      <View style={{ width: 64, height: 64, borderRadius: 20, backgroundColor: t.vsoft, alignItems: 'center', justifyContent: 'center', marginBottom: 6 }}><Icon name={icon} size={28} color={t.vtext} /></View>
-      <Text style={{ fontFamily: font.x, fontSize: 20, color: t.ink, textAlign: 'center' }}>{title}</Text>
-      {text ? <Text style={{ fontFamily: font.s, fontSize: 14, lineHeight: 20, color: t.muted, textAlign: 'center' }}>{text}</Text> : null}
-      {cta ? <Button label={cta} onPress={onCta} size="md" style={{ marginTop: 10 }} /> : null}
-    </View>
-  );
+export function Empty(p: { icon: string; title: string; text?: string; cta?: string; onCta?: () => void }) {
+  return <EmptyState {...p} />;
 }
 /** Signed-out state of every account page (F84, F87, F89, F91): a mesh icon tile, one promise, sign in + sign up. Both return to this page through ?next. */
 export function SignedOut({ title, icon = 'user', h, p, kind, next }: { title: string; icon?: string; h?: string; p?: string; kind?: 'chat' | 'pay' | 'gift'; next?: string }) {

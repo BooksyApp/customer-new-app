@@ -12,8 +12,9 @@ import { Pressable } from '@/components/Pressable';
 import { Text } from '@/components/Text';
 import { Icon } from '@/components/Icon';
 import { PhotoFallback } from '@/components/PhotoFallback';
+import { EmptyState } from '@/components/EmptyState';
 import { useI18n } from '@/i18n';
-import { api, Look, StoryRing, thumb } from '@/lib/api';
+import { api, Look, Salon, StoryRing, thumb } from '@/lib/api';
 import { getSession } from '@/lib/session';
 import { font } from '@/theme/tokens';
 
@@ -24,7 +25,7 @@ const shadow = { textShadowColor: 'rgba(0,0,0,.35)', textShadowRadius: 6, textSh
 const PAGE = 24;
 const VIEWABILITY = { itemVisiblePercentThreshold: 60, minimumViewTime: 40 } as const; // stable object: FlashList needs it
 import { dockTop } from '@/lib/dock';
-import { PROOF_MIN } from '@/lib/format';
+import { PROOF_MIN, money } from '@/lib/format';
 const AnimatedFlashList: any = Animated.createAnimatedComponent(FlashList as any);
 
 type Rx = { liked: boolean; saved: boolean };
@@ -143,6 +144,36 @@ function Msg({ icon, title, sub, cta, onPress, top }: { icon: 'search' | 'heart'
       <Text style={{ fontFamily: font.m, fontSize: 14, lineHeight: 20, color: 'rgba(255,255,255,.7)', marginTop: 8, textAlign: 'center' }}>{sub}</Text>
       <Pressable onPress={onPress} accessibilityRole="button" style={{ marginTop: 22, height: 48, paddingHorizontal: 26, borderRadius: 24, backgroundColor: '#6f52ed', alignItems: 'center', justifyContent: 'center' }}><Text style={{ fontFamily: font.b, fontSize: 15, color: '#fff' }}>{cta}</Text></Pressable>
     </View>
+  );
+}
+
+/** Empty feed: the message plus real salons (showcase, else trending) so the tab is never bare. */
+function EmptyFeed({ top, tr }: { top: number; tr: (k: string) => string }) {
+  const ins = useSafeAreaInsets(); const [salons, setSalons] = useState<Salon[]>([]);
+  useEffect(() => { let live = true; api.showcase(8).then((r) => (r.length ? r : api.trending(8))).then((r) => live && setSalons(r)).catch(() => {}); return () => { live = false; }; }, []);
+  const cards = salons.filter((x) => x.coverImageUrl || x.photos[0]).slice(0, 8);
+  return (
+    <ScrollView style={[StyleSheet.absoluteFill, { backgroundColor: '#0f081e' }]} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingTop: top + 52, paddingBottom: dockTop(ins.bottom) + 24, paddingHorizontal: 16 }}>
+      <EmptyState dark icon="heart" title={tr('noLooks')} text={tr('lkEmptySub')} cta={tr('lkDiscover')} onCta={() => router.navigate('/search')} style={{ paddingTop: 12, paddingBottom: 28 }} />
+      {cards.length > 0 && (
+        <>
+          <Text style={{ fontFamily: font.x, fontSize: 19, letterSpacing: -0.4, color: '#fff', marginBottom: 12 }}>{tr('lkInspo')}</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+            {cards.map((x, i) => (
+              <Pressable key={x.id} onPress={() => router.push({ pathname: '/salon/[id]', params: { id: x.id } } as any)} accessibilityRole="button" accessibilityLabel={x.name} noScale style={{ width: cards.length === 1 ? '100%' : '48.5%', height: cards.length === 1 ? 220 : i % 3 === 0 ? 250 : 200, borderRadius: 18, overflow: 'hidden', backgroundColor: '#1d1730' }}>
+                <Image source={{ uri: thumb(x.photos[0] ?? x.coverImageUrl, 480)! }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="memory-disk" />
+                <LinearGradient pointerEvents="none" colors={['rgba(15,8,30,0)', 'rgba(15,8,30,.85)']} locations={[0.4, 1]} style={StyleSheet.absoluteFill} />
+                <View style={{ position: 'absolute', left: 10, right: 10, bottom: 10 }}>
+                  <Text numberOfLines={1} style={{ fontFamily: font.b, fontSize: 14, color: '#fff' }}>{x.name}</Text>
+                  {x.city ? <Text numberOfLines={1} style={{ fontFamily: font.s, fontSize: 12, color: 'rgba(255,255,255,.8)', marginTop: 1 }}>{x.city}</Text> : null}
+                  {x.minPrice != null ? <Text numberOfLines={1} style={{ fontFamily: font.s, fontSize: 12, color: '#d9cffd', marginTop: 2 }}>{tr('lkMinPrice').replace('{p}', money(x.minPrice, x.currency))}</Text> : null}
+                </View>
+              </Pressable>
+            ))}
+          </View>
+        </>
+      )}
+    </ScrollView>
   );
 }
 
@@ -284,7 +315,8 @@ export default function Looks() {
           {dots.map((i) => <Dot key={i} i={i} sy={sy} h={itemH} />)}
         </View>
       )}
-      {(empty || err) && <Msg top={top} icon={err ? 'search' : 'heart'} title={err ? tr('lkErrT') : tr('noLooks')} sub={err ? tr('lkErrSub') : tr('lkEmptySub')} cta={err ? tr('lkRetry') : tr('lkRetry')} onPress={() => fetchFresh(modeRef.current, 'init')} />}
+      {err && <Msg top={top} icon="search" title={tr('lkErrT')} sub={tr('lkErrSub')} cta={tr('lkRetry')} onPress={() => fetchFresh(modeRef.current, 'init')} />}
+      {empty && !err && <EmptyFeed top={top} tr={tr} />}
       <View style={{ position: 'absolute', top, left: 0, right: 0, flexDirection: 'row', justifyContent: 'center', gap: 22 }} pointerEvents="box-none">
         {SEGS.map((k, i) => (
           <Pressable key={k} noScale onPress={() => pick(i)} accessibilityRole="tab" accessibilityState={{ selected: mode === i }}>
