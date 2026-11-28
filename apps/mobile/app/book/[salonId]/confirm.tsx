@@ -62,7 +62,10 @@ export default function Confirm() {
   const crewText = crew.join(', ');
 
   const submit = async () => {
-    if (!sess || busy || !bk.date || !bk.time) return;
+    if (busy) return;
+    // Never a silent no-op: a missing piece sends the customer back to where it is chosen.
+    if (!sess) { setErr('Rezerv üçün hesabınıza daxil olun.'); return; }
+    if (!bk.date || !bk.time) { router.replace(`/book/${salonId}/time` as any); return; }
     setBusy(true); setErr(null);
     try {
       clearSlotCache();

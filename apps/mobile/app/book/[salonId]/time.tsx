@@ -102,7 +102,7 @@ export default function TimeStep() {
   const itemsKey = items.map((i) => `${i.serviceId}:${i.staffId ?? ''}`).join(',');
 
   useEffect(() => { if (ready && !bk.services.length) router.replace(`/book/${salonId}` as any); }, [ready, bk.services.length]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (!bk.date) bk.patch({ date: strip[0] }); }, [strip]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!bk.date) bk.patch({ date: strip[0] }); }, [strip, bk.date]); // eslint-disable-line react-hooks/exhaustive-deps
   // The whole strip in one go (range endpoint, or per-day fallback with the selected date first). Starts as soon as the services are known.
   const dateRef = React.useRef(date); dateRef.current = date;
   useEffect(() => {
@@ -135,7 +135,8 @@ export default function TimeStep() {
     return g;
   }, [slots]);
   const chosen = (slots ?? []).find((s) => s.startTime === bk.time) ?? null;
-  const pickTime = (s: BasketSlot) => bk.patch({ time: s.startTime, slot: s });
+  // The date goes with the time: the basket's date is empty until a day is tapped (the strip only preselects today on screen).
+  const pickTime = (s: BasketSlot) => bk.patch({ date, time: s.startTime, slot: s });
   const pickStaff = (sv: BookService, p: BookStaff | null) => bk.patch({ staffByService: { ...bk.staffByService, [sv.id]: p ? { id: p.id, name: p.name } : null }, time: null, slot: null });
   const pickDate = (iso: string) => bk.patch({ date: iso, time: null, slot: null });
   // Masters of the chosen chain (the picked ones, or the ones the slot assigned for "any").
