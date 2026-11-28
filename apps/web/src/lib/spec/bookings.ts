@@ -1,9 +1,11 @@
 /**
  * Real data for the bookings frames: W12 list, W13 one booking (+ Gecikirəm, reschedule, cancel), W19 empty state.
- * The spec's own cards are cloned and filled; the late / reschedule panel reuses the frame's modal (desktop) or sheet (mobile).
+ * The spec's own cards are cloned and filled; the late / reschedule / cancel panel reuses the frame's modal (desktop) or sheet (mobile).
  */
-import { api, ApiError, salonPath, type CustomerBooking as B } from "@/lib/api";
+import { api, ApiError, mergeVisits, salonPath, type CustomerBooking as B } from "@/lib/api";
 import { downloadBookingIcs } from "@/lib/api-booking";
+import { bookingErrorText } from "@/lib/booking-errors";
+import { cancelWindowText } from "@/lib/booking-pricing";
 import { canCancel, groupOf, statusLabel } from "@/lib/booking-status";
 import { brandFallback, initialsFallback } from "@/lib/brandFallback";
 import { realCover } from "@/lib/format";
@@ -15,20 +17,44 @@ import m29 from "@/spec-html/W29.mobile.html";
 import m29r from "@/spec-html/W29.mobile2.html";
 import m29c from "@/spec-html/W29.mobile3.html";
 
+/** Reasons the customer can give for a cancellation (the salon sees the chosen one). Same four as the mobile app. */
+const REASONS = ["Planım dəyişdi", "Xəstələndim", "Başqa vaxt lazımdır", "Başqa salon seçdim"];
+
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const hm = (s: string) => s.slice(11, 16);
 const dayLong = (s: string) => azDate(new Date(s), true);
 const dayShort = (s: string) => azDate(new Date(s));
 const price = (b: B) => { const v = b.priceAfterDiscount ?? b.price; return v != null ? `${fmt(v)} ${cur(b.currency)}` : ""; };
-const names = (b: B) => (b.visitServices?.length ? b.visitServices.join(" + ") : b.serviceName ?? "");
-const mapsUrl = (b: B) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(b.addressFull ?? b.companyName)}`;
+/** A combo shows its own name (the rows carry only its id, looked up in the salon profile); else the services joined. */
+const names = (b: B) => (b.packageId && st.combo[b.packageId]) || (b.visitServices?.length ? b.visitServices.join(" + ") : b.serviceName ?? "");
 const dayDiff = (s: string) => Math.round((new Date(iso(new Date(s))).getTime() - new Date(iso(new Date())).getTime()) / 86400000);
 
-type St = { list: B[]; tab: "up" | "past"; cur: B | null; mins: number; panel: "late" | "resched" | null; days: string[]; day: string; slots: Record<string, string[]>; time: string | null; busy: boolean; msg: string; late: string; armed: boolean };
-const st: St = { list: [], tab: "up", cur: null, mins: 10, panel: null, days: [], day: "", slots: {}, time: null, busy: false, msg: "", late: "", armed: false };
+type St = {
+  list: B[]; tab: "up" | "past"; cur: B | null; mins: number; panel: "late" | "resched" | "cancel" | null; days: string[]; day: string; slots: Record<string, string[]>; time: string | null; busy: boolean; msg: string; late: string;
+  /** Reason picked for the cancellation (sent with it). */
+  reason: string;
+  /** Combo id -> its name, from the salon profiles of the bookings. */
+  combo: Record<string, string>;
+  /** Salon id -> free-cancel window in hours (null when none). */
+  windows: Record<string, number | null>;
+};
+const st: St = { list: [], tab: "up", cur: null, mins: 10, panel: null, days: [], day: "", slots: {}, time: null, busy: false, msg: "", late: "", reason: REASONS[0], combo: {}, windows: {} };
 const upcoming = () => st.list.filter((b) => groupOf(b) === "upcoming").sort((a, b) => a.startAt.localeCompare(b.startAt));
 const pastList = () => st.list.filter((b) => groupOf(b) !== "upcoming").sort((a, b) => b.startAt.localeCompare(a.startAt));
 let ctxRef: Ctx;
+
+/** The visits of the customer: one row per visit (a multi-service visit arrives as one row per service). */
+const loadList = async (token: string) => mergeVisits(await api.myBookings(token));
+/** Combo names and free-cancel windows of the salons the bookings are with. A failed profile leaves its rows as they are. */
+async function loadMeta(rows: B[]) {
+  const companies = Array.from(new Set(rows.map((b) => b.companyId).filter(Boolean)));
+  await Promise.all(companies.map(async (id) => {
+    const sp = await api.salonProfile(id).catch(() => null);
+    if (!sp) return;
+    st.windows[id] = sp.cancellationWindowHours ?? null;
+    sp.services.forEach((s) => { if (s.combo) st.combo[s.id] = s.name; });
+  }));
+}
 
 const cloneInto = (tpl: HTMLElement, host: HTMLElement) => { const el = tpl.cloneNode(true) as HTMLElement; host.append(el); return el; };
 const setImg = (card: HTMLElement, src: string | null, name?: string | null) => { const im = card.querySelector("img"); if (!im) return; const s = realCover(src); im.src = s ?? brandFallback(name, true); };
@@ -90,10 +116,10 @@ function renderList(ctx: Ctx) {
       if (tplCard && tpl) { tplCard.replaceWith(tpl); fillList(tpl, rest); }
       if (!rest.length) { hide(after); if (tpl) hide(tpl); } else hide(after, false);
     }
-    // reviews waiting: past completed bookings without a rating
+    // reviews waiting: past completed bookings without a review
     if (rev) {
       const body = rev.nextElementSibling as HTMLElement | null;
-      const todo = tab ? past.filter((b) => b.status === "COMPLETED" && b.reviewRating == null).slice(0, 2) : [];
+      const todo = tab ? past.filter((b) => b.status === "COMPLETED" && b.reviewRating == null && !b.reviewed).slice(0, 2) : [];
       if (!todo.length || !body) { hide(rev); hide(body); }
       else {
         hide(rev, false); hide(body, false);
@@ -124,7 +150,8 @@ function fillTicket(tk: HTMLElement | null, b: B, items: B[]) {
     const cut = tk.querySelector(".cut"); const sums = cut?.nextElementSibling as HTMLElement | null;
     if (sums) {
       const payn = sums.querySelector(".payn"); sums.querySelectorAll(":scope > .row.sp").forEach((e) => e.remove());
-      const rows = items.map((x) => `<div class="row sp"><span>${esc(x.serviceName ?? "")}</span><b>${esc(price(x))}</b></div>`).join("") + `<div class="row sp"><b>Cəmi</b><b>${esc(fmt(items.reduce((a, x) => a + (x.priceAfterDiscount ?? x.price ?? 0), 0)))} ${esc(cur(b.currency))}</b></div>`;
+      // Every part of the visit, struck through when it was cancelled.
+      const rows = items.map((x) => `<div class="row sp" style="${x.status === "CANCELLED" ? "opacity:.5;text-decoration:line-through" : ""}"><span>${esc(x.serviceName ?? "")}</span><b>${esc(price(x))}</b></div>`).join("") + `<div class="row sp"><b>Cəmi</b><b>${esc(fmt(items.reduce((a, x) => a + (x.priceAfterDiscount ?? x.price ?? 0), 0)))} ${esc(cur(b.currency))}</b></div>`;
       if (payn) payn.insertAdjacentHTML("beforebegin", rows); else sums.insertAdjacentHTML("afterbegin", rows);
     }
   }
@@ -146,7 +173,7 @@ function renderDetail(ctx: Ctx) {
       const card = right?.querySelector<HTMLElement>(".card");
       if (card) {
         const today = dayDiff(b.startAt) === 0 && canCancel(b), can = canCancel(b);
-        card.querySelectorAll<HTMLElement>(".btn").forEach((x) => { const s = txt(x); if (/Marşrut/.test(s)) act(x, `route:${b.addressFull ?? b.companyName}`); else if (/Gecikirəm/.test(s)) { if (today) act(x, "openlate"); else hide(x); } else if (/Vaxtı dəyiş/.test(s)) { if (can) act(x, "openresched"); else hide(x); } else if (/Ləğv et|Əminsiniz/.test(s)) { if (can) { x.textContent = st.armed ? "Əminsiniz? Bəli, ləğv et" : "Ləğv et"; act(x, "cancel"); } else hide(x); } });
+        card.querySelectorAll<HTMLElement>(".btn").forEach((x) => { const s = txt(x); if (/Marşrut/.test(s)) act(x, `route:${b.addressFull ?? b.companyName}`); else if (/Gecikirəm/.test(s)) { if (today) act(x, "openlate"); else hide(x); } else if (/Vaxtı dəyiş/.test(s)) { if (can) act(x, "openresched"); else hide(x); } else if (/Ləğv et|Əminsiniz/.test(s)) { if (can) { x.textContent = "Ləğv et"; act(x, "cancel"); } else hide(x); } });
         const ad = Array.from(card.querySelectorAll<HTMLElement>(".sm.b7.row")).find((e) => e.querySelector("svg")); if (ad) { const sv = ad.querySelector("svg"); ad.textContent = b.addressFull ?? ""; if (sv) ad.prepend(sv); hide(ad, !b.addressFull); }
         card.querySelectorAll<HTMLElement>(".hr").forEach((h) => hide(h, !can));
       }
@@ -166,7 +193,7 @@ const block = (html: string, sel: string) => new DOMParser().parseFromString(htm
 function renderPast(ctx: Ctx) {
   const b = st.cur; if (!b) return;
   const items = b.visitItems?.length ? b.visitItems : [b];
-  const state = b.status === "CANCELLED" ? "cancel" : b.status === "NO_SHOW" ? "noshow" : "done";
+  const state = b.status === "CANCELLED" || /DECLIN|REJECT/i.test(b.status) ? "cancel" : b.status === "NO_SHOW" ? "noshow" : "done";
   for (const r of ctx.roots) {
     const mob = !!r.closest(".mob");
     r.innerHTML = mob ? m29 : d29;
@@ -175,15 +202,22 @@ function renderPast(ctx: Ctx) {
     const hero = r.querySelector<HTMLElement>(".g12 > div:first-child > div:first-child img"); if (hero) (hero as HTMLImageElement).src = realCover(b.coverImageUrl) ?? brandFallback(b.companyName, true);
     const crumb = r.querySelector(".sm.t-m.b7 span"); if (crumb) crumb.textContent = names(b);
     const h = r.querySelector(".h1, .h2"); if (h) { h.textContent = names(b); const sub = h.nextElementSibling; if (sub) sub.textContent = `${b.companyName} · Rezerv ${b.id.slice(0, 8).toUpperCase()}`; }
-    fillTicket(r.querySelector<HTMLElement>(".tk"), b, items);
+    const tk = r.querySelector<HTMLElement>(".tk");
+    fillTicket(tk, b, items);
+    // Why the salon cancelled or declined it, or the customer's own reason, when there is one.
+    if (tk && state === "cancel" && b.cancellationReason) tk.insertAdjacentHTML("afterend", `<div style="margin-top:12px;padding:12px 14px;border-radius:14px;background:var(--fill2)"><div class="xs t-m b7">Səbəb</div><div class="sm" style="margin-top:4px">${esc(b.cancellationReason)}</div></div>`);
     const slot = r.querySelector<HTMLElement>("[data-w=rate]");
     if (state === "done" && b.reviewRating != null) {
       const mine = block(m29r, "[data-w=myrev]"); if (mine && slot) { slot.replaceWith(mine); mine.querySelectorAll("svg").forEach((x, i) => { (x as unknown as HTMLElement).style.opacity = i < (b.reviewRating ?? 0) ? "1" : ".25"; }); mine.querySelector(".sm.t-m")?.remove(); }
     } else if (state !== "done") {
       const note = block(m29c, "[data-w=note]"); if (note && slot) { if (state === "noshow") note.textContent = "Bu vaxta gəlmədiniz. İstəsəniz, yeni vaxt seçin."; slot.replaceWith(note); }
     } else if (slot) {
-      const rv = (x: Element | null) => { if (!x) return; act(x, `me:review:${b.id}`); x.setAttribute("data-cid", String(b.companyId)); x.setAttribute("data-bn", b.companyName ?? ""); };
-      rv(slot.querySelector("[data-w=review]")); slot.querySelectorAll("[data-w=stars] svg").forEach((x) => rv(x));
+      // Reviewed already (no rating kept): no "Rəy yaz" any more.
+      if (b.reviewed) slot.remove();
+      else {
+        const rv = (x: Element | null) => { if (!x) return; act(x, `me:review:${b.id}`); x.setAttribute("data-cid", String(b.companyId)); x.setAttribute("data-bn", b.companyName ?? ""); };
+        rv(slot.querySelector("[data-w=review]")); slot.querySelectorAll("[data-w=stars] svg").forEach((x) => rv(x));
+      }
     }
     go(r.querySelector("[data-w=rebook]"), salonPath({ id: b.companyId }));
     const call = r.querySelector<HTMLElement>("[data-w=call]"); if (call) { if (b.businessPhone) { act(call, `tel:${b.businessPhone}`); } else hide(call); }
@@ -191,7 +225,6 @@ function renderPast(ctx: Ctx) {
   }
 }
 
-const dur = (m: number) => `${m} dəq`;
 function renderPanel(r: HTMLElement) {
   const b = st.cur; const box = panelBox(r); const scrim = r.querySelector<HTMLElement>(".scrim");
   if (!box || !b) return;
@@ -211,29 +244,44 @@ function renderPanel(r: HTMLElement) {
       `<span class="btn btn-ink w" data-act="latesend" style="cursor:pointer${st.busy || st.late ? ";opacity:.7" : ""}">${st.late ? esc(st.late) : `Salona xəbər ver: ${minsLabel} dəq`}</span>${msg}` +
       `<div class="card row gap12" data-act="openresched" style="cursor:pointer"><span>${ic("cal")}</span><div><b>Vaxtı dəyiş</b><div class="sm t-m">Başqa boş vaxt seçin</div></div>${ic("chev")}</div>` +
       (b.businessPhone ? `<a class="card row gap12" href="tel:${esc(b.businessPhone)}" style="color:inherit"><span>${ic("phone")}</span><div><b>Salona zəng et</b><div class="sm t-m">${esc(b.businessPhone)}</div></div>${ic("chev")}</a>` : "");
+  } else if (st.panel === "cancel") {
+    // Cancel: the reason (the salon sees it), how many services go, and the free-cancel rule. A visit goes as a whole.
+    const parts = b.visitItems?.length && b.visitItems.length > 1 ? b.visitItems.length : 0;
+    const windowText = cancelWindowText(st.windows[b.companyId]);
+    const chips = REASONS.map((rs) => `<span class="chip ${st.reason === rs ? "on" : ""}" data-act="cxreason:${esc(rs)}" style="cursor:pointer">${esc(rs)}</span>`).join("");
+    box.innerHTML = `${gr}<div class="${mob ? "ttl" : "h2"}">Rezervi ləğv edin</div>` +
+      `<div class="t-m sm">${esc(names(b))}${parts ? ` · ${parts} xidmətin hamısı ləğv ediləcək` : ""}</div>` +
+      (windowText ? `<div class="sm" style="margin-top:8px;font-weight:700">${esc(windowText)}</div>` : "") +
+      `<div class="sm t-m b7" style="margin-top:14px">Səbəb</div><div class="chips" style="margin-top:8px">${chips}</div>` +
+      `<span class="btn btn-dg w" data-act="cancelgo" style="cursor:pointer;margin-top:14px;opacity:${st.busy ? 0.7 : 1}">${st.busy ? "…" : "Bəli, ləğv et"}</span>${msg}` +
+      `<div style="text-align:center;margin-top:12px"><span class="btn btn-ol w s" data-act="closesheet" style="cursor:pointer">Geri</span></div>`;
   } else {
     const a = st.slots[st.day]; const days = st.days.map((d) => { const dt = new Date(d + "T12:00:00"); const diff = dayDiff(d + "T12:00:00"); return `<span class="chip ${d === st.day ? "on" : ""}" data-act="rsday:${d}" style="cursor:pointer">${diff === 0 ? "Bu gün" : diff === 1 ? "Sabah" : `${dt.getDate()}, ${azDate(dt, true).split(",")[0]}`}</span>`; }).join("");
     box.innerHTML = `${gr}<div class="${mob ? "ttl" : "h2"}">Vaxtı dəyiş</div><div class="t-m sm">${esc(names(b))}${b.staffName ? ` · ${esc(b.staffName)}` : ""}. Yalnız boş vaxtlar görünür.</div><div class="chips" style="margin-top:14px">${days}</div>` +
       `<div class="slots" style="margin-top:12px">${a === undefined ? '<span class="sm t-m">…</span>' : a.length ? a.map((t) => `<span class="slot${t === st.time ? " on" : ""}" data-act="rsslot:${t}" style="cursor:pointer">${t}</span>`).join("") : '<span class="sm t-m">Bu gün boş vaxt yoxdur</span>'}</div>` +
       `<span class="btn btn-ink w" data-act="rsok" style="cursor:pointer;margin-top:14px;opacity:${st.time && !st.busy ? 1 : 0.55}">${st.busy ? "…" : st.time ? `Təsdiqlə · ${st.time}` : "Vaxt seçin"}</span>${msg}` +
-      `<div style="text-align:center;margin-top:14px"><span class="btn btn-dg w s" data-act="cancel" style="cursor:pointer">${st.armed ? "Əminsiniz? Bəli, ləğv et" : "Rezervi ləğv et"}</span></div>`;
+      `<div style="text-align:center;margin-top:14px"><span class="btn btn-dg w s" data-act="cancel" style="cursor:pointer">Rezervi ləğv et</span></div>`;
     if (!canCancel(b)) box.querySelectorAll<HTMLElement>("[data-act=cancel]").forEach((e) => hide(e.parentElement));
   }
 }
 
+/** Free times for the booking's own services with its master, its own time counted as free (basket slots, the customer's token). */
 async function loadSlots(day: string) {
-  const b = st.cur; if (!b || st.slots[day] || !b.serviceId) { if (b && !b.serviceId) st.slots[day] = []; return; }
-  const extra = (b.visitItems ?? []).slice(1).reduce((a, x) => a + Math.max(0, (new Date(x.endAt).getTime() - new Date(x.startAt).getTime()) / 60000), 0);
-  const first = b.visitItems?.[0] ?? b;
-  st.slots[day] = await api.slots(ctxRef.token, b.companyId, first.serviceId ?? b.serviceId, day, b.staffAutoAssigned ? undefined : (first.staffId ?? undefined), extra || undefined).catch(() => []);
+  const b = st.cur; if (!b || st.slots[day]) return;
+  const parts = (b.visitItems?.length ? b.visitItems : [b]).filter((x) => x.serviceId);
+  if (!parts.length) { st.slots[day] = []; return; }
+  const items = parts.map((x) => ({ serviceId: x.serviceId as string, staffId: x.staffAutoAssigned ? null : x.staffId ?? null }));
+  const r = await api.basketSlots(b.companyId, { date: day, items }, { excludeBookingId: b.id, token: ctxRef.token }).catch(() => null);
+  st.slots[day] = r ? r.slots.map((x) => x.startTime) : [];
 }
 
 // ---- entry --------------------------------------------------------------------------------------------------------
 export async function hydrateBookings(ctx: Ctx) {
   ctxRef = ctx;
   if (!ctx.token) { ctx.router.replace(`/signin?next=${encodeURIComponent(ctx.here)}`); return; }
-  try { st.list = await api.myBookings(ctx.token); } catch { st.list = []; }
-  st.panel = null; st.msg = ""; st.late = ""; st.armed = false; st.tab = new URLSearchParams(ctx.here.split("?")[1] ?? "").get("tab") === "past" ? "past" : "up";
+  try { st.list = await loadList(ctx.token); } catch { st.list = []; }
+  await loadMeta(st.list);
+  st.panel = null; st.msg = ""; st.late = ""; st.tab = new URLSearchParams(ctx.here.split("?")[1] ?? "").get("tab") === "past" ? "past" : "up";
   if (ctx.id === "W13") {
     const id = ctx.param;
     st.cur = id && id !== "current" ? (st.list.find((b) => b.id === id || b.visitItems?.some((i) => i.id === id)) ?? null) : (upcoming().find((b) => dayDiff(b.startAt) === 0) ?? upcoming()[0] ?? null);
@@ -257,7 +305,7 @@ export async function hydrateBookings(ctx: Ctx) {
 }
 
 const rerender = (ctx: Ctx) => { if (ctx.id === "W13") { renderDetail(ctx); } else renderList(ctx); };
-const fail = (e: unknown, ctx: Ctx) => { st.msg = e instanceof ApiError ? e.message : "Alınmadı, bir az sonra yenidən cəhd edin."; st.busy = false; ctx.roots.forEach(renderPanel); };
+const fail = (e: unknown, ctx: Ctx) => { st.msg = bookingErrorText(e, "Alınmadı, bir az sonra yenidən cəhd edin."); st.busy = false; ctx.roots.forEach(renderPanel); };
 
 /** Click actions of this module; returns true when handled. */
 export function bookingAct(k: string, v: string, a: HTMLElement, ctx: Ctx): boolean {
@@ -267,12 +315,12 @@ export function bookingAct(k: string, v: string, a: HTMLElement, ctx: Ctx): bool
   if (k === "tel" && v) { window.location.href = `tel:${v}`; return true; }
   if (k === "ics") { if (token) void downloadBookingIcs(token, v); return true; }
   if (k === "openlate") { st.panel = "late"; st.msg = ""; ctx.roots.forEach(renderPanel); return true; }
-  if (k === "closesheet") { st.panel = null; st.armed = false; ctx.roots.forEach(renderPanel); return true; }
+  if (k === "closesheet") { st.panel = null; st.msg = ""; ctx.roots.forEach(renderPanel); return true; }
   if (k === "mins") { st.mins = Number(v); st.late = ""; ctx.roots.forEach(renderPanel); return true; }
   if (k === "latesend") {
     if (!token || !b || st.busy || st.late) return true;
     st.busy = true; st.msg = ""; ctx.roots.forEach(renderPanel);
-    void api.lateBooking(token, (b.visitItems?.[0] ?? b).id, st.mins).then(() => { st.busy = false; st.late = "Salona xəbər getdi ✓"; ctx.roots.forEach(renderPanel); }).catch((e) => { st.busy = false; st.msg = e instanceof ApiError && e.status === 409 ? "Gecikmə yalnız rezervin günündə və ləğv edilməmiş rezerv üçün bildirilir." : e instanceof ApiError ? e.message : "Xəbər göndərilmədi, salona zəng edin."; ctx.roots.forEach(renderPanel); });
+    void api.lateBooking(token, (b.visitItems?.[0] ?? b).id, st.mins).then(() => { st.busy = false; st.late = "Salona xəbər getdi ✓"; ctx.roots.forEach(renderPanel); }).catch((e) => { st.busy = false; st.msg = e instanceof ApiError && e.status === 409 ? "Gecikmə yalnız rezervin günündə və ləğv edilməmiş rezerv üçün bildirilir." : bookingErrorText(e, "Xəbər göndərilmədi, salona zəng edin."); ctx.roots.forEach(renderPanel); });
     return true;
   }
   if (k === "openresched") { st.panel = "resched"; st.msg = ""; st.time = null; ctx.roots.forEach(renderPanel); void loadSlots(st.day).then(() => ctx.roots.forEach(renderPanel)); return true; }
@@ -281,16 +329,25 @@ export function bookingAct(k: string, v: string, a: HTMLElement, ctx: Ctx): bool
   if (k === "rsok") {
     if (!token || !b || !st.time || st.busy) return true;
     st.busy = true; ctx.roots.forEach(renderPanel);
-    const p = b.visitId ? api.rescheduleVisit(token, b.visitId, { appointmentDate: st.day, startTime: st.time }) : api.rescheduleBooking(token, b.id, st.day, st.time);
-    void p.then(async () => { st.list = await api.myBookings(token); st.cur = st.list.find((x) => x.id === b.id || x.visitItems?.some((i) => i.id === b.id)) ?? b; st.busy = false; st.panel = null; st.slots = {}; ctx.roots.forEach((r) => renderPanel(r)); rerender(ctx); }).catch((e) => fail(e, ctx));
+    // A multi-service visit moves as a whole; a single booking on its own.
+    const multi = !!b.visitId && (b.visitItems?.length ?? 0) > 1;
+    const p = multi && b.visitId ? api.rescheduleVisit(token, b.visitId, { appointmentDate: st.day, startTime: st.time }) : api.rescheduleBooking(token, b.id, st.day, st.time);
+    void p.then(async () => { st.list = await loadList(token); st.cur = st.list.find((x) => x.id === b.id || x.visitItems?.some((i) => i.id === b.id)) ?? b; st.busy = false; st.panel = null; st.slots = {}; ctx.roots.forEach((r) => renderPanel(r)); rerender(ctx); }).catch((e) => fail(e, ctx));
     return true;
   }
   if (k === "cancel") {
     if (!token || !b) return true;
-    if (!st.armed) { st.armed = true; ctx.roots.forEach(renderPanel); rerender(ctx); return true; }
-    st.busy = true;
-    const ids = b.visitItems?.length ? b.visitItems.map((x) => x.id) : [b.id];
-    void Promise.all(ids.map((id) => api.cancelBooking(token, id))).then(async () => { st.list = await api.myBookings(token); st.cur = st.list.find((x) => x.id === b.id || x.visitItems?.some((i) => i.id === b.id)) ?? { ...b, status: "CANCELLED" }; st.busy = false; st.armed = false; st.panel = null; ctx.roots.forEach(renderPanel); rerender(ctx); }).catch((e) => { st.armed = false; fail(e, ctx); });
+    st.panel = "cancel"; st.msg = ""; ctx.roots.forEach(renderPanel);
+    return true;
+  }
+  if (k === "cxreason") { st.reason = v; ctx.roots.forEach(renderPanel); return true; }
+  if (k === "cancelgo") {
+    if (!token || !b || st.busy) return true;
+    st.busy = true; st.msg = ""; ctx.roots.forEach(renderPanel);
+    // A multi-service visit goes as a whole (one call); a single booking on its own.
+    const multi = !!b.visitId && (b.visitItems?.length ?? 0) > 1;
+    const p = multi && b.visitId ? api.cancelVisit(token, b.visitId, st.reason) : api.cancelBooking(token, b.id, st.reason);
+    void p.then(async () => { st.list = await loadList(token); st.cur = st.list.find((x) => x.id === b.id || x.visitItems?.some((i) => i.id === b.id)) ?? { ...b, status: "CANCELLED" }; st.busy = false; st.panel = null; ctx.roots.forEach(renderPanel); rerender(ctx); }).catch((e) => fail(e, ctx));
     return true;
   }
   void a;
