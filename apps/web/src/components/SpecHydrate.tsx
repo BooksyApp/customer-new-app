@@ -7,6 +7,7 @@ import { hubHref } from "@/lib/hub";
 import { api, salonPath, type PublicSalon } from "@/lib/api";
 import { realCover } from "@/lib/format";
 import { esc } from "@/lib/spec/h";
+import { restore } from "@/lib/spec/skeleton";
 import { useSession } from "@/lib/session";
 import { bookingAct, hydrateBookings } from "@/lib/spec/bookings";
 import { accountAct } from "@/lib/spec/account";
@@ -51,7 +52,22 @@ function Inner({ id }: { id: string }) {
   useEffect(() => { const mq = window.matchMedia("(max-width:899px)"); const h = () => setVp(mq.matches ? "m" : "d"); mq.addEventListener("change", h); return () => mq.removeEventListener("change", h); }, []);
   const [tick, setTick] = useState(0);
   useEffect(() => { const h = () => setTick((n) => n + 1); window.addEventListener("booqi:frame", h); return () => window.removeEventListener("booqi:frame", h); }, []);
-  const ran = useRef(""); // the data jobs run once per (page, query, filters, signed-in state): effect re-runs from identity changes must not re-render blocks
+  const ran0 = useRef("");
+  // Safety net: if anything re-injects a frame's markup (RSC refresh, React re-applying innerHTML) the root loses its
+  // "live" comment marker. The sample markup is then put back in order (text restored, skeleton on) and the hydrators run again.
+  useEffect(() => {
+    const live = (r: Element) => Array.from(r.childNodes).some((n) => n.nodeType === 8 && (n as Comment).data === "booqi-live");
+    const roots = Array.from(document.querySelectorAll<HTMLElement>(`[data-spec="${id}"]`));
+    const mo = new MutationObserver((list) => {
+      let hit = false;
+      for (const m of list) { const r = m.target as HTMLElement; if (!r.hasAttribute("data-spec") || live(r)) continue; hit = true; r.append(document.createComment("booqi-live")); if (r.querySelector("i[data-o]")) r.setAttribute("data-pending", "1"); if (r.getClientRects().length) restore(r); }
+      if (!hit) return;
+      ran0.current = ""; window.dispatchEvent(new Event("booqi:reinject")); setTick((n) => n + 1);
+    });
+    roots.forEach((r) => mo.observe(r, { childList: true }));
+    return () => mo.disconnect();
+  }, [id]);
+  const ran = ran0; // the data jobs run once per (page, query, filters, signed-in state): effect re-runs from identity changes must not re-render blocks
   const q0 = q, f0 = fkey;
   const xkey = own4 ? "" : sp.toString();
   useEffect(() => {
@@ -61,6 +77,7 @@ function Inner({ id }: { id: string }) {
     // Only the frame that is on screen (dsk >= 900px, mob below) is hydrated: the twin is display:none and does zero work, loads zero images.
     const roots = Array.from(document.querySelectorAll<HTMLElement>(`[data-spec="${id}"]`)).filter((r) => r.getClientRects().length > 0);
     if (!roots.length) return;
+    for (const r of roots) if (!Array.from(r.childNodes).some((n) => n.nodeType === 8 && (n as Comment).data === "booqi-live")) r.append(document.createComment("booqi-live"));
     const go = (el: Element | null | undefined, href: string) => { if (!el || !href) return; el.setAttribute("data-go", href); el.setAttribute("tabindex", "0"); el.setAttribute("role", "link"); (el as HTMLElement).style.cursor = "pointer"; };
     const act = (el: Element | null | undefined, a: string) => { if (!el) return; el.setAttribute("data-act", a); el.setAttribute("tabindex", "0"); el.setAttribute("role", "button"); (el as HTMLElement).style.cursor = "pointer"; };
     const here = () => location.pathname + location.search;
@@ -224,7 +241,7 @@ function Inner({ id }: { id: string }) {
       }
       const el = t?.closest("[data-go]");
       if (!el || !roots.some((r) => r.contains(el))) return;
-      e.preventDefault(); rt.push(el.getAttribute("data-go")!);
+      e.preventDefault(); const to = el.getAttribute("data-go")!; if (to === here()) return; /* a link to the page you are on is a no-op: no refresh, no reset */ rt.push(to);
     };
     const key = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;

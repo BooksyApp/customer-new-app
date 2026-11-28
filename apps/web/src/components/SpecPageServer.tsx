@@ -2,13 +2,11 @@ import { headers } from "next/headers";
 
 import { skeletonize } from "@/lib/spec/skeleton";
 import { FrameLazy } from "./FrameLazy";
+import { SpecHtml } from "./SpecHtml";
 import { SpecHydrate } from "./SpecHydrate";
 import { SpecReady } from "./SpecReady";
 
 const FIXED = new Set(["W04", "W16", "W17"]);
-const raw = new Map<string, { __html: string }>();
-const html = (s: string) => { let o = raw.get(s); if (!o) { o = { __html: s }; raw.set(s, o); } return o; };
-const EMPTY = { __html: "" };
 
 /**
  * Like SpecPage but the server sends ONE frame: Sec-CH-UA-Mobile (else the UA) picks it. The twin wrapper is an empty
@@ -25,8 +23,8 @@ export async function SpecPageS({ desktop, mobile, id }: { desktop: string; mobi
   const pick = (s: string) => (sk ? skeletonize(s) : s);
   return (
     <>
-      <div className="dsk"><div className="site" data-spec={id} {...pend} {...(isM ? { "data-lazy": "d" } : {})} style={dStyle} dangerouslySetInnerHTML={isM ? EMPTY : html(pick(desktop))} /></div>
-      <div className="mob"><div className="mw prod lv" data-spec={id} {...pend} {...(isM ? {} : { "data-lazy": "m" })} dangerouslySetInnerHTML={isM ? html(pick(mobile)) : EMPTY} /></div>
+      <div className="dsk"><SpecHtml className="site" data-spec={id} {...pend} {...(isM ? { "data-lazy": "d" } : {})} style={dStyle} html={isM ? "" : pick(desktop)} /></div>
+      <div className="mob"><SpecHtml className="mw prod lv" data-spec={id} {...pend} {...(isM ? {} : { "data-lazy": "m" })} html={isM ? pick(mobile) : ""} /></div>
       <FrameLazy id={id} />
       <SpecHydrate id={id} />
       {sk && <SpecReady wait />}
