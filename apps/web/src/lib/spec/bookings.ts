@@ -4,7 +4,7 @@
  */
 import { api, ApiError, salonPath, type CustomerBooking as B } from "@/lib/api";
 import { downloadBookingIcs } from "@/lib/api-booking";
-import { canCancel, groupOf } from "@/lib/booking-status";
+import { canCancel, groupOf, statusLabel } from "@/lib/booking-status";
 import { brandFallback, initialsFallback } from "@/lib/brandFallback";
 import { realCover } from "@/lib/format";
 import { act, azDate, cur, fmt, go, hide, txt } from "./dom";
@@ -22,7 +22,6 @@ const dayShort = (s: string) => azDate(new Date(s));
 const price = (b: B) => { const v = b.priceAfterDiscount ?? b.price; return v != null ? `${fmt(v)} ${cur(b.currency)}` : ""; };
 const names = (b: B) => (b.visitServices?.length ? b.visitServices.join(" + ") : b.serviceName ?? "");
 const mapsUrl = (b: B) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(b.addressFull ?? b.companyName)}`;
-const STATUS: Record<string, string> = { CONFIRMED: "Təsdiqlənib", PENDING: "Gözləyir", CANCELLED: "Ləğv edilib", COMPLETED: "Tamamlanıb", NO_SHOW: "Gəlmədi" };
 const dayDiff = (s: string) => Math.round((new Date(iso(new Date(s))).getTime() - new Date(iso(new Date())).getTime()) / 86400000);
 
 type St = { list: B[]; tab: "up" | "past"; cur: B | null; mins: number; panel: "late" | "resched" | null; days: string[]; day: string; slots: Record<string, string[]>; time: string | null; busy: boolean; msg: string; late: string; armed: boolean };
@@ -65,7 +64,7 @@ function fillList(card: HTMLElement | null, items: B[]) {
   items.forEach((b) => {
     const el = cloneInto(tpl, host); setImg(el, b.coverImageUrl, b.companyName);
     const bb = el.querySelector("b"); if (bb) bb.textContent = `${b.companyName} · ${names(b)}`;
-    const sm = el.querySelector(".sm"); if (sm) sm.textContent = [`${dayShort(b.startAt)} · ${hm(b.startAt)}`, price(b), b.status === "CANCELLED" ? "Ləğv edilib" : ""].filter(Boolean).join(" · ");
+    const sm = el.querySelector(".sm"); if (sm) sm.textContent = [`${dayShort(b.startAt)} · ${hm(b.startAt)}`, price(b), b.status === "CONFIRMED" ? "" : statusLabel(b.status)].filter(Boolean).join(" · ");
     go(el, `/bookings/${b.id}`);
   });
 }
@@ -141,7 +140,7 @@ function renderDetail(ctx: Ctx) {
     if (!mob) {
       const left = r.querySelector<HTMLElement>(".g12 > div:first-child"); const right = r.querySelector<HTMLElement>(".g12 > div:nth-child(2)");
       const crumb = r.querySelector(".sm.t-m.b7 span"); if (crumb) crumb.textContent = names(b);
-      const hero = left?.firstElementChild as HTMLElement | undefined; if (hero) { const im = hero.querySelector("img"); const c = realCover(b.coverImageUrl); if (im) { im.src = c ?? brandFallback(b.companyName, true); } const ok = hero.querySelector<HTMLElement>(".ok"); if (ok) { const sv = ok.querySelector("svg"); ok.textContent = STATUS[b.status] ?? b.status; if (sv) ok.prepend(sv); if (b.status === "CANCELLED") ok.style.cssText += ";background:#ffe3e8;color:#b3123a"; } }
+      const hero = left?.firstElementChild as HTMLElement | undefined; if (hero) { const im = hero.querySelector("img"); const c = realCover(b.coverImageUrl); if (im) { im.src = c ?? brandFallback(b.companyName, true); } const ok = hero.querySelector<HTMLElement>(".ok"); if (ok) { const sv = ok.querySelector("svg"); ok.textContent = statusLabel(b.status); if (sv) ok.prepend(sv); if (b.status === "CANCELLED") ok.style.cssText += ";background:#ffe3e8;color:#b3123a"; } }
       const h1 = r.querySelector(".h1"); if (h1) { h1.textContent = names(b); const sub = h1.nextElementSibling; if (sub) sub.textContent = `${b.companyName} · Rezerv ${b.id.slice(0, 8).toUpperCase()}`; }
       fillTicket(r.querySelector<HTMLElement>(".tk"), b, items);
       const card = right?.querySelector<HTMLElement>(".card");
@@ -154,7 +153,7 @@ function renderDetail(ctx: Ctx) {
     } else {
       const live = r.querySelector<HTMLElement>(".live"); if (live) { fillLive(live, b); live.querySelectorAll<HTMLElement>(".btn").forEach((x) => { if (/Gecikirəm|Dəyiş \/ ləğv et/.test(txt(x))) { if (dayDiff(b.startAt) === 0 && canCancel(b)) act(x, "openlate"); else if (canCancel(b)) { x.textContent = "Dəyiş / ləğv et"; hide(x, false); act(x, "openresched"); } else hide(x); } }); }
       r.querySelectorAll<HTMLElement>(".segc > span").forEach((e, i) => go(e, i === 0 ? "/bookings" : "/bookings?tab=past"));
-      const t = r.querySelector(".ttl"); if (t) t.textContent = STATUS[b.status] ? `${STATUS[b.status]}` : "Rezerv";
+      const t = r.querySelector(".ttl"); if (t) t.textContent = statusLabel(b.status) || "Rezerv";
     }
     r.querySelectorAll<HTMLElement>(".be").forEach((e) => hide(e));
     renderPanel(r);
@@ -172,7 +171,7 @@ function renderPast(ctx: Ctx) {
     const mob = !!r.closest(".mob");
     r.innerHTML = mob ? m29 : d29;
     const badge = r.querySelector<HTMLElement>("[data-w=status]");
-    if (badge) { const sv = badge.querySelector("svg"); badge.textContent = STATUS[b.status] ?? b.status; if (sv) badge.prepend(sv); if (state === "cancel") badge.style.cssText += ";background:#ffe3e8;color:#b3123a"; else if (state === "noshow") badge.style.cssText += ";background:var(--fill2);color:var(--muted)"; }
+    if (badge) { const sv = badge.querySelector("svg"); badge.textContent = statusLabel(b.status); if (sv) badge.prepend(sv); if (state === "cancel") badge.style.cssText += ";background:#ffe3e8;color:#b3123a"; else if (state === "noshow") badge.style.cssText += ";background:var(--fill2);color:var(--muted)"; }
     const hero = r.querySelector<HTMLElement>(".g12 > div:first-child > div:first-child img"); if (hero) (hero as HTMLImageElement).src = realCover(b.coverImageUrl) ?? brandFallback(b.companyName, true);
     const crumb = r.querySelector(".sm.t-m.b7 span"); if (crumb) crumb.textContent = names(b);
     const h = r.querySelector(".h1, .h2"); if (h) { h.textContent = names(b); const sub = h.nextElementSibling; if (sub) sub.textContent = `${b.companyName} · Rezerv ${b.id.slice(0, 8).toUpperCase()}`; }

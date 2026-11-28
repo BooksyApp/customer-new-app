@@ -82,6 +82,8 @@ export function BookingFlow({ profile: p }: { profile: PublicSalonProfile }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [done, setDone] = useState<string | null>(null);
+  /** The salon still has to confirm: the success screen says the request was sent. */
+  const [pending, setPending] = useState(false);
   const [gate, setGate] = useState(false);
   /** W20: the request itself did not get through (network / server), as opposed to a refusal with a message. */
   const [failed, setFailed] = useState(false);
@@ -139,9 +141,17 @@ export function BookingFlow({ profile: p }: { profile: PublicSalonProfile }) {
           const it = its.find((i) => String(i.serviceId) === String(s.id));
           return { serviceId: s.id, staffId: it?.staffId ?? undefined, staffAutoAssigned: !!it?.staffId, answers: answerList(s) };
         }), notes: note.trim() || undefined, paymentPreference: "SALON", locale, source: bookingSource() });
+        // PENDING = the salon still has to confirm. Read it from the answer, else from the list right after.
+        const rows = r.items ?? [];
+        let st = rows.some((i) => String((i as { status?: unknown }).status ?? "").toUpperCase() === "PENDING") ? "PENDING" : "";
+        if (!st && rows.length === 0) {
+          try { const mine = (await api.myBookings(token)).filter((x) => x.visitId === r.visitId); st = mine.some((x) => x.status.toUpperCase() === "PENDING") ? "PENDING" : ""; } catch { /* unknown: treated as confirmed */ }
+        }
+        setPending(st === "PENDING");
         setDone(r.visitId);
       } else {
         const r = await api.createBooking(token, { businessId: p.id, serviceId: svc.id, staffId: staffId !== "any" ? staffId : undefined, appointmentDate: date, startTime: time, notes: note.trim() || undefined, paymentPreference: "SALON", locale, source: bookingSource(), addonIds: adIds.length ? adIds : undefined, answers: answerList(svc) });
+        setPending(String((r as { status?: unknown }).status ?? "").toUpperCase() === "PENDING");
         setDone(String((r as { id?: unknown }).id ?? ""));
       }
     } catch (e) { if (e instanceof ApiError && e.status < 500) setErr(e.message); else setFailed(true); } finally { setBusy(false); }
@@ -310,7 +320,9 @@ export function BookingFlow({ profile: p }: { profile: PublicSalonProfile }) {
         r.querySelectorAll(".scrim").forEach((x) => act(x, "closegate"));
       }
       if (step === "done") {
-        const lead = r.querySelector(".d1, .ttl")?.nextElementSibling; if (lead && svc) lead.innerHTML = `${esc(names)} · ${esc(p.name)}<br>${esc(formatWith(`${date}T${time}`, locale, { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }))}`;
+        const ttl = r.querySelector<HTMLElement>(".d1, .ttl"); const lead = ttl?.nextElementSibling;
+        if (ttl && pending) ttl.textContent = "Sorğunuz göndərildi";
+        if (lead && svc) lead.innerHTML = pending ? "Salon təsdiqləyən kimi xəbər verəcəyik" : `${esc(names)} · ${esc(p.name)}<br>${esc(formatWith(`${date}T${time}`, locale, { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }))}`;
         // Lines of the visit: a combo under its own name, its steps listed below it.
         const groupedLines = sel.map((s) => [s.name, ...(s.combo ? stepLines(s) : [])].join(" · ")).map((x) => esc(x)).join("<br>");
         const card = r.querySelector(".card"); const ln = card?.querySelector(".row.gap12"); if (ln && svc) ln.innerHTML = `<img class="av" src="${esc(logo ?? "")}" alt="" style="width:40px;height:40px"><div><b>${esc(p.name)}</b><div class="xs t-m b7">${groupedLines} · ${esc(total)}, salonda</div></div>`;
