@@ -275,12 +275,8 @@ function putCards(box: HTMLElement, cards: string[], empty: string): HTMLElement
 
 // ---- search (W04) -------------------------------------------------------------------------------------------------
 const FKEY: [RegExp, string][] = [[/Bu gün/, "today"], [/4,5/, "rating"], [/Yaxında/, "near"], [/^Qiymət/, "price"], [/İndi açıq/, "open"], [/^Filtrlər/, "more"]];
-const hhmm = (iso0: string) => iso0.slice(11, 16);
-function searchLine(s: PublicSalon, d: number | null | undefined, fm: Record<string, string[]>): string {
-  const c = toCard(s, d); const raw = fm[String(s.id)] ?? [];
-  const today = iso(new Date());
-  c.slots = raw.map(hhmm);
-  if (raw[0]) { const d0 = raw[0].slice(0, 10), t1 = new Date(); t1.setDate(t1.getDate() + 1); c.slotsLabel = d0 === today ? "Bu gün boş:" : d0 === iso(t1) ? "Sabah boş:" : `${azDate(new Date(`${d0}T12:00:00`))} boş:`; }
+function searchLine(s: PublicSalon, d: number | null | undefined): string {
+  const c = toCard(s, d);
   const top = s.topServices?.[0];
   const line = [s.city, d != null ? km(d) : null, top ? `${top}${s.minPrice != null ? ` ${fmt(s.minPrice)} ${cur(s.currency)}` : ""}` : null].filter(Boolean).join(" · ");
   return searchCard(c, line);
@@ -291,15 +287,17 @@ let area: Area | null = null;
 let lastList: PublicSalon[] = [];
 let lastKey = "";
 const hasGeo = (s: PublicSalon) => s.latitude != null && s.longitude != null;
+/** Map pin text: the salon's minimum price, else its name initial (never a dash). */
+const pinLabel = (s: PublicSalon) => (s.minPrice != null ? `${fmt(s.minPrice)} ${cur(s.currency)}` : (s.name.trim()[0] ?? "B").toUpperCase());
 const miniHtml = (s: PublicSalon) => {
   const cv = realCover(s.coverImageUrl) ?? brandFallback(s.name, true);
-  return `<img src="${esc(cv)}" alt="" style="width:100%;height:120px;object-fit:cover"><div style="padding:12px 14px"><div class="row sp"><b>${esc(s.name)}</b><span class="b7 sm">${s.ratingAverage ? `★ ${rate(s.ratingAverage)}` : ""}</span></div><div class="row gap8 sm b7" style="margin-top:6px;flex-wrap:wrap">${s.openNow ? `<span class="ok" style="height:24px;font-size:12px"><span class="dotg"></span>Açıqdır</span>` : ""}${s.minPrice != null ? `<span>${esc(fmt(s.minPrice))} ${esc(cur(s.currency))}-dan</span>` : ""}</div><div class="sm t-m b7" style="margin-top:4px">${esc([s.city, s.businessAddress].filter(Boolean).join(" · "))}</div><div class="row" style="gap:6px;margin-top:10px;flex-wrap:wrap">${(s.topServices ?? []).slice(0, 2).map((t) => `<span class="mchip">${esc(t)}</span>`).join("")}</div></div>`;
+  return `<img src="${esc(cv)}" alt="" style="width:100%;height:120px;object-fit:cover"><div style="padding:12px 14px;color:var(--ink,#1d1730)"><div class="row sp"><b style="color:var(--ink,#1d1730)">${esc(s.name)}</b><span class="b7 sm">${s.ratingAverage ? `★ ${rate(s.ratingAverage)}` : ""}</span></div><div class="row gap8 sm b7" style="margin-top:6px;flex-wrap:wrap">${s.openNow ? `<span class="ok" style="height:24px;font-size:12px"><span class="dotg"></span>Açıqdır</span>` : ""}${s.minPrice != null ? `<span>${esc(fmt(s.minPrice))} ${esc(cur(s.currency))}-dan</span>` : ""}</div><div class="sm t-m b7" style="margin-top:4px">${esc([s.city, s.businessAddress].filter(Boolean).join(" · "))}</div><div class="row" style="gap:6px;margin-top:10px;flex-wrap:wrap">${(s.topServices ?? []).slice(0, 2).map((t) => `<span class="mchip">${esc(t)}</span>`).join("")}</div></div>`;
 };
 /** Mounts a live map into a spec `.map` frame: pins = the spec's rating pin, mini card = the spec's card, chip = "Bu ərazidə axtar". */
 async function liveMap(host: HTMLElement, mini: HTMLElement | null, chip: HTMLElement | null, circs: HTMLElement | null, ctx: Ctx, rerun: () => void, getList: () => PublicSalon[], full = false) {
   const { mountMap } = await import("./livemap");
   const sal = () => getList().filter(hasGeo);
-  const toPts = () => sal().map((s) => ({ id: String(s.id), lat: s.latitude as number, lng: s.longitude as number, label: s.ratingAverage ? rate(s.ratingAverage) : "—" }));
+  const toPts = () => sal().map((s) => ({ id: String(s.id), lat: s.latitude as number, lng: s.longitude as number, label: pinLabel(s) }));
   let cur_: string | null = null;
   const place = () => {
     if (!mini || !cur_) return; const p = ctl.px(cur_); if (!p) return; const W = host.clientWidth;
@@ -330,8 +328,20 @@ async function liveMap(host: HTMLElement, mini: HTMLElement | null, chip: HTMLEl
   return ctl;
 }
 type HostX = HTMLElement & { _ctl?: import("./livemap").MapCtl; _sel?: (id: string | null) => void; _pts?: () => import("./livemap").GeoSalon[]; _key?: string };
+/** Desktop: the map column is sticky and exactly the visible viewport height under the header + filter bar; the list scrolls with the page. */
+function stickMap(map: HTMLElement) {
+  if (map.hasAttribute("data-stuck") || !map.getClientRects().length) return;
+  const grid = map.parentElement, site = map.closest<HTMLElement>(".site"); if (!grid || !site) return;
+  const top = Math.round(map.getBoundingClientRect().top + window.scrollY);
+  map.setAttribute("data-stuck", "");
+  site.style.overflow = "visible"; site.style.minHeight = "0";
+  grid.style.height = "auto"; grid.style.minHeight = `calc(100dvh - ${top}px)`; grid.style.alignItems = "start";
+  Object.assign(map.style, { position: "sticky", top: `${top}px`, height: `calc(100dvh - ${top}px)` });
+  (grid.firstElementChild as HTMLElement | null)?.style.setProperty("overflow", "visible");
+}
 function mapPins(r: HTMLElement, list: PublicSalon[], ctx: Ctx) {
   const map = r.querySelector<HTMLElement>(".map") as HostX | null; if (!map) return;
+  stickMap(map);
   const mini = Array.from(map.querySelectorAll<HTMLElement>(".card")).find((c) => c.style.position === "absolute" && c.querySelector("img") && c.querySelector("b")) ?? null;
   const chip = Array.from(map.querySelectorAll<HTMLElement>(".chip")).find((c) => /ərazidə/.test(c.textContent ?? "")) ?? null;
   const circs = (Array.from(map.children) as HTMLElement[]).find((c) => c.querySelector(":scope > .circ")) ?? null;
@@ -339,13 +349,13 @@ function mapPins(r: HTMLElement, list: PublicSalon[], ctx: Ctx) {
   const geo = list.filter(hasGeo);
   if (!geo.length && !map._ctl) { if (mini) hide(mini); return; }
   const rerun = () => { void search(ctx); };
-  const pts = geo.map((s) => ({ id: String(s.id), lat: s.latitude as number, lng: s.longitude as number, label: s.ratingAverage ? rate(s.ratingAverage) : "—" }));
+  const pts = geo.map((s) => ({ id: String(s.id), lat: s.latitude as number, lng: s.longitude as number, label: pinLabel(s) }));
   if (map._ctl) { const fitIt = map._key !== lastKey || !area; map._key = lastKey; map._ctl.setPoints(pts, fitIt); if (fitIt) { map._sel?.(null); if (chip && !area) hide(chip); } return; }
   map._key = lastKey; if (mini) hide(mini);
   const sh = () => (map as HostX & { _l?: PublicSalon[] })._l ?? [];
   (map as HostX & { _l?: PublicSalon[] })._l = list;
   // one map per frame: `booqi:ready` and the 3.5s fallback may both call this
-  const io = () => { if (map._ctl || (map as HostX & { _boot?: boolean })._boot) return; (map as HostX & { _boot?: boolean })._boot = true; void liveMap(map, mini, chip, circs, ctx, rerun, () => lastList).then((c) => { c.setPoints(lastList.filter(hasGeo).map((s) => ({ id: String(s.id), lat: s.latitude as number, lng: s.longitude as number, label: s.ratingAverage ? rate(s.ratingAverage) : "—" })), true); }).catch(() => { (map as HostX & { _boot?: boolean })._boot = false; }); };
+  const io = () => { if (map._ctl || (map as HostX & { _boot?: boolean })._boot) return; (map as HostX & { _boot?: boolean })._boot = true; void liveMap(map, mini, chip, circs, ctx, rerun, () => lastList).then((c) => { c.setPoints(lastList.filter(hasGeo).map((s) => ({ id: String(s.id), lat: s.latitude as number, lng: s.longitude as number, label: pinLabel(s) })), true); }).catch(() => { (map as HostX & { _boot?: boolean })._boot = false; }); };
   void sh;
   // lazy: after the data and first paint
   if (!map.getClientRects().length) return; // hidden twin frame (390 vs 1512): never boot a second map in display:none
@@ -359,14 +369,16 @@ function openMapSheet(ctx: Ctx) {
   const sh = document.createElement("div"); sh.setAttribute("data-mapsheet", ""); sh.setAttribute("role", "dialog"); sh.setAttribute("aria-modal", "true"); sh.setAttribute("aria-label", "Xəritə");
   sh.className = "map"; sh.style.cssText = "position:fixed;inset:0;z-index:300;margin:0;border-radius:0;height:100dvh";
   sh.innerHTML = `<div class="card" style="position:absolute;z-index:4;width:300px;overflow:hidden;display:none"></div><span class="chip" style="position:absolute;z-index:4;left:50%;top:max(64px,calc(env(safe-area-inset-top) + 56px));transform:translateX(-50%);box-shadow:var(--sh);white-space:nowrap"><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg>Bu ərazidə axtar</span><div style="position:absolute;z-index:4;right:14px;bottom:110px;display:flex;flex-direction:column;gap:8px"><span class="circ"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg></span><span class="circ"><svg class="ic" aria-hidden="true"><use href="#i-minus"/></svg></span><span class="circ"><svg class="ic" aria-hidden="true"><use href="#i-locate"/></svg></span></div><span class="btn btn-ink s" role="button" tabindex="0" data-sheetlist style="position:absolute;z-index:5;left:50%;transform:translateX(-50%);bottom:max(28px,calc(env(safe-area-inset-bottom) + 20px));box-shadow:0 10px 24px -8px rgba(29,23,48,.6)"><svg class="ic" aria-hidden="true"><use href="#i-grid"/></svg>Siyahı</span>`;
+  sh.insertAdjacentHTML("beforeend", `<span class="circ" role="button" tabindex="0" aria-label="Bağla" data-sheetclose style="position:absolute;z-index:5;left:14px;top:max(14px,calc(env(safe-area-inset-top) + 8px));cursor:pointer"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></span>`);
   root.appendChild(sh);
   const close = () => { (sh as HostX)._ctl?.destroy(); sh.remove(); document.removeEventListener("keydown", esc_); };
   const esc_ = (e: KeyboardEvent) => { if (e.key === "Escape") close(); };
   document.addEventListener("keydown", esc_);
   const lb = sh.querySelector<HTMLElement>("[data-sheetlist]")!; lb.onclick = close; lb.onkeydown = (e) => { if (e.key === "Enter") close(); };
+  const cx = sh.querySelector<HTMLElement>("[data-sheetclose]")!; cx.onclick = (e) => { e.stopPropagation(); close(); }; cx.onkeydown = (e) => { if (e.key === "Enter") close(); };
   const mini = sh.querySelector<HTMLElement>(".card"); const chip = sh.querySelector<HTMLElement>(".chip"); const circs = sh.querySelector<HTMLElement>(":scope > div");
-  void liveMap(sh, mini, chip, circs, ctx, () => { void search(ctx).then(() => (sh as HostX)._ctl?.setPoints(lastList.filter(hasGeo).map((s) => ({ id: String(s.id), lat: s.latitude as number, lng: s.longitude as number, label: s.ratingAverage ? rate(s.ratingAverage) : "—" })), false)); }, () => lastList, true)
-    .then((c) => { c.setPoints(lastList.filter(hasGeo).map((s) => ({ id: String(s.id), lat: s.latitude as number, lng: s.longitude as number, label: s.ratingAverage ? rate(s.ratingAverage) : "—" })), true); lb.focus(); }).catch(() => {});
+  void liveMap(sh, mini, chip, circs, ctx, () => { void search(ctx).then(() => (sh as HostX)._ctl?.setPoints(lastList.filter(hasGeo).map((s) => ({ id: String(s.id), lat: s.latitude as number, lng: s.longitude as number, label: pinLabel(s) })), false)); }, () => lastList, true)
+    .then((c) => { c.setPoints(lastList.filter(hasGeo).map((s) => ({ id: String(s.id), lat: s.latitude as number, lng: s.longitude as number, label: pinLabel(s) })), true); lb.focus(); }).catch(() => {});
 }
 /** Hovering a list card highlights its pin. */
 function hoverLink(r: HTMLElement) {
@@ -449,8 +461,7 @@ async function search(ctx: Ctx) {
   else if (sort === "price") list = list.slice().sort((a, b) => (a.minPrice ?? 1e9) - (b.minPrice ?? 1e9));
   else if (sort === "popular") list = list.slice().sort((a, b) => ((b as { weeklyBookings?: number }).weeklyBookings ?? 0) - ((a as { weeklyBookings?: number }).weeklyBookings ?? 0) || b.reviewCount - a.reviewCount);
   if (my !== searchRun) return;
-  const fm = await api.nextFreeSlots(list.slice(0, 12).map((x) => String(x.id)));
-  if (my !== searchRun) return;
+  lastList = list; // the phone has no inline map in its frame, but the full-screen sheet reads the list
   for (const r of ctx.roots) {
     r.querySelectorAll<HTMLElement>(".chips .chip").forEach((c) => {
       const k = FKEY.find(([re]) => re.test(txt(c)))?.[1]; if (!k) return;
@@ -460,13 +471,13 @@ async function search(ctx: Ctx) {
       act(c, k === "more" ? "filters" : `chip:${k}`);
     });
     r.querySelectorAll<HTMLElement>(".card").forEach((c) => { if (c.style.position === "absolute" && /^Qiymət/.test(txt(c))) hide(c); });
+    // the results header and the mobile "Xəritə" pill both carry the count; "N salon göstər" (filter panel) is a different button
+    Array.from(r.querySelectorAll<HTMLElement>("b, div, span")).filter((e) => /^\d+ salon(,| ·|$)/.test(own(e))).forEach((e) => { e.textContent = `${list.length} salon${ctx.q ? ` · «${ctx.q}»` : ""}${note ? ` · ${note}` : ""}`; });
     mapPins(r, list, ctx); hoverLink(r);
     r.querySelectorAll<HTMLElement>(".btn-ink").forEach((x) => { if (/^Xəritə/.test(txt(x))) act(x, "openmap"); });
     const first = r.querySelector<HTMLElement>(".sc"); const box = first?.parentElement;
-    const cnt = Array.from(r.querySelectorAll<HTMLElement>("b, div, span")).find((e) => /\d+ salon,/.test(own(e)) || /^\d+ salon/.test(own(e)));
-    if (cnt) cnt.textContent = `${list.length} salon${ctx.q ? `, «${ctx.q}»` : ""}${note ? ` · ${note}` : ""}`;
     if (!box) continue;
-    wireSalons(putCards(box, list.map((s) => noLink(searchLine(s, dmap.get(String(s.id)), fm))), emptyCard("Nəticə tapılmadı", "Filtrləri azaldın və ya başqa söz yazın.", `<span class="btn btn-ol" data-act="clearf" style="cursor:pointer">Filtrləri təmizlə</span>`, false)), list);
+    wireSalons(putCards(box, list.map((s) => noLink(searchLine(s, dmap.get(String(s.id))))), emptyCard("Nəticə tapılmadı", "Filtrləri azaldın və ya başqa söz yazın.", `<span class="btn btn-ol" data-act="clearf" style="cursor:pointer">Filtrləri təmizlə</span>`, false)), list);
   }
 }
 

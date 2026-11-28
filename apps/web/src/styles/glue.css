@@ -96,3 +96,7 @@ body.prod{font-family:var(--font-jakarta),"Plus Jakarta Sans",system-ui,sans-ser
 @media (min-width:900px){.acct{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:24px;padding-bottom:48px;align-items:start}.acct-side{display:block;grid-column:span 4}.acct-main{grid-column:span 8}.acct-back{display:none!important}}
 @media (max-width:899px){.acct-main .h1{padding-top:0}}
 body.chat-open .mob .tabs,body.chat-open .ftw{display:none}
+/* search map: the selected pin is larger and violet; labels are prices, never a dash */
+.map .pin.on{transform:scale(1.2);background:#6f52ed;color:#fff}
+.map .circ{color:var(--ink,#1d1730)}
+.map .card{color:var(--ink,#1d1730)}

@@ -58,12 +58,11 @@ function tune(map: MLMap, dark: boolean) {
   try { map.setLayoutProperty("ne2_shaded", "visibility", "none"); } catch { /* none */ }
 }
 
-const star = '<svg class="ic icf" aria-hidden="true" style="width:13px;height:13px;color:#f2a516"><use href="#i-star"/></svg>';
 function pinEl(label: string, photo?: string | null): HTMLElement {
   const el = document.createElement("span");
   el.className = photo ? "pin ph" : "pin";
   el.style.cssText = "position:relative;left:auto;top:auto;cursor:pointer;display:inline-flex;transition:transform .15s,background .15s";
-  el.innerHTML = photo ? `<img src="${photo}" alt="" style="width:40px;height:40px;border-radius:50%;object-fit:cover">` : `${star}${label}`;
+  el.innerHTML = photo ? `<img src="${photo}" alt="" style="width:40px;height:40px;border-radius:50%;object-fit:cover">` : `<span style="max-width:84px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.2">${label.replace(/[<>&"]/g, "")}</span>`;
   return el;
 }
 
