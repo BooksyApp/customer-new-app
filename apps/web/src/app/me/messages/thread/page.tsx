@@ -1,8 +1,7 @@
-import { MePage } from "@/components/MePage";
-import desktop from "@/spec-html/W36.desktop.html";
-import mobile from "@/spec-html/W36.mobile2.html";
+import { redirect } from "next/navigation";
 
-export const metadata = { title: "Mesajlar", robots: { index: false } };
-export default function Page() {
-  return <MePage id="W36" desktop={desktop} mobile={mobile} />;
+/** Old phone route: the thread is now /me/messages?c=<id>. */
+export default async function Page({ searchParams }: { searchParams: Promise<{ c?: string }> }) {
+  const { c } = await searchParams;
+  redirect(c ? `/me/messages?c=${encodeURIComponent(c)}` : "/me/messages");
 }
