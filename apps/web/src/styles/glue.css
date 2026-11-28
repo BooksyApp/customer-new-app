@@ -82,3 +82,9 @@ body.prod{font-family:var(--font-jakarta),"Plus Jakarta Sans",system-ui,sans-ser
 /* Bookings list and detail: the big dark "live" card is tiring; same card on the light surface with the brand violet accents */
 [data-spec="W12"] .live,[data-spec="W13"] .live{background:var(--surface);color:var(--ink);border:1px solid var(--line);box-shadow:var(--sh)}
 [data-spec="W12"] .live .k,[data-spec="W13"] .live .k{color:var(--vtext);opacity:1}
+[data-spec="W12"] .live .btn-wh,[data-spec="W13"] .live .btn-wh{background:var(--violet);color:#fff}
+[data-spec="W12"] .live .btn-gl,[data-spec="W13"] .live .btn-gl{background:var(--fill);color:var(--ink)}
+[data-spec="W12"] .live .trk::before,[data-spec="W13"] .live .trk::before{border-top-color:var(--line)}
+[data-spec="W12"] .live .trk::after,[data-spec="W13"] .live .trk::after{background:var(--violet)}
+[data-spec="W12"] .live .trk .me,[data-spec="W13"] .live .trk .me{background:var(--violet);color:#fff}
+[data-spec="W12"] .live .sm,[data-spec="W13"] .live .sm{color:var(--muted);opacity:1}
