@@ -52,7 +52,7 @@ export function ServicesTab({ services, staff, currency, picked, onToggle }: { s
                 </View>
                 <View style={{ position: 'absolute', left: 10, right: 10, bottom: 10 }}>
                   <Text numberOfLines={2} style={{ fontFamily: font.b, fontSize: 14.5, color: '#fff' }}>{s.name}</Text>
-                  <Text style={{ fontFamily: font.s, fontSize: 12, color: 'rgba(255,255,255,.9)', marginTop: 2 }}>{[duration(s.durationMinutes), money(s.price, currency)].join(' · ')}</Text>
+                  <Text style={{ fontFamily: font.s, fontSize: 12, color: 'rgba(255,255,255,.9)', marginTop: 2 }}>{[duration(s.durationMinutes), `${money(s.price, currency)}${s.priceType === 'FROM' ? '-dan' : ''}`].join(' · ')}</Text>
                   <Text style={{ fontFamily: font.s, fontSize: 11.5, color: 'rgba(255,255,255,.75)', marginTop: 1 }}>{`Bu ay ${s.bookingCount30d} rezerv`}</Text>
                 </View>
               </Pressable>
@@ -83,7 +83,7 @@ export function ServicesTab({ services, staff, currency, picked, onToggle }: { s
               <Text numberOfLines={1} style={{ fontFamily: font.b, fontSize: 15.5, color: t.ink }}>{s.name}</Text>
               <Text numberOfLines={1} style={{ fontFamily: font.s, fontSize: 13, color: t.muted, marginTop: 2 }}>{[duration(s.durationMinutes), staffFor(s.id)].filter(Boolean).join(' · ')}</Text>
             </View>
-            <Text style={{ fontFamily: font.b, fontSize: 15.5, color: t.ink }}>{money(s.price, currency)}</Text>
+            <Text style={{ fontFamily: font.b, fontSize: 15.5, color: t.ink }}>{`${money(s.price, currency)}${s.priceType === 'FROM' ? '-dan' : ''}`}</Text>
             <Pressable onPress={() => toggle(s.id)} accessibilityRole="button" accessibilityLabel={s.name} accessibilityState={{ selected: !!picked[s.id] }}
               style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
               <View style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: picked[s.id] ? t.violet : t.surface, borderWidth: picked[s.id] ? 0 : 1, borderColor: t.line }}>

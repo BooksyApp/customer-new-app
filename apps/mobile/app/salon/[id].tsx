@@ -194,7 +194,7 @@ export default function SalonPage() {
           {sel.length > 0 ? (
             <>
               <Text style={{ fontFamily: font.s, fontSize: 12.5, color: t.muted }}>{`${sel.length} xidmət · ${duration(selMins)}`}</Text>
-              <Text style={{ fontFamily: font.x, fontSize: 19, color: t.ink }}>{money(selTotal, salon.currency)}</Text>
+              <Text style={{ fontFamily: font.x, fontSize: 19, color: t.ink }}>{`${money(selTotal, salon.currency)}${sel.some((x) => x.priceType === 'FROM') ? '-dan' : ''}`}</Text>
             </>
           ) : (
             <>

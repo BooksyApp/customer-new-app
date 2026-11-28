@@ -61,7 +61,8 @@ export function fmtDur(min: number) {
   const h = Math.floor(min / 60); const m = min % 60;
   return [h ? `${h} saat` : '', m ? `${m} dəq` : ''].filter(Boolean).join(' ') || '0 dəq';
 }
-export const fmtPrice = (n: number | null | undefined) => (n == null ? '' : `${Math.round(n)} ₼`);
+/** `35 ₼`; for a "from" price (`priceType` FROM, or a total that includes one) `35 ₼-dan`. */
+export const fmtPrice = (n: number | null | undefined, priceType?: string | boolean | null) => (n == null ? '' : `${Math.round(n)} ₼${priceType === 'FROM' || priceType === true ? '-dan' : ''}`);
 
 /** Replaces {key} placeholders in an i18n string. */
 export const fill = (s: string, v: Record<string, string>) => s.replace(/\{(\w+)\}/g, (_, k) => v[k] ?? '');

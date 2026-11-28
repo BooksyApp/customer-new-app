@@ -29,13 +29,15 @@ const CONFETTI = [
 
 /** F10: booking confirmed. */
 export default function Success() {
-  const { salon = '', date = '', time = '', staff = '', total = '', services = '', lines = '' } = useLocalSearchParams<{ salon: string; date: string; time: string; staff: string; total: string; services: string; lines?: string }>();
+  const { status = '', from = '', salon = '', date = '', time = '', staff = '', total = '', services = '', lines = '' } = useLocalSearchParams<{ status?: string; from?: string; salon: string; date: string; time: string; staff: string; total: string; services: string; lines?: string }>();
   const { t } = useTheme(); const { t: tr } = useI18n(); const ins = useSafeAreaInsets();
   const bk = useBooking(); const push = usePushPerm(useSession()?.email);
   const when = useMemo(() => { if (!date) return ''; const d = parseIso(date); return `${dayLong(date)}, ${d.getDate()} ${monthName(d)}`; }, [date]);
 
   // One row per service with its own master and time (confirm step sends them as JSON).
   const rows = useMemo(() => { try { const a = JSON.parse(lines || '[]'); return Array.isArray(a) ? (a as { n: string; w: string | null; a: string; b: string | null }[]) : []; } catch { return []; } }, [lines]);
+  // The salon confirms this one by hand: the customer has sent a request, not got a seat yet.
+  const pending = status.toUpperCase() === 'PENDING';
   const done = () => { bk.reset(); router.replace('/(tabs)/bookings' as any); };
   return (
     <View style={{ flex: 1, backgroundColor: t.canvas }}>
@@ -45,11 +47,11 @@ export default function Success() {
       ))}
       <View style={{ flex: 1, paddingTop: ins.top + 120, paddingHorizontal: 16, paddingBottom: ins.bottom + 16 }}>
         <View style={{ width: 118, height: 118, borderRadius: 59, alignSelf: 'center', alignItems: 'center', justifyContent: 'center', backgroundColor: t.violet }}>
-          <Icon name="check" size={44} color="#fff" />
+          <Icon name={pending ? 'clock' : 'check'} size={44} color="#fff" />
         </View>
-        <Text style={{ fontFamily: font.x, fontSize: 32, letterSpacing: -0.8, color: t.ink, textAlign: 'center', marginTop: 28 }}>{tr('bkDoneTitle')}</Text>
+        <Text style={{ fontFamily: font.x, fontSize: 32, letterSpacing: -0.8, color: t.ink, textAlign: 'center', marginTop: 28 }}>{pending ? 'Sorğunuz göndərildi' : tr('bkDoneTitle')}</Text>
         <Text style={{ fontFamily: font.s, fontSize: 15, lineHeight: 21, color: t.muted, textAlign: 'center', marginTop: 8 }}>
-          {fill(tr('bkDoneLead'), { who: staff || salon, when, time })}
+          {pending ? 'Salon təsdiqləyən kimi xəbər verəcəyik' : fill(tr('bkDoneLead'), { who: staff || salon, when, time })}
         </Text>
 
         <View style={{ marginTop: 24, backgroundColor: t.surface, borderRadius: 24, padding: 16, borderWidth: 1, borderColor: t.line }}>
@@ -57,7 +59,7 @@ export default function Success() {
             <Photo uri={bk.salon?.coverUrl} name={salon} w={92} style={{ width: 48, height: 48, borderRadius: 24, flexShrink: 0 }} />
             <View style={{ flex: 1, minWidth: 0 }}>
               <Text numberOfLines={2} style={{ fontFamily: font.b, fontSize: 15, color: t.ink }}>{salon}</Text>
-              <Text numberOfLines={2} style={{ fontFamily: font.s, fontSize: 12.5, color: t.muted, marginTop: 2 }}>{rows.length ? `${fmtPrice(Number(total))}, ${tr('bkPayAtSalonShort')}` : `${services} · ${fmtPrice(Number(total))}, ${tr('bkPayAtSalonShort')}`}</Text>
+              <Text numberOfLines={2} style={{ fontFamily: font.s, fontSize: 12.5, color: t.muted, marginTop: 2 }}>{rows.length ? `${fmtPrice(Number(total), from === '1')}, ${tr('bkPayAtSalonShort')}` : `${services} · ${fmtPrice(Number(total), from === '1')}, ${tr('bkPayAtSalonShort')}`}</Text>
             </View>
           </View>
           {rows.length > 0 && (

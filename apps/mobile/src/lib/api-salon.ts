@@ -1,6 +1,6 @@
 import { request, assetUrl, num, str } from './api';
 
-export type SalonService = { id: string; name: string; durationMinutes: number; price: number; category: string | null; photoUrl: string | null; bookingCount30d: number };
+export type SalonService = { id: string; name: string; durationMinutes: number; price: number; category: string | null; photoUrl: string | null; bookingCount30d: number; priceType: string | null };
 export type SalonStaff = { id: string; fullName: string; role: string | null; avatarUrl: string | null; serviceIds: string[]; nextFree: string | null; rating: number | null; reviewCount: number };
 export type SalonReview = {
   id: string; rating: number; comment: string | null; authorName: string | null; createdAt: string; staffName: string | null; staffAvatarUrl: string | null;
@@ -22,7 +22,7 @@ const count = (v: unknown) => (typeof v === 'number' ? v : 0);
 
 const toService = (r: any): SalonService => ({
   id: String(r.id), name: String(r.name ?? ''), durationMinutes: count(r.durationMinutes), price: num(r.price) ?? 0, category: str(r.category),
-  photoUrl: photo(r.photoUrl), bookingCount30d: count(r.bookingCount30d),
+  photoUrl: photo(r.photoUrl), bookingCount30d: count(r.bookingCount30d), priceType: str(r.priceType),
 });
 const toStaff = (r: any): SalonStaff => ({
   id: String(r.id), fullName: String(r.fullName ?? ''), role: str(r.role), avatarUrl: photo(r.avatarUrl),
@@ -38,13 +38,17 @@ const toReview = (r: any, i: number): SalonReview => ({
 export async function getSalon(id: string): Promise<SalonDetail> {
   const r = await request<any>(`/api/public/studios/${encodeURIComponent(id)}`);
   const photos = arr(r.photos).map(photo).filter((x): x is string => !!x);
+  // The profile may not carry the summary: fall back to the reviews it lists.
+  const reviews = arr(r.reviews).map(toReview);
+  const ratingAverage = num(r.ratingAverage) ?? (reviews.length ? reviews.reduce((a, x) => a + x.rating, 0) / reviews.length : null);
+  const reviewCount = count(r.reviewCount) > 0 ? count(r.reviewCount) : reviews.length;
   return {
     id: String(r.id ?? id), name: String(r.name ?? ''), address: str(r.businessAddress), latitude: num(r.latitude), longitude: num(r.longitude),
     about: str(r.about), phone: str(r.phone), category: str(r.category), city: str(r.city), currency: str(r.currency),
-    coverUrl: photo(r.coverImageUrl) ?? photos[0] ?? null, logoUrl: photo(r.logoUrl), ratingAverage: num(r.ratingAverage),
-    reviewCount: count(r.reviewCount), weekBookings: count(r.weekBookings), verified: r.verified === true,
+    coverUrl: photo(r.coverImageUrl) ?? photos[0] ?? null, logoUrl: photo(r.logoUrl), ratingAverage,
+    reviewCount, weekBookings: count(r.weekBookings), verified: r.verified === true,
     onlineBookingEnabled: r.onlineBookingEnabled !== false, services: arr(r.services).map(toService), staff: arr(r.staff).map(toStaff),
-    reviews: arr(r.reviews).map(toReview), photos,
+    reviews, photos,
   };
 }
 

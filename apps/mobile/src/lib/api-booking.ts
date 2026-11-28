@@ -4,24 +4,44 @@ import { mockBookings, mockCreate, mockEta, mockSalon, mockSlots } from './mocks
 export { ApiError };
 const MOCK = process.env.EXPO_PUBLIC_USE_MOCKS === '1';
 
-export type BookService = { id: string; name: string; price: number | null; durationMinutes: number; category: string | null; photoUrl: string | null };
-export type BookStaff = { id: string; name: string; avatarUrl: string | null; rating: number | null; reviewCount: number; serviceIds: string[] };
+export type BookQuestion = { text: string; required: boolean };
+export type BookService = { id: string; name: string; price: number | null; durationMinutes: number; category: string | null; photoUrl: string | null; priceType?: string | null; questions?: BookQuestion[] };
+export type BookStaff = { id: string; name: string; avatarUrl: string | null; rating: number | null; reviewCount: number; serviceIds: string[]; /** Per-service price override of this master (serviceId -> price). */ terms?: Record<string, number> };
 export type SalonBook = {
   id: string; name: string; address: string | null; coverUrl: string | null; logoUrl: string | null; rating: number | null; reviewCount: number;
-  currency: string | null; services: BookService[]; staff: BookStaff[];
+  currency: string | null; services: BookService[]; staff: BookStaff[]; cancellationWindowHours?: number | null;
 };
 /** One bookable chain. Every item carries its own master and its own start / end (parallel chains start together). */
-export type BasketSlotItem = { serviceId: string; staffId: string | null; staffName: string | null; startTime?: string; endTime?: string };
+export type BasketSlotItem = { serviceId: string; staffId: string | null; staffName: string | null; startTime?: string; endTime?: string; /** This master's price for the service, when the server sends it. */ price?: number | null };
 export type BasketSlot = { startTime: string; endTime: string; items: BasketSlotItem[] };
 export type Booking = {
   id: string; salonId: string; salonName: string; serviceName: string; staffName: string | null; date: string; time: string; endTime: string;
   status: string; price: number | null; currency: string | null; coverUrl: string | null; address: string | null; lateMinutes: number | null; cancelledBy: string | null;
   serviceId?: string | null; staffId?: string | null;
+  /** Why the salon cancelled / declined, when the API says. */
+  cancellationReason?: string | null;
   /** Rows of one multi-service visit share this id (the cart makes one booking per service). */
   visitId?: string | null;
 };
 
 const hm = (v: unknown) => String(v ?? '').slice(0, 5);
+const parseQuestions = (raw: unknown): BookQuestion[] => (Array.isArray(raw) ? raw : [])
+  .map((q: any) => ({ text: typeof q?.text === 'string' ? q.text.trim() : '', required: q?.required === true }))
+  .filter((q) => q.text);
+const parseTerms = (raw: unknown): Record<string, number> => {
+  const out: Record<string, number> = {};
+  (Array.isArray(raw) ? raw : []).forEach((x: any) => { const p = num(x?.price); if (x?.serviceId != null && p != null) out[String(x.serviceId)] = p; });
+  return out;
+};
+/**
+ * What this service costs with this master: the slot item's own price when the server sends it, else the master's override from the
+ * profile, else the list price. Before a master is known the list price.
+ */
+export const linePrice = (salon: SalonBook | null, s: BookService, staffId: string | null, item?: BasketSlotItem | null): number | null => {
+  if (item?.price != null) return item.price;
+  const own = staffId ? salon?.staff.find((p) => p.id === staffId)?.terms?.[s.id] : undefined;
+  return own ?? s.price;
+};
 
 export async function salonProfile(id: string): Promise<SalonBook | null> {
   if (MOCK) return mockSalon;
@@ -29,15 +49,17 @@ export async function salonProfile(id: string): Promise<SalonBook | null> {
   if (!r) return null;
   const services: BookService[] = (Array.isArray(r.services) ? r.services : []).map((s: any) => ({
     id: String(s.id), name: String(s.name ?? ''), price: num(s.price), durationMinutes: num(s.durationMinutes) ?? 0, category: str(s.category), photoUrl: assetUrl(str(s.photoUrl)) ?? null,
+    priceType: str(s.priceType), questions: parseQuestions(s.questions),
   }));
   const staff: BookStaff[] = (Array.isArray(r.staff) ? r.staff : []).map((p: any) => ({
     id: String(p.id), name: String(p.fullName ?? p.name ?? ''), avatarUrl: assetUrl(str(p.avatarUrl)) ?? null, rating: num(p.rating),
     reviewCount: typeof p.reviewCount === 'number' ? p.reviewCount : 0, serviceIds: Array.isArray(p.serviceIds) ? p.serviceIds.map(String) : [],
+    terms: parseTerms(p.serviceTerms),
   }));
   return {
     id: String(r.id ?? id), name: String(r.name ?? ''), address: str(r.businessAddress) ?? str(r.address), coverUrl: assetUrl(str(r.coverImageUrl)) ?? null,
     logoUrl: assetUrl(str(r.logoUrl)) ?? null, rating: num(r.ratingAverage), reviewCount: typeof r.reviewCount === 'number' ? r.reviewCount : 0,
-    currency: str(r.currency), services, staff,
+    currency: str(r.currency), services, staff, cancellationWindowHours: num(r.cancellationWindowHours),
   };
 }
 
@@ -128,11 +150,11 @@ export function prefetchSlots(salonId: string, serviceIds: string[]) {
  * books it as auto-assigned and may give another master if that one was taken meanwhile). The server re-plans the
  * whole chain at `time` with the same planner as basket/slots, so the booking is the slot that was tapped.
  */
-export async function createBooking(token: string, p: { salonId: string; date: string; time: string; items: { serviceId: string; staffId: string | null; auto?: boolean }[]; notes?: string }) {
-  if (MOCK) { mockCreate(p.time); return { visitId: 'mock' }; }
-  return request<{ visitId: string; startTime?: string; endTime?: string }>('/api/customer/bookings/cart', 'POST', {
+export async function createBooking(token: string, p: { salonId: string; date: string; time: string; items: { serviceId: string; staffId: string | null; auto?: boolean; answers?: { question: string; answer: string }[] }[]; notes?: string }) {
+  if (MOCK) { mockCreate(p.time); return { visitId: 'mock' } as { visitId: string; startTime?: string; endTime?: string; status?: string; items?: { status?: string }[] }; }
+  return request<{ visitId: string; startTime?: string; endTime?: string; status?: string; items?: { status?: string }[] }>('/api/customer/bookings/cart', 'POST', {
     businessId: p.salonId, appointmentDate: p.date, startTime: p.time, paymentPreference: 'SALON',
-    items: p.items.map((i) => (i.staffId ? { serviceId: i.serviceId, staffId: i.staffId, ...(i.auto ? { staffAutoAssigned: true } : {}) } : { serviceId: i.serviceId })),
+    items: p.items.map((i) => ({ serviceId: i.serviceId, ...(i.staffId ? { staffId: i.staffId, ...(i.auto ? { staffAutoAssigned: true } : {}) } : {}), ...(i.answers?.length ? { answers: i.answers } : {}) })),
     ...(p.notes ? { notes: p.notes } : {}),
   }, token);
 }
@@ -146,6 +168,7 @@ const norm = (r: any): Booking => {
     staffName: str(r.staffName), date: at.slice(0, 10), time: at.slice(11, 16), endTime: end.slice(11, 16), status: String(r.status ?? ''),
     price: num(r.priceAfterDiscount) ?? num(r.price), currency: str(r.currency), coverUrl: assetUrl(str(r.coverImageUrl)) ?? null, address: str(r.addressFull),
     lateMinutes: typeof r.lateMinutes === 'number' ? r.lateMinutes : null, cancelledBy: str(r.cancelledBy),
+    cancellationReason: str(r.cancellationReason) ?? (r.cancelledBy && String(r.cancelledBy).toUpperCase() !== 'CUSTOMER' ? str(r.cancellationNote) : null),
     serviceId: str(r.serviceId), staffId: str(r.staffId), visitId: str(r.visitId),
   };
 };
@@ -158,6 +181,21 @@ export async function listBookings(token: string): Promise<Booking[]> {
   return (bookingCache = (Array.isArray(rows) ? rows : []).map(norm));
 }
 
+/** Every status named on purpose, so an unknown one is never shown as "confirmed". */
+export type StatusTag = { label: string; tone: 'ok' | 'wait' | 'muted' };
+export const bookingStatusTag = (b: Pick<Booking, 'status'>): StatusTag => {
+  const s = b.status.toUpperCase();
+  if (s === 'PENDING') return { label: 'Təsdiq gözləyir', tone: 'wait' };
+  if (s === 'CONFIRMED') return { label: 'Təsdiqlənib', tone: 'ok' };
+  if (s === 'COMPLETED') return { label: 'Tamamlanıb', tone: 'ok' };
+  if (s === 'NO_SHOW') return { label: 'Gəlmədiniz', tone: 'muted' };
+  if (/DECLIN|REJECT/.test(s)) return { label: 'Salon qəbul etmədi', tone: 'muted' };
+  if (s.includes('CANCEL')) return { label: 'Ləğv edilib', tone: 'muted' };
+  return { label: b.status ? b.status.charAt(0).toUpperCase() + b.status.slice(1).toLowerCase().replace(/_/g, ' ') : '', tone: 'muted' };
+};
+/** Declined, cancelled or never-showed: nothing left to do with the booking. */
+export const isClosedStatus = (status: string) => /CANCEL|DECLIN|REJECT|NO_SHOW/i.test(status);
+
 /** Contract section 6: own booking, same day only. */
 export const lateBooking = (token: string, id: string, minutes: number) =>
   MOCK ? Promise.resolve({ id, lateMinutes: minutes }) : request<{ id: string; lateMinutes: number }>(`/api/customer/bookings/${encodeURIComponent(id)}/late`, 'POST', { minutes }, token);
@@ -165,6 +203,28 @@ export const lateBooking = (token: string, id: string, minutes: number) =>
 /** Moves one booking to another offered time (same service, same person). 409 when the time is gone. */
 export const rescheduleBooking = (token: string, id: string, date: string, time: string) =>
   MOCK ? Promise.resolve({}) : request<unknown>(`/api/customer/bookings/${encodeURIComponent(id)}`, 'PUT', { appointmentDate: date, startTime: time }, token);
+
+/** Moves the whole multi-service visit (every part keeps its master where possible). 409 when the time no longer fits the chain. */
+export const rescheduleVisit = (token: string, visitId: string, date: string, time: string) =>
+  MOCK ? Promise.resolve({}) : request<unknown>(`/api/customer/bookings/visit/${encodeURIComponent(visitId)}/reschedule`, 'POST', { appointmentDate: date, startTime: time }, token);
+
+/**
+ * A readable reason for a failed booking call: specific Azerbaijani text for the known server messages, the server's own sentence when it
+ * is one, else `fallback`.
+ */
+export function bookingErrorText(e: unknown, fallback: string): string {
+  if (!(e instanceof ApiError)) return fallback;
+  const m = String(e.message ?? '').trim();
+  const ask = /please answer:\s*(.+)$/i.exec(m);
+  if (ask) return `«${ask[1].trim()}» sualına cavab verin.`;
+  if (/already booked|no longer|not available|taken/i.test(m)) return 'Bu vaxt artıq tutulub. Başqa vaxt seçin.';
+  if (/multi-service visit cannot be moved/i.test(m)) return 'Bu rezerv çox xidmətli ziyarətin hissəsidir. Bütün ziyarətin vaxtını dəyişin.';
+  if (/cannot be moved/i.test(m)) return 'Bu rezervin vaxtını dəyişmək olmur. Ləğv edib yenisini yarada bilərsiniz.';
+  if (/cannot book online|booked online|onlayn rezerv/i.test(m)) return 'Bu salonda onlayn rezerv hazırda mümkün deyil.';
+  if (/in the past/i.test(m)) return 'Keçmiş vaxta rezerv etmək olmur.';
+  if (e.status >= 400 && e.status < 500 && m.includes(' ') && m.length <= 160 && !/^HTTP \d+/.test(m) && !/^[{<]/.test(m)) return m;
+  return fallback;
+}
 
 export const cancelBooking = (token: string, id: string) =>
   MOCK ? Promise.resolve() : request<void>(`/api/customer/bookings/${encodeURIComponent(id)}/cancel`, 'POST', undefined, token);

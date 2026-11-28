@@ -10,7 +10,7 @@ import { useI18n } from '@/i18n';
 import { Icon } from '@/components/Icon';
 import { Button, Ring } from '@/components/ui';
 import { BookNav, Steps, dateLabel, dayLong, dayShort, fmtDur, fmtPrice, isoDate, monthName, parseIso } from '@/components/booking-ui';
-import { basketDay, basketSlotsRange, cachedDay, prefetchSlots, salonProfile, type BasketSlot, type BookService, type BookStaff } from '@/lib/api-booking';
+import { basketDay, basketSlotsRange, cachedDay, linePrice, prefetchSlots, salonProfile, type BasketSlot, type BookService, type BookStaff } from '@/lib/api-booking';
 import { useBooking } from '@/lib/booking-state';
 import { font } from '@/theme/tokens';
 
@@ -142,6 +142,9 @@ export default function TimeStep() {
   // Masters of the chosen chain (the picked ones, or the ones the slot assigned for "any").
   const crew = chosen ? Array.from(new Set(chosen.items.map((i) => i.staffName).filter(Boolean) as string[])) : [];
   const endOf = (s: BasketSlot) => s.endTime;
+  // Price of the chosen chain: per service the slot's own price, else the assigned master's override, else the list price.
+  const chosenTotal = bk.services.reduce((a, s) => { const it = chosen?.items.find((i) => i.serviceId === s.id); return a + (linePrice(bk.salon, s, it?.staffId ?? bk.staffByService[s.id]?.id ?? null, it) ?? 0); }, 0);
+  const chosenFrom = bk.services.some((s) => s.priceType === 'FROM');
 
   const renderGroup = (key: 'morning' | 'day' | 'evening', label: string) => groups[key].length === 0 ? null : (
     <View key={key}>
@@ -246,7 +249,7 @@ export default function TimeStep() {
       <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 112 + ins.bottom, paddingTop: 12, paddingHorizontal: 16, backgroundColor: t.surface, borderTopWidth: 1, borderTopColor: t.line, flexDirection: 'row', alignItems: 'flex-start', gap: 12 }}>
         <View style={{ flex: 1 }}>
           <Text style={{ fontFamily: font.b, fontSize: 15, color: t.ink }}>{chosen ? `${dateLabel(date)}, ${chosen.startTime}` : dateLabel(date)}</Text>
-          <Text style={{ fontFamily: font.s, fontSize: 12.5, color: t.muted, marginTop: 2 }}>{chosen ? [crew.join(', '), `${chosen.startTime}–${endOf(chosen)}`, fmtPrice(bk.services.reduce((a, s) => a + (s.price ?? 0), 0))].filter(Boolean).join(' · ') : tr('bkPickTime')}</Text>
+          <Text style={{ fontFamily: font.s, fontSize: 12.5, color: t.muted, marginTop: 2 }}>{chosen ? [crew.join(', '), `${chosen.startTime}–${endOf(chosen)}`, fmtPrice(chosenTotal, chosenFrom)].filter(Boolean).join(' · ') : tr('bkPickTime')}</Text>
         </View>
         <Button label={tr('bkContinue')} disabled={!chosen} onPress={() => router.push(`/book/${salonId}/confirm` as any)} style={{ height: 52 }} />
       </View>

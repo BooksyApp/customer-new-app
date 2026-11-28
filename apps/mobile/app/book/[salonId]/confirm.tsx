@@ -13,7 +13,7 @@ import { Icon } from '@/components/Icon';
 import { AuthForm } from '@/components/AuthForm';
 import { Button, Photo, Ring } from '@/components/ui';
 import { BookNav, Steps, addMin, dateLabel, fill, fmtDur, fmtPrice } from '@/components/booking-ui';
-import { ApiError, basketSlots, clearSlotCache, createBooking, type BasketSlot } from '@/lib/api-booking';
+import { ApiError, basketSlots, bookingErrorText, clearSlotCache, createBooking, linePrice, listBookings, type BasketSlot } from '@/lib/api-booking';
 import { useBooking } from '@/lib/booking-state';
 import { getSession, onSession } from '@/lib/session';
 import { font } from '@/theme/tokens';
@@ -37,6 +37,8 @@ export default function Confirm() {
   const [held, setHeld] = useState<BasketSlot[] | null>(null);
   const [heldPick, setHeldPick] = useState<string | null>(null);
   const [barH, setBarH] = useState(150);
+  // Required questions left empty on the last submit: `${serviceId}|${question}`.
+  const [missing, setMissing] = useState<Record<string, boolean>>({});
 
   useEffect(() => onSession(setSess), []);
   useEffect(() => {
@@ -49,15 +51,26 @@ export default function Confirm() {
   const toMin = (hm: string) => Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3, 5));
   // The visit's length is the slot's (masters' own durations, back to back or together), not the sum of list durations.
   const mins = slot?.endTime && slot.startTime ? toMin(slot.endTime) - toMin(slot.startTime) : bk.services.reduce((a, s) => a + s.durationMinutes, 0);
-  const price = bk.services.reduce((a, s) => a + (s.price ?? 0), 0);
   const end = slot?.endTime || addMin(start, mins);
   // One line per service: its own master (picked, or the one the slot assigned for "any") and its own start / end.
   const lines = bk.services.map((s) => {
     const it = slot?.items.find((i) => i.serviceId === s.id);
-    return { s, staffId: it?.staffId ?? bk.staffByService[s.id]?.id ?? null, staff: it?.staffName ?? bk.staffByService[s.id]?.name ?? null, from: it?.startTime ?? start, to: it?.endTime ?? null };
+    const staffId = it?.staffId ?? bk.staffByService[s.id]?.id ?? null;
+    return { s, staffId, staff: it?.staffName ?? bk.staffByService[s.id]?.name ?? null, from: it?.startTime ?? start, to: it?.endTime ?? null, price: linePrice(bk.salon, s, staffId, it) };
   });
+  const price = lines.reduce((a, l) => a + (l.price ?? 0), 0);
+  const anyFrom = bk.services.some((s) => s.priceType === 'FROM');
+  const cancelH = bk.salon?.cancellationWindowHours ?? 0;
+  const answerOf = (sid: string, q: string) => bk.answers[sid]?.[q] ?? '';
+  const setAnswer = (sid: string, q: string, v: string) => {
+    bk.patch({ answers: { ...bk.answers, [sid]: { ...(bk.answers[sid] ?? {}), [q]: v } } });
+    if (missing[`${sid}|${q}`]) setMissing((m) => ({ ...m, [`${sid}|${q}`]: false }));
+  };
   // "any" items go with the master the slot assigned (so the booking is the slot shown), flagged as the system's choice.
-  const items = lines.map((l) => ({ serviceId: l.s.id, staffId: l.staffId, auto: !bk.staffByService[l.s.id] }));
+  const items = lines.map((l) => ({
+    serviceId: l.s.id, staffId: l.staffId, auto: !bk.staffByService[l.s.id],
+    answers: (l.s.questions ?? []).map((q) => ({ question: q.text, answer: answerOf(l.s.id, q.text).trim() })).filter((a) => a.answer),
+  }));
   const crew = Array.from(new Set(lines.map((l) => l.staff).filter(Boolean) as string[]));
   const crewText = crew.join(', ');
 
@@ -66,16 +79,27 @@ export default function Confirm() {
     // Never a silent no-op: a missing piece sends the customer back to where it is chosen.
     if (!sess) { setErr('Rezerv üçün hesabınıza daxil olun.'); return; }
     if (!bk.date || !bk.time) { router.replace(`/book/${salonId}/time` as any); return; }
+    // A required question left empty stops the submit here, with the message under that question.
+    const gaps: Record<string, boolean> = {};
+    bk.services.forEach((sv) => (sv.questions ?? []).forEach((q) => { if (q.required && !answerOf(sv.id, q.text).trim()) gaps[`${sv.id}|${q.text}`] = true; }));
+    setMissing(gaps);
+    if (Object.keys(gaps).length) { setErr('Məcburi suallara cavab verin.'); return; }
     setBusy(true); setErr(null);
     try {
       clearSlotCache();
-      await createBooking(sess.token, { salonId, date: bk.date, time: bk.time, items, notes: note.trim() || undefined });
-      router.replace({ pathname: '/book/success', params: { salon: bk.salon?.name ?? '', date: bk.date, time: bk.time, staff: crewText, total: String(price), services: bk.services.map((x) => x.name).join(' · '), lines: JSON.stringify(lines.map((l) => ({ n: l.s.name, w: l.staff, a: l.from, b: l.to }))) } } as any);
+      const res = await createBooking(sess.token, { salonId, date: bk.date, time: bk.time, items, notes: note.trim() || undefined });
+      // PENDING = the salon still has to confirm. Read it from the response, else from the list right after.
+      const isPending = (x?: string) => String(x ?? '').toUpperCase() === 'PENDING';
+      let status = res.items?.some((i) => isPending(i.status)) ? 'PENDING' : String(res.items?.[0]?.status ?? res.status ?? '');
+      if (!status) {
+        try { const mine = (await listBookings(sess.token)).filter((r) => r.visitId === res.visitId); status = mine.some((r) => isPending(r.status)) ? 'PENDING' : (mine[0]?.status ?? ''); } catch { /* unknown: treated as confirmed */ }
+      }
+      router.replace({ pathname: '/book/success', params: { status, from: anyFrom ? '1' : '', salon: bk.salon?.name ?? '', date: bk.date, time: bk.time, staff: crewText, total: String(price), services: bk.services.map((x) => x.name).join(' · '), lines: JSON.stringify(lines.map((l) => ({ n: l.s.name, w: l.staff, a: l.from, b: l.to }))) } } as any);
     } catch (e) {
       if (e instanceof ApiError && (e.status === 409 || e.status === 422) && bk.date) {
         clearSlotCache(); setHeldPick(null);
         setHeld(await basketSlots(salonId, bk.date, bk.services.map((s) => ({ serviceId: s.id, staffId: bk.staffByService[s.id]?.id ?? null }))));
-      } else setErr(tr('error'));
+      } else setErr(bookingErrorText(e, tr('error')));
     } finally { setBusy(false); }
   };
 
@@ -120,12 +144,12 @@ export default function Confirm() {
                   <Text numberOfLines={2} style={{ fontFamily: font.b, fontSize: 14.5, color: t.ink }}>{s.name}</Text>
                   <Text numberOfLines={1} style={{ fontFamily: font.s, fontSize: 12.5, color: t.muted, marginTop: 1 }}>{[lines.find((l) => l.s.id === s.id)?.staff ?? tr('bkAnyStaff'), (() => { const l = lines.find((x) => x.s.id === s.id); return l ? (l.to ? `${l.from}–${l.to}` : l.from) : ''; })()].filter(Boolean).join(' · ')}</Text>
                 </View>
-                <Text style={{ fontFamily: font.s, fontSize: 14, color: t.ink, flexShrink: 0 }}>{fmtPrice(s.price)}</Text>
+                <Text style={{ fontFamily: font.s, fontSize: 14, color: t.ink, flexShrink: 0 }}>{fmtPrice(lines.find((l) => l.s.id === s.id)?.price ?? s.price, s.priceType)}</Text>
               </View>
             ))}
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', borderTopWidth: 1, borderTopColor: t.line, marginTop: 6, paddingTop: 10, paddingBottom: 6 }}>
               <Text style={{ fontFamily: font.b, fontSize: 18, color: t.ink }}>{tr('bkTotal')}</Text>
-              <Text style={{ fontFamily: font.b, fontSize: 18, color: t.ink }}>{fmtPrice(price)}</Text>
+              <Text style={{ fontFamily: font.b, fontSize: 18, color: t.ink }}>{fmtPrice(price, anyFrom)}</Text>
             </View>
           </View>
           <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center', margin: 8, marginHorizontal: 18, marginBottom: 18, padding: 12, borderRadius: 16, backgroundColor: t.oksoft }}>
@@ -133,11 +157,30 @@ export default function Confirm() {
             <Text style={{ flex: 1, fontFamily: font.s, fontSize: 13, lineHeight: 18, color: t.ok }}>{tr('bkPayAtSalon')}</Text>
           </View>
         </View>
+        {bk.services.filter((sv) => sv.questions?.length).map((sv) => (
+          <View key={sv.id} style={{ marginTop: 14, gap: 12, padding: 16, borderRadius: 20, backgroundColor: t.surface, borderWidth: 1, borderColor: t.line }}>
+            <Text numberOfLines={2} style={{ fontFamily: font.b, fontSize: 14.5, color: t.ink }}>{sv.name}</Text>
+            {sv.questions!.map((q) => {
+              const bad = !!missing[`${sv.id}|${q.text}`];
+              return (
+                <View key={q.text} style={{ gap: 6 }}>
+                  <Text style={{ fontFamily: font.s, fontSize: 13.5, lineHeight: 19, color: t.ink }}>
+                    {q.text}{q.required ? <Text style={{ color: t.gink }}>{' *'}</Text> : <Text style={{ color: t.muted }}>{' (istəyə görə)'}</Text>}
+                  </Text>
+                  <TextInput value={answerOf(sv.id, q.text)} onChangeText={(v) => setAnswer(sv.id, q.text, v)} multiline maxLength={1000} accessibilityLabel={q.text}
+                    style={{ minHeight: 48, borderRadius: 14, backgroundColor: t.canvas, borderWidth: bad ? 1.5 : 1, borderColor: bad ? t.gink : t.line, paddingHorizontal: 14, paddingVertical: 12, fontFamily: font.s, fontSize: 14, color: t.ink, textAlignVertical: 'top' }} />
+                  {bad ? <Text accessibilityRole="alert" style={{ fontFamily: font.s, fontSize: 12.5, color: t.gink }}>Bu sual məcburidir.</Text> : null}
+                </View>
+              );
+            })}
+          </View>
+        ))}
         <TextInput value={note} onChangeText={setNote} placeholder={tr('bkNote')} placeholderTextColor={t.muted} accessibilityLabel={tr('bkNote')} multiline
           style={{ marginTop: 14, minHeight: 50, borderRadius: 16, backgroundColor: t.surface, borderWidth: 1, borderColor: t.line, paddingHorizontal: 16, paddingVertical: 14, fontFamily: font.s, fontSize: 14, color: t.ink }} />
         <View style={{ marginTop: 14, gap: 6, paddingHorizontal: 4 }}>
           {!!sess && <Text numberOfLines={1} style={{ fontFamily: font.s, fontSize: 13, lineHeight: 18, color: t.muted }}>{`${sess.name} · ${sess.email}`}</Text>}
           <Text style={{ fontFamily: font.s, fontSize: 12.5, lineHeight: 18, color: t.muted }}>{`Ümumi müddət: ${fmtDur(mins)}`}</Text>
+          {cancelH > 0 ? <Text style={{ fontFamily: font.b, fontSize: 12.5, lineHeight: 18, color: t.muted }}>{`Pulsuz ləğv: görüşə ${cancelH} saat qalana qədər`}</Text> : null}
           <Text style={{ fontFamily: font.s, fontSize: 12.5, lineHeight: 18, color: t.muted }}>{FORM_CANCEL}</Text>
         </View>
       </ScrollView>
@@ -152,7 +195,7 @@ export default function Confirm() {
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, borderRadius: 20, backgroundColor: '#f6f2ff' }}>
               <Ring uri={null} name={crew[0] ?? bk.salon?.name ?? ''} size={52} />
               <View style={{ flex: 1, minWidth: 0 }}>
-                <Text style={{ fontFamily: font.b, fontSize: 14, color: t.ink }}>{`${bk.services.map((x) => x.name).join(' + ')} · ${fmtPrice(price)}`}</Text>
+                <Text style={{ fontFamily: font.b, fontSize: 14, color: t.ink }}>{`${bk.services.map((x) => x.name).join(' + ')} · ${fmtPrice(price, anyFrom)}`}</Text>
                 <Text style={{ fontFamily: font.s, fontSize: 12, lineHeight: 17, color: t.muted }}>{`${crewText || tr('bkAnyStaff')} · ${bk.date ? dateLabel(bk.date) : ''}, ${start}`}</Text>
               </View>
               <View style={{ position: 'absolute', top: -11, right: 12, height: 24, paddingHorizontal: 10, borderRadius: 999, backgroundColor: '#1f9d5c', flexDirection: 'row', alignItems: 'center', gap: 4 }}>
@@ -177,7 +220,7 @@ export default function Confirm() {
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, borderRadius: 16, backgroundColor: t.surface, marginTop: 16 }}>
               <Ring uri={null} name={crew[0] ?? bk.salon?.name ?? ''} size={52} />
               <View style={{ flex: 1, minWidth: 0 }}>
-                <Text style={{ fontFamily: font.b, fontSize: 14, color: t.ink }}>{`${bk.services.map((x) => x.name).join(' + ')} · ${fmtPrice(price)}`}</Text>
+                <Text style={{ fontFamily: font.b, fontSize: 14, color: t.ink }}>{`${bk.services.map((x) => x.name).join(' + ')} · ${fmtPrice(price, anyFrom)}`}</Text>
                 <Text style={{ fontFamily: font.s, fontSize: 12, lineHeight: 17, color: t.muted }}>{`${crewText || tr('bkAnyStaff')} · ${bk.date ? dateLabel(bk.date) : ''}`}</Text>
               </View>
               <View style={{ position: 'absolute', top: -11, right: 12, height: 24, paddingHorizontal: 10, borderRadius: 999, backgroundColor: '#1f9d5c', flexDirection: 'row', alignItems: 'center', gap: 4 }}>
