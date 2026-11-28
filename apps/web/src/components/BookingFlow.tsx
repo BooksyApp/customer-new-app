@@ -10,7 +10,7 @@ import { api, ApiError, assetUrl, type BasketSlotItem, type PublicSalonProfile, 
 import { bookingSource } from "@/lib/bookingSource";
 import { formatWith } from "@/lib/dates";
 import { money, realCover } from "@/lib/format";
-import { linePrice } from "@/lib/booking-pricing";
+import { fmtPrice, linePrice } from "@/lib/booking-pricing";
 import { useSession } from "@/lib/session";
 import { esc, ic } from "@/lib/spec/h";
 import { SpecPage } from "./SpecPage";
@@ -153,8 +153,9 @@ export function BookingFlow({ profile: p }: { profile: PublicSalonProfile }) {
     const itemOf = (sid: string) => (basket[time ?? ""] ?? []).find((i) => String(i.serviceId) === String(sid)) ?? null;
     const priceOf = (s: PublicService) => (multi ? linePrice(p.staff, s, itemOf(s.id)?.staffId, itemOf(s.id)) : linePrice(p.staff, s, staff?.id ?? null));
     const sumPrice = sel.reduce((a, s) => a + (priceOf(s) ?? 0), 0) + adSel.reduce((a, x) => a + (x.price || 0), 0);
-    const anyFrom = sel.some((s) => s.priceFrom || s.priceType === "FROM");
-    const lineP = (s: PublicService) => price(priceOf(s), s.priceFrom || s.priceType === "FROM");
+    // FROM and RANGE prices: a total over them uses the minimums and ends with "-dan".
+    const anyFrom = sel.some((s) => s.priceFrom || s.priceType === "FROM" || s.priceType === "RANGE");
+    const lineP = (s: PublicService) => fmtPrice(priceOf(s), cur, s.priceType, s.priceMax);
     const chosen = sel[0] ?? null;
     const names = sel.map((s) => s.name).join(" + ");
     const itemStaff = Array.from(new Set((basket[time ?? ""] ?? []).map((i) => i.staffName).filter(Boolean))).join(", ");
@@ -171,7 +172,7 @@ export function BookingFlow({ profile: p }: { profile: PublicSalonProfile }) {
       r.querySelectorAll(".btn").forEach((b) => { if ((b.textContent ?? "").trim() === "Bağla") act(b, "close"); });
       // basket (.bsk with .li) — desktop right column
       const bsk = r.querySelector<HTMLElement>(".bsk:not(.mbar)");
-      const total = sel.length ? price(sumPrice, anyFrom) : "";
+      const total = sel.length ? fmtPrice(sumPrice, cur, null, null, anyFrom) : "";
       if (bsk) {
         const head = bsk.querySelector(".row.gap12"); if (head) head.innerHTML = `<img class="av" src="${esc(logo ?? "")}" alt="" style="width:44px;height:44px;border:2px solid rgba(255,255,255,.4)"><div><b>${esc(p.name)}</b><div class="xs" style="opacity:.75;font-weight:600">${esc(p.city ?? p.businessAddress ?? "")}</div></div>`;
         bsk.querySelectorAll(".li").forEach((l) => l.remove());
@@ -196,7 +197,7 @@ export function BookingFlow({ profile: p }: { profile: PublicSalonProfile }) {
         const box = rows[0]?.parentElement;
         if (box) {
           rows.forEach((x) => x.remove());
-          box.insertAdjacentHTML("beforeend", p.services.filter((s) => !activeCat || s.category === activeCat).map((s) => { const on = picks.includes(String(s.id)); return `<div class="svc" data-act="svc:${esc(String(s.id))}" style="cursor:pointer">${s.photoUrl ? `<img class="th" src="${esc(s.photoUrl)}" alt="">` : ""}<div class="tx"><b>${esc(s.name)}</b><span>${esc(dur(s.durationMinutes))}${s.description ? ` · ${esc(s.description)}` : ""}</span></div><span class="pr">${esc(price(s.price, s.priceFrom || s.priceType === "FROM"))}</span><span class="add${on ? " on" : ""}">${ic(on ? "check" : "plus")}</span></div>`; }).join(""));
+          box.insertAdjacentHTML("beforeend", p.services.filter((s) => !activeCat || s.category === activeCat).map((s) => { const on = picks.includes(String(s.id)); return `<div class="svc" data-act="svc:${esc(String(s.id))}" style="cursor:pointer">${s.photoUrl ? `<img class="th" src="${esc(s.photoUrl)}" alt="">` : ""}<div class="tx"><b>${esc(s.name)}</b><span>${esc(dur(s.durationMinutes))}${s.description ? ` · ${esc(s.description)}` : ""}</span></div><span class="pr">${esc(fmtPrice(s.price, cur, s.priceType, s.priceMax))}</span><span class="add${on ? " on" : ""}">${ic(on ? "check" : "plus")}</span></div>`; }).join(""));
         }
         // "from a look" banner is a mock source: shown only when the URL says so
         const look = Array.from(r.querySelectorAll<HTMLElement>(".row.gap12")).find((x) => /Görünüşdən gəldiniz/.test(x.textContent ?? ""));

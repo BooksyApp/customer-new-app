@@ -7,7 +7,8 @@ import { messagingApi } from "@/lib/api-messaging";
 import { TOKEN_KEY } from "@/lib/sessionStore";
 import { api, assetUrl, type BusinessHoursItem, type PublicSalonProfile, type StaffWorkPhoto } from "@/lib/api";
 import { formatWith } from "@/lib/dates";
-import { money, PROOF_MIN, realCover } from "@/lib/format";
+import { PROOF_MIN, realCover } from "@/lib/format";
+import { fmtPrice } from "@/lib/booking-pricing";
 import { esc, ic } from "@/lib/spec/h";
 
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
@@ -22,7 +23,7 @@ export function SalonHydrate({ profile: p, portfolio, hours }: { profile: Public
     window.setTimeout(() => window.dispatchEvent(new Event("booqi:ready")), 0);
     const roots = Array.from(document.querySelectorAll<HTMLElement>('[data-spec="W05"]'));
     const cur = !p.currency || p.currency === "AZN" ? "₼" : p.currency;
-    const price = (v?: number | null, from?: boolean) => (v == null ? "" : `${money(v, "az")} ${cur}${from ? "-dan" : ""}`);
+    const price = (v?: number | null, from?: boolean, type?: string | null, max?: number | null) => (v == null ? "" : fmtPrice(v, cur, type ?? (from ? "FROM" : null), max));
     const photos = [realCover(p.coverImageUrl), ...p.photos.map((u) => realCover(assetUrl(u))), ...portfolio.map((w) => realCover(assetUrl(w.url)))].filter((u, i, a): u is string => !!u && a.indexOf(u) === i);
     const logo = realCover(assetUrl(p.logoUrl)) ?? photos[0];
     const avg = p.reviews.length ? p.reviews.reduce((a, r) => a + (r.rating ?? 0), 0) / p.reviews.length : null;
@@ -62,7 +63,7 @@ export function SalonHydrate({ profile: p, portfolio, hours }: { profile: Public
             box.className = revRow ? "row gap8" : "";
             box.style.cssText = revRow ? "margin-top:12px;overflow-x:auto;scrollbar-width:none" : "margin-top:4px";
             if (mtab === "services") box.innerHTML = p.services.length
-              ? p.services.map((sv, i) => { const on = sel?.id === sv.id; return `<div class="svc" data-i="${i}" style="cursor:pointer;gap:12px;padding:12px 0"><img class="th" src="${esc(sv.photoUrl || brandFallback("", true))}" alt="" style="width:52px;height:52px"><div class="tx"><b style="font-size:15px">${esc(sv.name)}</b><span style="font-size:13px">${esc(dur(sv.durationMinutes))}</span></div><span class="pr" style="font-size:15px">${esc(price(sv.price, sv.priceFrom || sv.priceType === "FROM"))}</span><span aria-hidden="true" style="flex:none;width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:14px;${on ? "background:var(--violet);color:#fff" : "border:1.5px solid var(--line);color:var(--ink)"}">${on ? "✓" : "+"}</span></div>`; }).join("")
+              ? p.services.map((sv, i) => { const on = sel?.id === sv.id; return `<div class="svc" data-i="${i}" style="cursor:pointer;gap:12px;padding:12px 0"><img class="th" src="${esc(sv.photoUrl || brandFallback("", true))}" alt="" style="width:52px;height:52px"><div class="tx"><b style="font-size:15px">${esc(sv.name)}</b><span style="font-size:13px">${esc(dur(sv.durationMinutes))}</span></div><span class="pr" style="font-size:15px">${esc(price(sv.price, sv.priceFrom, sv.priceType, sv.priceMax))}</span><span aria-hidden="true" style="flex:none;width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:14px;${on ? "background:var(--violet);color:#fff" : "border:1.5px solid var(--line);color:var(--ink)"}">${on ? "✓" : "+"}</span></div>`; }).join("")
               : empty("Hələ xidmət əlavə edilməyib.");
             else if (mtab === "team") box.innerHTML = p.staff.length
               ? p.staff.map((m) => `<div class="row gap12" style="padding:10px 0;border-bottom:1px solid var(--line)"><img src="${esc(m.avatarUrl ? assetUrl(m.avatarUrl) ?? "" : initialsFallback(m.name))}" alt="" style="width:48px;height:48px;border-radius:50%;object-fit:cover;flex:none"><div style="min-width:0"><b style="display:block;font-size:15px">${esc(m.name)}</b>${m.rating != null ? `<span class="sm t-m b7"><span class="star">★</span> ${rate(m.rating)}</span>` : ""}</div></div>`).join("")
@@ -73,19 +74,19 @@ export function SalonHydrate({ profile: p, portfolio, hours }: { profile: Public
             else box.innerHTML = `${p.about ? `<div class="sm" style="padding:8px 0;line-height:1.5">${esc(p.about)}</div>` : ""}${hours.length ? `<div class="b8" style="margin:10px 0 4px">İş saatları</div>${hours.map((h) => `<div class="row sp sm" style="padding:5px 0"><span class="t-m b7">${esc(dayName(h.dayOfWeek))}</span><b>${h.isOpen ? `${esc(h.openTime?.slice(0, 5) ?? "")}–${esc(h.closeTime?.slice(0, 5) ?? "")}` : "Bağlıdır"}</b></div>`).join("")}` : ""}${p.businessAddress ? `<div class="sm b7 row gap8" style="margin-top:12px">${ic("pin")}${esc(p.businessAddress)}</div>` : ""}${p.phone ? `<a class="sm b7" href="tel:${esc(p.phone)}" style="display:block;margin-top:10px;color:var(--vtext)">${esc(p.phone)}</a>` : ""}` || empty("Məlumat yoxdur.");
           }
         }
-        if (!desk) { const bar = r.querySelector('div[style*="z-index:41"]'); const t = bar?.querySelector(".xs"); if (t && sel) t.textContent = sel.name; const pr = bar?.querySelector("b"); if (pr && sel) pr.textContent = price(sel.price, sel.priceFrom || sel.priceType === "FROM"); }
+        if (!desk) { const bar = r.querySelector('div[style*="z-index:41"]'); const t = bar?.querySelector(".xs"); if (t && sel) t.textContent = sel.name; const pr = bar?.querySelector("b"); if (pr && sel) pr.textContent = price(sel.price, sel.priceFrom, sel.priceType, sel.priceMax); }
       }
       // services (desktop list)
       const dsk = document.querySelector<HTMLElement>('.dsk [data-spec="W05"]');
       if (dsk) {
         const first = dsk.querySelector(".svc");
         const box = first?.parentElement;
-        if (box && p.services.length) box.innerHTML = p.services.map((s, i) => `<div class="svc" data-i="${i}" style="cursor:pointer"><img class="th" src="${esc(s.photoUrl || brandFallback("", true))}" alt=""><div class="tx"><b>${esc(s.name)}</b><span>${esc(dur(s.durationMinutes))}${s.description ? ` · ${esc(s.description)}` : ""}</span></div><span class="pr">${esc(price(s.price, s.priceFrom || s.priceType === "FROM"))}</span><span class="add${sel?.id === s.id ? " on" : ""}">${ic(sel?.id === s.id ? "check" : "plus")}</span></div>`).join("");
+        if (box && p.services.length) box.innerHTML = p.services.map((s, i) => `<div class="svc" data-i="${i}" style="cursor:pointer"><img class="th" src="${esc(s.photoUrl || brandFallback("", true))}" alt=""><div class="tx"><b>${esc(s.name)}</b><span>${esc(dur(s.durationMinutes))}${s.description ? ` · ${esc(s.description)}` : ""}</span></div><span class="pr">${esc(price(s.price, s.priceFrom, s.priceType, s.priceMax))}</span><span class="add${sel?.id === s.id ? " on" : ""}">${ic(sel?.id === s.id ? "check" : "plus")}</span></div>`).join("");
         const card = dsk.querySelector(".card[style*='sticky']");
         if (card && sel) {
           const rows = card.querySelectorAll(".row.sp");
           const cnt = rows[0]?.querySelector("span.sm"); if (cnt) cnt.textContent = "1 xidmət";
-          const line = rows[1]; if (line) line.innerHTML = `<div><b>${esc(sel.name)}</b><div class="sm t-m">${esc(dur(sel.durationMinutes))}</div></div><b>${esc(price(sel.price, sel.priceFrom || sel.priceType === "FROM"))}</b>`;
+          const line = rows[1]; if (line) line.innerHTML = `<div><b>${esc(sel.name)}</b><div class="sm t-m">${esc(dur(sel.durationMinutes))}</div></div><b>${esc(price(sel.price, sel.priceFrom, sel.priceType, sel.priceMax))}</b>`;
           const lbl = Array.from(card.querySelectorAll(".b7.sm")).find((e) => /bu gün boş/i.test(e.textContent ?? "")); if (lbl) lbl.textContent = slots.length ? `${sel.name} üçün bu gün boş` : "Bu gün boş vaxt yoxdur";
           const sl = card.querySelector(".slots"); if (sl) sl.innerHTML = slots.slice(0, 3).map((s) => `<span class="slot" data-go="${bookHref(`&date=${today()}&time=${s}`)}" style="cursor:pointer">${s}</span>`).join("") + (slots.length > 3 ? `<span class="slot more" data-go="${bookHref()}" style="cursor:pointer">+${slots.length - 3}</span>` : "");
         }
