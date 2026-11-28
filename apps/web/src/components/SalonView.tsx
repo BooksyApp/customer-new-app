@@ -1,43 +1,61 @@
 "use client";
 
-import { brandFallback, initialsFallback } from "@/lib/brandFallback";
 import Link from "next/link";
-import { useLocale, useTranslations } from "next-intl";
-import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useRef, useState } from "react";
 
+import { brandFallback } from "@/lib/brandFallback";
+import { messagingApi } from "@/lib/api-messaging";
+import { TOKEN_KEY } from "@/lib/sessionStore";
 import { api, assetUrl, type BusinessHoursItem, type PublicSalonProfile, type PublicService, type StaffWorkPhoto } from "@/lib/api";
 import { openStatus } from "@/lib/api-discovery";
-import { formatWith } from "@/lib/dates";
-import { money, realCover } from "@/lib/format";
-import { mockWeekBookings } from "@/lib/mocks";
+import { fmtPrice } from "@/lib/booking-pricing";
+import { PROOF_MIN, realCover } from "@/lib/format";
+import { Block, CircleBtn, Cta, Pill, Ring, SectionHead } from "./blocks";
 import { Icon } from "./Icon";
 import { Sheet } from "./Sheet";
-import { Tabs } from "./Tabs";
 
-type Tab = "services" | "team" | "works" | "reviews" | "about";
+type Tab = "services" | "team" | "reviews" | "about" | "works";
+const TABS: { id: Tab; label: string }[] = [
+  { id: "services", label: "Xidmətlər" }, { id: "team", label: "Komanda" }, { id: "reviews", label: "Rəylər" }, { id: "about", label: "Haqqında" }, { id: "works", label: "İşlər" },
+];
+const DAYS = ["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY"];
 const todayIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
-const dur = (m?: number | null) => (m ? (m >= 60 ? `${Math.floor(m / 60)} s${m % 60 ? ` ${m % 60} dəq` : ""}` : `${m} dəq`) : "");
+const dur = (m?: number | null) => (m ? (m >= 60 ? `${Math.floor(m / 60)} saat${m % 60 ? ` ${m % 60} dəq` : ""}` : `${m} dəq`) : "");
+const rate = (n: number) => n.toFixed(1).replace(".", ",");
+const AZ_DAYS = ["bazar ertəsi", "çərşənbə axşamı", "çərşənbə", "cümə axşamı", "cümə", "şənbə", "bazar"];
+const dayName = (d: string) => AZ_DAYS[DAYS.indexOf(d.toUpperCase())] ?? d;
 
+/**
+ * The salon page in the app's blocks: cover, name and rating, tabs (phone) or one scrolling column (desktop),
+ * a sticky book bar on phone and a sticky summary card on desktop. Live data only: services and slots from the API.
+ */
 export function SalonView({ profile: p, portfolio, hours }: { profile: PublicSalonProfile; portfolio: StaffWorkPhoto[]; hours: BusinessHoursItem[] }) {
-  const t = useTranslations("n.salon");
-  const tc = useTranslations("n.common");
-  const locale = useLocale();
+  const router = useRouter();
+  const cur = !p.currency || p.currency === "AZN" ? "₼" : p.currency;
+  const price = (s: PublicService) => fmtPrice(s.price ?? null, cur, s.priceType ?? (s.priceFrom ? "FROM" : null), s.priceMax);
   const [tab, setTab] = useState<Tab>("services");
-  const [svc, setSvc] = useState<PublicService | null>(p.services[0] ?? null);
+  const ordered = useMemo(() => [...p.services.filter((s) => !s.combo), ...p.services.filter((s) => s.combo)], [p.services]);
+  const [svcId, setSvcId] = useState<string | null>(ordered[0] ? String(ordered[0].id) : null);
+  const svc = ordered.find((s) => String(s.id) === svcId) ?? null;
   const [cat, setCat] = useState<string>("");
   const [slots, setSlots] = useState<string[] | null>(null);
   const [gallery, setGallery] = useState(false);
+  const [msgBusy, setMsgBusy] = useState(false);
 
   const photos = useMemo(() => {
-    const own = [...p.photos, ...portfolio.map((w) => w.url)].map((u) => realCover(assetUrl(u))).filter((u): u is string => !!u);
-    const cover = realCover(p.coverImageUrl);
-    const all = [...(cover ? [cover] : []), ...own.filter((u) => u !== cover)];
-    return all;
+    const all = [realCover(p.coverImageUrl), ...p.photos.map((u) => realCover(assetUrl(u))), ...portfolio.map((w) => realCover(assetUrl(w.url)))];
+    return all.filter((u, i, a): u is string => !!u && a.indexOf(u) === i);
   }, [p, portfolio]);
+  const logo = realCover(assetUrl(p.logoUrl)) ?? photos[0];
+  const reviewsN = p.reviewCount || p.reviews.length;
+  const avg = p.ratingAverage ?? (p.reviews.length ? p.reviews.reduce((a, r) => a + (r.rating ?? 0), 0) / p.reviews.length : null);
+  const where = p.city ?? p.businessAddress ?? "";
   const status = openStatus(hours, new Date(), p.timezone);
-  const cats = useMemo(() => Array.from(new Set(p.services.map((s) => s.category).filter((c): c is string => !!c))), [p.services]);
-  const list = p.services.filter((s) => !cat || s.category === cat);
-  const week = mockWeekBookings(p.id);
+  const cats = useMemo(() => Array.from(new Set(ordered.map((s) => s.category).filter((c): c is string => !!c))), [ordered]);
+  const firstCombo = ordered.findIndex((s) => s.combo);
+  const list = ordered.filter((s) => !cat || s.category === cat);
+  const bookHref = `/booking/${p.id}${svc ? `?service=${svc.id}` : ""}`;
 
   useEffect(() => {
     setSlots(null);
@@ -45,151 +63,243 @@ export function SalonView({ profile: p, portfolio, hours }: { profile: PublicSal
     let live = true;
     api.slots(null, p.id, svc.id, todayIso()).then((r) => live && setSlots(r)).catch(() => live && setSlots([]));
     return () => { live = false; };
-  }, [svc, p.id, p.onlineBookingEnabled]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [svcId, p.id, p.onlineBookingEnabled]);
 
-  const bookHref = `/booking/${p.id}${svc ? `?service=${svc.id}` : ""}`;
-  const goTab = (v: Tab) => { setTab(v); document.getElementById(`s-${v}`)?.scrollIntoView({ behavior: "smooth", block: "start" }); };
-  const avg = p.reviews.length ? p.reviews.reduce((a, r) => a + (r.rating ?? 0), 0) / p.reviews.length : null;
+  // Salon map: one photo pin at the salon, the same live map component as the rest of the site.
+  const mapRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const host = mapRef.current;
+    if (!host || p.latitude == null || p.longitude == null) return;
+    let ctl: { destroy: () => void } | null = null; let off = false;
+    const lat = p.latitude, lng = p.longitude;
+    const go = () => import("@/lib/spec/livemap").then(async ({ mountMap }) => {
+      if (off) return;
+      const c = await mountMap(host, { points: [{ id: String(p.id), lat, lng, label: "", cover: realCover(p.coverImageUrl) ?? brandFallback(p.name, true) }], photoPin: true, dark: !!host.closest(".dk"), scrollHint: true });
+      if (off) { c.destroy(); return; }
+      ctl = c;
+      c.select(String(p.id), false);
+    }).catch(() => {});
+    const t = (window.requestIdleCallback ?? ((f: () => void) => window.setTimeout(f, 200)))(go);
+    return () => { off = true; ctl?.destroy(); void t; };
+  }, [p]);
 
-  const card = (
-    <div className="rounded-card bg-surface p-5 shadow-card">
-      <p className="text-[12px] font-extrabold uppercase tracking-wider text-muted">{t("yourBooking")}</p>
+  const openChat = () => {
+    // "Salona yaz": open (or create) the conversation, then land in it. Signed-out visitors sign in first.
+    let tok: string | null = null;
+    try { tok = localStorage.getItem(TOKEN_KEY); } catch { /* storage blocked */ }
+    if (!tok) { window.location.href = `/signin?next=${encodeURIComponent(window.location.pathname)}`; return; }
+    setMsgBusy(true);
+    messagingApi.open(tok, p.id).then((t) => { window.location.href = `/me/messages?c=${encodeURIComponent(t.conversationId)}`; }).catch(() => setMsgBusy(false));
+  };
+
+  const selectTab = (t: Tab) => {
+    setTab(t);
+    // Desktop shows every block: the tab scrolls to its block instead.
+    if (window.matchMedia("(min-width: 768px)").matches) document.getElementById(`s-${t}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+  const sect = (t: Tab) => `${tab === t ? "" : "hidden"} md:block`;
+
+  const todayLine = !p.onlineBookingEnabled ? null : (
+    <div className="mt-4">
+      <p className="text-[13px] font-bold">{svc ? `${svc.name} üçün bu gün boş` : "Bu gün boş vaxt"}</p>
+      <div className="mt-2 flex flex-wrap gap-2">
+        {slots === null ? <span className="h-11 w-40 animate-pulse rounded-full bg-fill" /> : slots.length === 0 ? <span className="text-[13px] text-muted">Bu gün boş vaxt yoxdur</span> :
+          slots.slice(0, 3).map((s) => <Link key={s} href={`${bookHref}&time=${s}&date=${todayIso()}`} className="inline-flex h-11 items-center rounded-full bg-vsoft px-4 text-[14px] font-bold text-vtext hover:brightness-95">{s}</Link>)}
+        {slots && slots.length > 3 && <Link href={bookHref} className="inline-flex h-11 items-center rounded-full px-3 text-[14px] font-bold text-muted">+{slots.length - 3}</Link>}
+      </div>
+    </div>
+  );
+
+  const summaryCard = (
+    <Block className="p-5 shadow-card">
+      <p className="text-[12px] font-extrabold uppercase tracking-wider text-muted">Rezerviniz</p>
       {svc ? (
         <>
           <div className="mt-2 flex items-start justify-between gap-3">
             <div className="min-w-0"><p className="font-extrabold leading-tight">{svc.name}</p><p className="text-[13px] text-muted">{dur(svc.durationMinutes)}</p></div>
-            <p className="shrink-0 font-extrabold">{money(svc.price ?? null, locale)}</p>
+            <p className="shrink-0 font-extrabold">{price(svc)}</p>
           </div>
-          {p.onlineBookingEnabled && (
-            <div className="mt-4">
-              <p className="text-[13px] font-bold">{t("todayFree")}</p>
-              <div className="mt-2 flex flex-wrap gap-2">
-                {slots === null ? <span className="h-10 w-48 animate-pulse rounded-full bg-fill" /> : slots.length === 0 ? <span className="text-[13px] text-muted">{t("noToday")}</span> :
-                  slots.slice(0, 3).map((s) => <Link key={s} href={`${bookHref}&time=${s}&date=${todayIso()}`} className="inline-flex h-10 items-center rounded-full bg-vsoft px-4 text-[14px] font-bold text-vtext hover:brightness-95">{s}</Link>)}
-                {slots && slots.length > 3 && <Link href={bookHref} className="inline-flex h-10 items-center rounded-full px-3 text-[14px] font-bold text-muted">+{slots.length - 3}</Link>}
-              </div>
-            </div>
-          )}
+          {todayLine}
         </>
-      ) : <p className="mt-2 text-[14px] text-muted">{t("pickService")}</p>}
+      ) : <p className="mt-2 text-[14px] text-muted">Xidmət seçin</p>}
       {p.onlineBookingEnabled ? (
-        <Link href={bookHref} className="mt-5 inline-flex h-[52px] w-full items-center justify-center rounded-full bg-violet text-[16px] font-bold text-white shadow-cta">{tc("book")}</Link>
-      ) : p.phone ? <a href={`tel:${p.phone}`} className="mt-5 inline-flex h-[52px] w-full items-center justify-center gap-2 rounded-full bg-violet text-[16px] font-bold text-white"><Icon n="phone" s={18} />{t("call")}</a> : null}
-      <p className="mt-3 text-center text-[12.5px] text-muted">{t("payAtSalon")}</p>
-      <Link href={`/gift?salon=${p.id}`} className="mt-4 flex items-center justify-center gap-2 border-t border-line pt-4 text-[14px] font-bold text-vtext"><Icon n="gift" s={18} />{t("giftCard")}</Link>
-    </div>
+        <Cta href={bookHref} className="mt-5 w-full">Vaxt seç</Cta>
+      ) : p.phone ? <a href={`tel:${p.phone}`} className="mt-5 inline-flex h-[52px] w-full items-center justify-center gap-2 rounded-full bg-violet text-[16px] font-bold text-white"><Icon n="phone" s={18} />Zəng et</a> : null}
+      <p className="mt-3 text-center text-[12.5px] text-muted">Ödəniş salonda, xidmətdən sonra. Saytda heç nə ödəmirsiniz.</p>
+      <button type="button" onClick={openChat} disabled={msgBusy} className="mt-4 flex w-full items-center justify-center gap-2 border-t border-line pt-4 text-[14px] font-bold text-vtext">
+        <Icon n="chat" s={18} />Salona yaz
+      </button>
+      <Link href={`/gift?salon=${p.id}`} className="mt-3 flex items-center justify-center gap-2 text-[14px] font-bold text-vtext"><Icon n="gift" s={18} />Bu salonun hədiyyə kartı</Link>
+    </Block>
   );
 
   return (
-    <div className="pb-24 lg:pb-0">
-      <div className="wrap pt-4 md:pt-6">
-        <nav aria-label="breadcrumb" className="mb-3 hidden text-[13px] text-muted md:block"><Link href="/" className="hover:text-ink">{t("crumbHome")}</Link> / {p.category && <><Link href={`/search?category=${encodeURIComponent(p.category)}`} className="hover:text-ink">{p.category}</Link> / </>}<span className="text-ink">{p.name}</span></nav>
-        <div className="-mx-4 grid gap-2 md:mx-0 md:grid-cols-4 md:grid-rows-2 md:overflow-hidden md:rounded-card">
-          <div className="relative aspect-[4/3] overflow-hidden bg-fill md:col-span-2 md:row-span-2 md:aspect-auto md:h-[420px]">
-            {photos[0] ? <img src={photos[0]} alt={p.name} className="h-full w-full object-cover" fetchPriority="high" /> : <img src={brandFallback(p.name, false, p.category)} alt={p.name} className="h-full w-full object-cover" />}
-            {photos.length > 1 && <button type="button" onClick={() => setGallery(true)} className="absolute bottom-3 right-3 rounded-full bg-surface px-4 py-2 text-[13px] font-bold shadow-card md:hidden">{t("allPhotos", { n: photos.length })}</button>}
+    <div className="pb-32 md:pb-0">
+      {/* Cover: full-bleed on phone (back button over it), a mosaic on desktop */}
+      <div className="relative">
+        <div className="md:wrap md:pt-6">
+          <nav aria-label="breadcrumb" className="mb-3 hidden text-[13px] text-muted md:block">
+            <Link href="/" className="hover:text-ink">Kəşf</Link> / {p.category && <><Link href={`/search?category=${encodeURIComponent(p.category)}`} className="hover:text-ink">{p.category}</Link> / </>}{p.city && <>{p.city} / </>}<span className="text-ink">{p.name}</span>
+          </nav>
+          <div className="relative grid md:grid-cols-4 md:grid-rows-2 md:gap-2 md:overflow-hidden md:rounded-[24px]">
+            <div className="relative h-[300px] overflow-hidden bg-fill md:col-span-2 md:row-span-2 md:h-[420px]">
+              {photos[0] ? <img src={photos[0]} alt={p.name} className="h-full w-full object-cover" fetchPriority="high" /> : <img src={brandFallback(p.name, false, p.category)} alt={p.name} className="h-full w-full object-cover" />}
+            </div>
+            {[1, 2, 3, 4].map((i) => (
+              <button key={i} type="button" onClick={() => setGallery(true)} aria-label={`Bütün fotolar · ${photos.length}`} className="relative hidden overflow-hidden bg-fill md:block">
+                {photos[i] ? <img src={photos[i]} alt="" loading="lazy" className="h-full w-full object-cover transition duration-500 hover:scale-105" /> : <img src={brandFallback(p.name, true)} alt="" loading="lazy" className="h-full w-full object-cover" />}
+                {i === 4 && photos.length > 5 && <span className="absolute inset-0 flex items-center justify-center bg-black/45 text-[15px] font-extrabold text-white">Bütün fotolar · {photos.length}</span>}
+              </button>
+            ))}
           </div>
-          {[1, 2, 3, 4].map((i) => (
-            <button key={i} type="button" onClick={() => setGallery(true)} aria-label={t("allPhotos", { n: photos.length })} className="relative hidden overflow-hidden bg-fill md:block">
-              {photos[i] ? <img src={photos[i]} alt="" loading="lazy" className="h-full w-full object-cover transition duration-500 hover:scale-105" /> : <img src={brandFallback(p.name, true)} alt="" loading="lazy" className="h-full w-full object-cover" />}
-              {i === 4 && photos.length > 5 && <span className="absolute inset-0 flex items-center justify-center bg-black/45 text-[15px] font-extrabold text-white">{t("allPhotos", { n: photos.length })}</span>}
-            </button>
-          ))}
+          <div className="absolute left-4 top-[max(12px,env(safe-area-inset-top))] md:hidden">
+            <CircleBtn label="Geri" onClick={() => { if (window.history.length > 1) router.back(); else router.push("/"); }}><Icon n="back" s={18} /></CircleBtn>
+          </div>
         </div>
       </div>
 
-      <div className="wrap mt-5 grid gap-8 lg:grid-cols-[1fr_380px]">
-        <div className="min-w-0">
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <h1 className="h1 flex flex-wrap items-center gap-2 !text-[26px] md:!text-[36px]">{p.name}{p.verified && <Icon n="verified" s={24} className="text-vtext" />}</h1>
-              <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[14px]">
-                {avg !== null && <span className="flex items-center gap-1 font-bold"><Icon n="star" s={15} fill className="text-star" />{avg.toFixed(1)}<span className="font-medium text-muted">· {p.reviews.length} {t("reviews")}</span></span>}
-                {status && <span className={`font-bold ${status.open ? "text-ok" : "text-muted"}`}>{status.open ? t("openUntil", { time: status.time }) : status.kind === "closed" ? t("closed") : t("opensAt", { time: status.time })}</span>}
-                {(p.city || p.businessAddress) && <span className="flex items-center gap-1 text-muted"><Icon n="pin" s={14} />{p.city ?? p.businessAddress}</span>}
-              </p>
-              {week !== null && <p className="mt-2 inline-flex rounded-full bg-gsoft px-3 py-1 text-[12.5px] font-bold text-gink">{t("weekBooked", { n: week })}</p>}
+      <div className="wrap relative md:mt-6 md:grid md:grid-cols-[1fr_380px] md:gap-10 lg:gap-12">
+        <div className="relative z-10 -mt-6 min-w-0 rounded-t-[24px] bg-canvas pt-5 md:mt-0 md:rounded-none md:bg-transparent md:pt-0">
+          {logo && <div className="absolute -top-12 left-4 md:hidden"><Ring src={logo} name={p.name} size={72} className="shadow-card" /></div>}
+          <div className="pt-7 md:pt-0">
+            <h1 className="flex flex-wrap items-center gap-2 text-[28px] font-extrabold leading-[1.1] tracking-tight text-ink md:text-[40px]">{p.name}{p.verified && <Icon n="verified" s={24} className="text-vtext" />}</h1>
+            <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[14px]">
+              {avg !== null && <span className="flex items-center gap-1 font-bold"><Icon n="star" s={15} fill className="text-star" />{rate(avg)}<span className="font-medium text-muted">· {reviewsN} rəy</span></span>}
+              {status && <span className={`font-bold ${status.open ? "text-ok" : "text-muted"}`}>{status.open ? `Açıqdır, ${status.time}-dək` : status.kind === "closed" ? "Bağlıdır" : `${status.time}-də açılır`}</span>}
+              {where && <span className="flex items-center gap-1 text-muted"><Icon n="pin" s={14} />{where}</span>}
             </div>
+            {(p.weekBookings ?? 0) >= PROOF_MIN && (
+              <p className="mt-3 inline-flex h-7 items-center gap-2 rounded-full bg-gsoft px-3 text-[12.5px] font-extrabold text-gink"><span className="h-2 w-2 rounded-full bg-guava" />Bu həftə {p.weekBookings} nəfər yazılıb</p>
+            )}
           </div>
 
-          <div className="sticky top-14 z-30 -mx-4 mt-5 bg-canvas/95 px-4 backdrop-blur md:top-[68px] md:mx-0 md:px-0">
-            <Tabs value={tab} onChange={goTab} tabs={[{ id: "services", label: t("tabs.services") }, { id: "team", label: t("tabs.team") }, { id: "works", label: t("tabs.works") }, { id: "reviews", label: t("tabs.reviews") }, { id: "about", label: t("tabs.about") }]} />
+          <div role="tablist" className="no-bar sticky top-14 z-20 -mx-4 mt-5 flex gap-5 overflow-x-auto border-b border-line bg-canvas px-4 md:static md:top-auto md:mx-0 md:px-0">
+            {TABS.map((t) => (
+              <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} onClick={() => selectTab(t.id)}
+                className={`relative h-11 shrink-0 text-[14.5px] font-bold transition ${tab === t.id ? "text-ink after:absolute after:inset-x-0 after:bottom-0 after:h-[2px] after:bg-ink" : "text-muted hover:text-ink"}`}>
+                {t.label}
+              </button>
+            ))}
           </div>
 
-          <section id="s-services" className="scroll-mt-32 pt-6">
-            <h2 className="h2 mb-3">{t("tabs.services")}</h2>
-            {cats.length > 1 && <div className="no-bar mb-4 flex gap-2 overflow-x-auto"><button onClick={() => setCat("")} className={`h-9 shrink-0 rounded-full px-4 text-[13px] font-bold ${!cat ? "bg-ink text-canvas" : "bg-surface shadow-[inset_0_0_0_1px_var(--line)]"}`}>{t("all")}</button>{cats.map((c) => <button key={c} onClick={() => setCat(c)} className={`h-9 shrink-0 rounded-full px-4 text-[13px] font-bold ${cat === c ? "bg-ink text-canvas" : "bg-surface shadow-[inset_0_0_0_1px_var(--line)]"}`}>{c}</button>)}</div>}
+          <section id="s-services" className={`${sect("services")} scroll-mt-32 pt-6`}>
+            <SectionHead title="Xidmətlər" />
+            {cats.length > 1 && (
+              <div className="no-bar -mx-4 mb-4 flex gap-2 overflow-x-auto px-4 md:mx-0 md:px-0">
+                <Pill on={!cat} onClick={() => setCat("")}>Hamısı</Pill>
+                {cats.map((c) => <Pill key={c} on={cat === c} onClick={() => setCat(c)}>{c}</Pill>)}
+              </div>
+            )}
             <ul className="space-y-2.5">
-              {list.map((s) => (
-                <li key={s.id}>
-                  <button type="button" onClick={() => setSvc(s)} aria-pressed={svc?.id === s.id} className={`flex w-full items-center justify-between gap-4 rounded-2xl bg-surface p-4 text-left shadow-card transition ${svc?.id === s.id ? "ring-2 ring-violet" : "hover:bg-fill"}`}>
-                    <span className="min-w-0"><span className="block font-extrabold leading-tight">{s.name}</span><span className="mt-0.5 block text-[13px] text-muted">{dur(s.durationMinutes)}{s.description ? ` · ${s.description}` : ""}</span></span>
-                    <span className="shrink-0 text-right">{s.originalPrice ? <span className="block text-[12px] text-muted line-through">{money(s.originalPrice, locale)}</span> : null}<span className="font-extrabold">{money(s.price ?? null, locale)}</span></span>
-                  </button>
-                </li>
-              ))}
-              {list.length === 0 && <li className="text-muted">{tc("empty")}</li>}
+              {list.map((s) => {
+                const on = svc?.id === s.id;
+                const idx = ordered.indexOf(s);
+                return (
+                  <li key={s.id}>
+                    {idx === firstCombo && <p className="mb-2 mt-4 text-[13px] font-bold text-muted">Dəstlər</p>}
+                    <button type="button" onClick={() => setSvcId(String(s.id))} aria-pressed={on}
+                      className={`flex w-full items-center gap-3 rounded-[20px] border bg-surface p-3 text-left transition ${on ? "border-violet ring-1 ring-violet" : "border-line hover:bg-fill"}`}>
+                      <img src={s.photoUrl || brandFallback(s.name, true, s.category)} alt="" loading="lazy" className="h-[52px] w-[52px] shrink-0 rounded-[14px] object-cover" />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate font-extrabold leading-tight">{s.name}</span>
+                        <span className="mt-0.5 block truncate text-[13px] text-muted">{dur(s.durationMinutes)}{s.description ? ` · ${s.description}` : ""}</span>
+                      </span>
+                      <span className="shrink-0 text-right text-[15px] font-extrabold">{price(s)}</span>
+                      <span aria-hidden className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${on ? "bg-violet text-white" : "border border-line text-ink"}`}><Icon n={on ? "check" : "plus"} s={16} /></span>
+                    </button>
+                  </li>
+                );
+              })}
+              {list.length === 0 && <li className="text-muted">Hələ xidmət əlavə edilməyib.</li>}
             </ul>
           </section>
 
-          {p.staff.length > 0 && (
-            <section id="s-team" className="scroll-mt-32 pt-10">
-              <h2 className="h2 mb-3">{t("tabs.team")}</h2>
-              <div className="no-bar -mx-4 flex gap-3 overflow-x-auto px-4 md:mx-0 md:px-0">
+          <section id="s-team" className={`${sect("team")} scroll-mt-32 pt-8`}>
+            <SectionHead title="Komanda" />
+            {p.staff.length === 0 ? <p className="text-muted">Komanda hələ göstərilməyib.</p> : (
+              <div className="no-bar -mx-4 flex gap-3 overflow-x-auto px-4 md:mx-0 md:grid md:grid-cols-4 md:gap-4 md:overflow-visible md:px-0">
                 {p.staff.map((m) => (
-                  <div key={m.id} className="w-[120px] shrink-0 text-center">
-                    <div className="mx-auto h-24 w-24 overflow-hidden rounded-full bg-vsoft shadow-card">{m.avatarUrl ? <img src={assetUrl(m.avatarUrl) ?? ""} alt="" loading="lazy" className="h-full w-full object-cover" /> : <img src={initialsFallback(m.name)} alt="" loading="lazy" className="h-full w-full object-cover" />}</div>
+                  <div key={m.id} className="w-[112px] shrink-0 text-center md:w-auto">
+                    <Ring src={m.avatarUrl ? assetUrl(m.avatarUrl) : null} name={m.name} size={84} className="mx-auto" />
                     <p className="mt-2 truncate text-[14px] font-extrabold">{m.name}</p>
-                    <p className="truncate text-[12px] text-muted">{m.role}</p>
-                    {m.nextFree && <p className="mt-0.5 text-[11.5px] font-bold text-ok">{formatWith(m.nextFree, locale, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</p>}
+                    <p className="truncate text-[12.5px] text-muted">{m.rating != null ? <><span className="text-star">★</span> {rate(m.rating)}{m.reviewCount ? ` · ${m.reviewCount} rəy` : ""}</> : m.role}</p>
                   </div>
                 ))}
               </div>
-            </section>
-          )}
+            )}
+          </section>
 
-          {photos.length > 1 && (
-            <section id="s-works" className="scroll-mt-32 pt-10">
-              <h2 className="h2 mb-3">{t("tabs.works")}</h2>
-              <div className="grid grid-cols-2 gap-2 md:grid-cols-3">
-                {photos.slice(0, 6).map((u, i) => <button key={u + i} type="button" onClick={() => setGallery(true)} className="aspect-square overflow-hidden rounded-2xl bg-fill"><img src={u} alt="" loading="lazy" className="h-full w-full object-cover transition duration-500 hover:scale-105" /></button>)}
-              </div>
-            </section>
-          )}
-
-          <section id="s-reviews" className="scroll-mt-32 pt-10">
-            <h2 className="h2 mb-3 flex items-center gap-2">{t("tabs.reviews")}{avg !== null && <span className="flex items-center gap-1 text-[18px]"><Icon n="star" s={18} fill className="text-star" />{avg.toFixed(1)} · {p.reviews.length}</span>}</h2>
-            {p.reviews.length === 0 ? <p className="text-muted">{t("noReviews")}</p> : (
+          <section id="s-reviews" className={`${sect("reviews")} scroll-mt-32 pt-8`}>
+            <SectionHead title="Rəylər" meta={avg !== null ? <span className="flex items-center gap-1 text-ink"><Icon n="star" s={14} fill className="text-star" />{rate(avg)} · {reviewsN}</span> : undefined} />
+            {p.reviews.length === 0 ? <p className="text-muted">Hələ rəy yoxdur.</p> : (
               <ul className="grid gap-3 md:grid-cols-2">
                 {p.reviews.slice(0, 6).map((r) => (
-                  <li key={r.id} className="rounded-card bg-surface p-5 shadow-card">
-                    <div className="flex items-center justify-between"><span className="font-extrabold">{r.authorName ?? t("guest")}</span><span className="flex items-center gap-1 text-[14px] font-bold"><Icon n="star" s={14} fill className="text-star" />{r.rating}</span></div>
-                    {r.comment && <p className="mt-2 text-[14.5px] leading-relaxed">{r.comment}</p>}
-                    {r.reply && <p className="mt-3 rounded-xl bg-fill p-3 text-[13px] text-muted"><b className="text-ink">{p.name}:</b> {r.reply}</p>}
+                  <li key={r.id}>
+                    <Block className="overflow-hidden">
+                      {r.photos?.[0] && <img src={r.photos[0]} alt="" loading="lazy" className="h-[120px] w-full object-cover" />}
+                      <div className="p-4">
+                        <div className="flex items-center justify-between gap-2"><span className="truncate font-extrabold">{r.authorName ?? "Müştəri"}</span><span className="flex shrink-0 items-center gap-1 text-[14px] font-bold"><Icon n="star" s={14} fill className="text-star" />{Math.round(r.rating ?? 5)}</span></div>
+                        {r.comment && <p className="mt-2 text-[14.5px] leading-relaxed">{r.comment}</p>}
+                      </div>
+                    </Block>
                   </li>
                 ))}
               </ul>
             )}
           </section>
 
-          <section id="s-about" className="scroll-mt-32 pt-10">
-            <h2 className="h2 mb-3">{t("tabs.about")}</h2>
+          <section id="s-about" className={`${sect("about")} scroll-mt-32 pt-8`}>
+            <SectionHead title="Haqqında" />
             {p.about && <p className="max-w-2xl whitespace-pre-line text-[15px] leading-relaxed">{p.about}</p>}
             {hours.length > 0 && (
-              <dl className="mt-5 max-w-sm space-y-1.5 text-[14px]">
-                {hours.map((h) => <div key={h.dayOfWeek} className="flex justify-between"><dt className="font-bold">{formatWith(new Date(2024, 0, ["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY"].indexOf(h.dayOfWeek.toUpperCase()) + 1), locale, { weekday: "long" })}</dt><dd className="text-muted">{h.isOpen ? `${h.openTime?.slice(0, 5)}–${h.closeTime?.slice(0, 5)}` : t("closed")}</dd></div>)}
-              </dl>
+              <Block className="mt-4 divide-y divide-line px-4 md:max-w-sm">
+                {hours.map((h) => (
+                  <div key={h.dayOfWeek} className="flex justify-between gap-4 py-2.5 text-[14px]">
+                    <span className="font-bold">{dayName(h.dayOfWeek)}</span>
+                    <span className="text-muted">{h.isOpen ? `${h.openTime?.slice(0, 5)}–${h.closeTime?.slice(0, 5)}` : "Bağlıdır"}</span>
+                  </div>
+                ))}
+              </Block>
             )}
-            {p.businessAddress && <p className="mt-5 flex items-start gap-2 text-[14px]"><Icon n="pin" s={18} className="mt-0.5 shrink-0 text-vtext" />{p.businessAddress}</p>}
+            {p.businessAddress && <p className="mt-4 flex items-start gap-2 text-[14px]"><Icon n="pin" s={18} className="mt-0.5 shrink-0 text-vtext" />{p.businessAddress}</p>}
+            {p.phone && <a href={`tel:${p.phone}`} className="mt-2 flex items-center gap-2 text-[14px] font-bold text-vtext"><Icon n="phone" s={16} />{p.phone}</a>}
+            {p.latitude != null && p.longitude != null && (
+              <div className="relative mt-5 h-[200px] overflow-hidden rounded-[24px] border border-line bg-fill md:max-w-xl">
+                <div ref={mapRef} className="h-full w-full" />
+                <a href={`https://www.google.com/maps/dir/?api=1&destination=${p.latitude},${p.longitude}`} target="_blank" rel="noopener noreferrer"
+                  className="absolute bottom-3 right-3 z-10 inline-flex h-10 items-center gap-2 rounded-full bg-surface px-4 text-[14px] font-bold text-ink shadow-card"><Icon n="route" s={16} />Marşrut</a>
+              </div>
+            )}
+          </section>
+
+          <section id="s-works" className={`${sect("works")} scroll-mt-32 pt-8`}>
+            <SectionHead title="İşlər" meta={photos.length > 1 ? `${photos.length} foto` : undefined} />
+            {photos.length === 0 ? <p className="text-muted">Hələ foto yoxdur.</p> : (
+              <>
+                <div className="grid grid-cols-3 gap-2 md:grid-cols-4">
+                  {photos.slice(0, 8).map((u, i) => <button key={u + i} type="button" onClick={() => setGallery(true)} className="aspect-square overflow-hidden rounded-[16px] bg-fill"><img src={u} alt="" loading="lazy" className="h-full w-full object-cover transition duration-500 hover:scale-105" /></button>)}
+                </div>
+                {photos.length > 1 && <button type="button" onClick={() => setGallery(true)} className="mt-3 h-11 rounded-full border border-line bg-surface px-5 text-[14px] font-bold text-ink">Bütün fotolar · {photos.length}</button>}
+              </>
+            )}
           </section>
         </div>
-        <aside className="hidden lg:block"><div className="sticky top-24">{card}</div></aside>
+
+        <aside className="hidden md:block">
+          <div className="sticky top-24 pt-6">{summaryCard}</div>
+        </aside>
       </div>
 
-      <div className="fixed inset-x-0 bottom-16 z-30 border-t border-line bg-surface p-3 shadow-photo lg:hidden">
+      {/* Phone book bar: selected service (or the salon) with the price, the chat button and "Vaxt seç". */}
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/95 px-4 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] shadow-photo backdrop-blur md:hidden">
         <div className="mx-auto flex max-w-lg items-center gap-3">
-          <div className="min-w-0 flex-1">{svc ? <><p className="truncate text-[14px] font-extrabold">{svc.name}</p><p className="text-[13px] text-muted">{money(svc.price ?? null, locale)}</p></> : <p className="text-[14px] font-bold">{t("pickService")}</p>}</div>
-          {p.onlineBookingEnabled && <Link href={bookHref} className="inline-flex h-12 shrink-0 items-center rounded-full bg-violet px-7 text-[15px] font-bold text-white shadow-cta">{tc("book")}</Link>}
+          <div className="min-w-0 flex-1">
+            {svc ? <><p className="truncate text-[13px] font-semibold text-muted">{dur(svc.durationMinutes)} · {svc.name}</p><p className="text-[19px] font-extrabold">{price(svc)}</p></>
+              : <><p className="truncate text-[13px] font-semibold text-muted">{p.name}</p><p className="text-[15px] font-bold">Xidmət seçin</p></>}
+          </div>
+          <button type="button" onClick={openChat} disabled={msgBusy} aria-label="Salona yaz" className="flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-full border border-line bg-surface text-vtext"><Icon n="chat" s={22} /></button>
+          {p.onlineBookingEnabled && <Cta href={bookHref} className="shrink-0 px-7">Vaxt seç</Cta>}
         </div>
       </div>
 
