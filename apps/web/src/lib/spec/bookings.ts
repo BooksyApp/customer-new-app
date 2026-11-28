@@ -137,6 +137,12 @@ function renderList(ctx: Ctx) {
     // map is decorative sample data
     r.querySelectorAll<HTMLElement>(".be").forEach((m) => hide(m));
     r.querySelectorAll<HTMLElement>(".map .pin:not(.ph)").forEach((m) => hide(m)); // sample "14 dəq" until a real ETA arrives
+    // desktop: the design's decorative map beside the list has no real data behind it, so its column goes and the list takes the width
+    if (!r.closest(".mob")) {
+      r.querySelectorAll<HTMLElement>(".map").forEach((m) => { const cell = m.parentElement as HTMLElement | null; if (cell && cell.style.gridColumn?.includes("span 5")) hide(cell); });
+      const liveCell = r.querySelector<HTMLElement>(".live")?.parentElement as HTMLElement | null;
+      if (liveCell && liveCell.style.gridColumn?.includes("span 7")) liveCell.style.gridColumn = "span 12";
+    }
     void mob;
   }
 }
