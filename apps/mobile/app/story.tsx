@@ -77,16 +77,27 @@ export default function Story() {
       const rs = r.filter((x) => x.items.length); setRings(rs);
       const at = rs.findIndex((x) => x.salonId === salonId);
       setPos({ ri: at >= 0 ? at : 0, ii: 0 });
-      if (!rs.length) router.back();
+      if (!rs.length) closeNow();
     });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { const sub = AppState.addEventListener('change', (st) => setBg(st !== 'active')); return () => sub.remove(); }, []);
 
   const ring = rings[ri]; const item = ring?.items[ii];
   const go = useCallback((nri: number, nii: number) => { setLoaded(false); setAr(null); setPos({ ri: nri, ii: nii }); }, []);
-  const close = useCallback(() => { router.back(); }, []);
+  // Idempotent: back runs once, never after unmount; `then` (salon / book) opens only after the modal is gone.
+  const closed = useRef(false);
+  const alive = useRef(true);
+  useEffect(() => () => { alive.current = false; cancelAnimation(p); cancelAnimation(ty); }, [p, ty]);
+  const close = useCallback((then?: () => void) => {
+    if (closed.current) return;
+    closed.current = true;
+    cancelAnimation(p);
+    if (router.canGoBack()) router.back(); else router.replace('/(tabs)' as any);
+    if (then) setTimeout(then, 320);
+  }, [p]);
+  const closeNow = useCallback(() => close(), [close]);
   const next = useCallback(() => {
-    if (!ring) return;
+    if (!ring || closed.current || !alive.current) return;
     if (ii < ring.items.length - 1) go(ri, ii + 1);
     else if (ri < rings.length - 1) go(ri + 1, 0);
     else close();
@@ -112,7 +123,7 @@ export default function Story() {
     .onStart(() => runOnJS(setPause)(true))
     .onUpdate((e) => { ty.value = Math.max(0, e.translationY); })
     .onEnd((e) => {
-      if (e.translationY > 120 || e.velocityY > 900) { ty.value = withTiming(height, { duration: 180 }, () => runOnJS(close)()); }
+      if (e.translationY > 120 || e.velocityY > 900) { ty.value = withTiming(height, { duration: 180 }, (fin) => { if (fin) runOnJS(closeNow)(); }); }
       else { ty.value = withSpring(0, { damping: 18, stiffness: 220 }); runOnJS(setPause)(false); }
     });
   const g = Gesture.Race(pan, Gesture.Exclusive(hold, tap));
@@ -121,7 +132,7 @@ export default function Story() {
     return { transform: [{ translateY: ty.value }, { scale: k }], borderRadius: interpolate(ty.value, [0, 80], [0, 28], 'clamp'), opacity: interpolate(ty.value, [0, height * 0.5], [1, 0.4], 'clamp') };
   });
   const back = useAnimatedStyle(() => ({ opacity: interpolate(ty.value, [0, height * 0.5], [1, 0], 'clamp') }));
-  const openSalon = () => { if (ring) router.replace({ pathname: '/salon/[id]', params: { id: ring.salonId } } as any); };
+  const openSalon = () => { if (ring) { const id = ring.salonId; close(() => router.push({ pathname: '/salon/[id]', params: { id } } as any)); } };
 
   return (
     <View style={s.root}>
@@ -138,11 +149,11 @@ export default function Story() {
           <View style={[s.head, { top: ins.top + 22 }]} pointerEvents="box-none">
             <View style={s.av}>{ring?.coverUrl ? <Image source={{ uri: ring.coverUrl }} style={StyleSheet.absoluteFill} contentFit="cover" /> : <PhotoFallback name={ring?.name ?? ''} compact />}</View>
             <Text numberOfLines={1} style={s.name}>{ring?.name}</Text>
-            <Pressable onPress={close} accessibilityLabel={tr('closeLbl')} style={s.x}><Icon name="x" size={24} color="#fff" /></Pressable>
+            <Pressable onPress={closeNow} accessibilityLabel={tr('closeLbl')} style={s.x}><Icon name="x" size={24} color="#fff" /></Pressable>
           </View>
           <View style={[s.foot, { bottom: ins.bottom + 20 }]} pointerEvents="box-none">
             {!!item?.caption && <Text style={s.cap}>{item.caption}</Text>}
-            <Button label={tr('bookIt')} onPress={() => { if (ring) router.replace({ pathname: '/book/[salonId]', params: { salonId: ring.salonId } } as any); }} />
+            <Button label={tr('bookIt')} onPress={() => { if (ring) { const salonId = ring.salonId; close(() => router.push({ pathname: '/book/[salonId]', params: { salonId } } as any)); } }} />
           </View>
         </Animated.View>
       </GestureDetector>
@@ -155,7 +166,7 @@ export default function Story() {
 }
 
 const s = StyleSheet.create({
-  root: { flex: 1, backgroundColor: 'transparent' },
+  root: { flex: 1, backgroundColor: '#000' },
   stage: { flex: 1, overflow: 'hidden', backgroundColor: '#111' },
   fillTop: { position: 'absolute', top: 0, left: 0, right: 0, height: 180 },
   fillBot: { position: 'absolute', bottom: 0, left: 0, right: 0, height: 320 },
