@@ -3,6 +3,15 @@ import { NextResponse, type NextRequest } from "next/server";
 import { defaultLocale, fromAcceptLanguage, isLocale, LOCALE_COOKIE } from "@/i18n/config";
 import { contentSecurityPolicy } from "@/lib/csp";
 import { isMarketValue, MARKET_ALL, MARKET_COOKIE, MARKET_SRC_COOKIE } from "@/lib/market";
+import {
+  isMarketplaceHost,
+  resolveWhiteLabel,
+  WL_COLOR_HEADER,
+  WL_LOGO_HEADER,
+  WL_NAME_HEADER,
+  WL_SLUG_HEADER,
+  whiteLabelRedirect,
+} from "@/lib/whiteLabel";
 
 const YEAR = 31536000;
 
@@ -32,6 +41,16 @@ async function detect(req: NextRequest): Promise<Geo | null> {
 export async function middleware(req: NextRequest) {
   const nonce = btoa(crypto.randomUUID());
   const policy = contentSecurityPolicy(nonce);
+  // White-label (lib/whiteLabel): a salon's own domain serves that salon's page and nothing of the marketplace.
+  const host = req.headers.get("host");
+  const wl = isMarketplaceHost(host) ? null : await resolveWhiteLabel(host ?? "");
+  if (!isMarketplaceHost(host) && !wl) return new NextResponse("Not found", { status: 404 });
+  const wlTo = wl ? whiteLabelRedirect(req.nextUrl.pathname, wl.slug) : null;
+  if (wlTo) {
+    const to = req.nextUrl.clone();
+    to.pathname = wlTo;
+    return NextResponse.redirect(to);
+  }
   const hasLocale = isLocale(req.cookies.get(LOCALE_COOKIE)?.value);
   const hasMarket = isMarketValue(req.cookies.get(MARKET_COOKIE)?.value);
   const geo = hasLocale && hasMarket ? null : await detect(req);
@@ -54,6 +73,12 @@ export async function middleware(req: NextRequest) {
   const headers = new Headers(req.headers);
   headers.set("x-nonce", nonce);
   headers.set("content-security-policy", policy);
+  if (wl) {
+    headers.set(WL_SLUG_HEADER, wl.slug);
+    headers.set(WL_NAME_HEADER, encodeURIComponent(wl.name));
+    headers.set(WL_LOGO_HEADER, wl.logoUrl ?? "");
+    headers.set(WL_COLOR_HEADER, wl.brandColor ?? "");
+  }
   if (set.length) {
     const merged = new Map(req.cookies.getAll().map((c) => [c.name, c.value]));
     set.forEach(([k, v]) => merged.set(k, v));
