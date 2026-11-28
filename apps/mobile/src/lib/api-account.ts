@@ -122,3 +122,25 @@ export const support = {
 
 /** Stats on the Mən hub come from the bookings list (visits, distinct salons) and the saved lists. */
 export const token = () => getSession()?.token ?? null;
+
+export type InboxItem = { id: string; type: string; title: string; body: string; businessName: string | null; route: string | null; bookingId: string | null; conversationId: string | null; at: string | null; read: boolean };
+const inboxData = (v: unknown): Record<string, any> => {
+  if (v && typeof v === 'object') return v as Record<string, any>;
+  if (typeof v === 'string' && v.trim().startsWith('{')) { try { const o = JSON.parse(v); return o && typeof o === 'object' ? o : {}; } catch { return {}; } }
+  return {};
+};
+const normInbox = (r: any): InboxItem => {
+  const d = inboxData(r?.data);
+  return {
+    id: String(r?.id ?? ''), type: String(r?.type ?? ''), title: String(r?.title ?? ''), body: String(r?.body ?? ''), businessName: str(r?.businessName),
+    route: str(d.route), bookingId: str(d.bookingId), conversationId: str(d.conversationId),
+    at: str(r?.createdAtInstant) ?? str(r?.createdAt), read: !!(r?.readAtInstant ?? r?.readAt),
+  };
+};
+export const inbox = (tk: string) => get<any>('/api/notifications/inbox?limit=50', tk).then((r): { unread: number; items: InboxItem[] } => ({
+  unread: Number(r?.unread) || 0,
+  items: (Array.isArray(r?.items) ? r.items : []).map(normInbox).filter((x: InboxItem) => x.id).sort((a: InboxItem, b: InboxItem) => (Date.parse(b.at ?? '') || 0) - (Date.parse(a.at ?? '') || 0)),
+}));
+export const inboxUnread = (tk: string) => get<any>('/api/notifications/inbox/unread-count', tk).then((r) => Number(r?.count ?? r?.unread) || 0).catch(() => 0);
+export const inboxReadAll = (tk: string) => request<void>('/api/notifications/inbox/read', 'POST', undefined, tk).catch(() => {});
+export const inboxRead = (tk: string, id: string) => request<void>(`/api/notifications/inbox/${encodeURIComponent(id)}/read`, 'POST', undefined, tk).catch(() => {});

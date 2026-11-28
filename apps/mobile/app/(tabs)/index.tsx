@@ -16,6 +16,8 @@ import { api, Look, Salon, StoryRing, FeaturedReview } from '@/lib/api';
 import { listBookings, type Booking } from '@/lib/api-booking';
 import { Block, SalonRail, RankedList, NextVisit, Rebook, Ilk100, Reviews, HomeEnd } from '@/components/home-blocks';
 import { getSession, onSession } from '@/lib/session';
+import { inboxUnread } from '@/lib/api-account';
+import { setNavBadges, useNavBadges } from '@/lib/nav-badges';
 import { circShadow, font, photoShadow } from '@/theme/tokens';
 import { PROOF_MIN } from '@/lib/format';
 
@@ -28,6 +30,7 @@ const CATS = [
 
 export default function Home() {
   const { t } = useTheme(); const { t: tr } = useI18n(); const ins = useSafeAreaInsets(); const dockPad = useDockInset();
+  const nb = useNavBadges();
   const [sess, setSess] = useState(getSession());
   const [stories, setStories] = useState<StoryRing[] | null>(null);
   const [look, setLook] = useState<Look | null | undefined>(undefined);
@@ -47,6 +50,7 @@ export default function Home() {
     api.campaigns('discount', 8).then(setCamp), api.campaigns('sponsored', 6).then(setSpon), api.campaigns('ilk100', 12).then(setIlk), api.featuredReviews(6).then(setRevs),
     sess?.token ? api.recommendations(sess.token).then(setRec) : Promise.resolve(setRec([])),
     sess?.token ? listBookings(sess.token).then(setBooks).catch(() => setBooks([])) : Promise.resolve(setBooks([])),
+    sess?.token ? inboxUnread(sess.token).then((n) => setNavBadges({ notif: n })) : Promise.resolve(setNavBadges({ notif: 0 })),
   ]), [sess?.token]);
   useEffect(() => { loadAll(); }, [loadAll]);
   const onRefresh = useCallback(() => { setRefreshing(true); loadAll().finally(() => setRefreshing(false)); }, [loadAll]);
@@ -77,7 +81,7 @@ export default function Home() {
         <Pressable accessibilityLabel="Notifications" onPress={() => router.push((sess ? '/account/notifications' : '/auth') as any)}
           style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: t.surface, alignItems: 'center', justifyContent: 'center', ...circShadow }}>
           <Icon name="bell" size={20} color={t.ink} />
-          <View style={{ position: 'absolute', top: 9, right: 10, width: 8, height: 8, borderRadius: 4, backgroundColor: t.guava, borderWidth: 2, borderColor: t.surface }} />
+          {nb.notif > 0 && <View style={{ position: 'absolute', top: 9, right: 10, width: 8, height: 8, borderRadius: 4, backgroundColor: t.guava, borderWidth: 2, borderColor: t.surface }} />}
         </Pressable>
       </View>
       <Pressable onPress={() => goSearch()} accessibilityRole="search" style={{ flexDirection: 'row', alignItems: 'center', gap: 10, height: 52, paddingLeft: 16, paddingRight: 6, borderRadius: 999, backgroundColor: t.surface, borderWidth: 1, borderColor: t.line, boxShadow: '0 6px 18px -10px rgba(29,23,48,.18)' } as any}>
