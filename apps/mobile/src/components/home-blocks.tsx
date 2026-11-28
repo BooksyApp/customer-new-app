@@ -72,7 +72,7 @@ export function NextVisit({ b }: { b: Booking }) {
   const when = days <= 0 ? tr('hToday') : days === 1 ? tr('hTomorrow') : b.date.slice(8, 10) + '.' + b.date.slice(5, 7);
   return (
     <Pressable onPress={() => router.push({ pathname: '/booking/[id]', params: { id: b.id } } as any)} accessibilityRole="button" style={[{ marginTop: 18, borderRadius: 24, padding: 16, backgroundColor: t.vsoft, gap: 10 }, cardShadow]}>
-      <Text style={{ fontFamily: font.b, fontSize: 11.5, letterSpacing: 0.6, color: t.vtext }}>{tr('hNextVisit').toUpperCase()}</Text>
+      <Text style={{ fontFamily: font.b, fontSize: 11.5, letterSpacing: 0.6, color: t.vtext }}>{tr('hNextVisit').toLocaleUpperCase('az')}</Text>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <Photo uri={b.coverUrl} name={b.salonName} w={120} style={{ width: 56, height: 56, borderRadius: 28 }} />
         <View style={{ flex: 1, gap: 2 }}>
