@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { Stack } from 'expo-router';
+import { Stack, router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -7,16 +7,42 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useFonts, PlusJakartaSans_400Regular, PlusJakartaSans_500Medium, PlusJakartaSans_600SemiBold, PlusJakartaSans_700Bold, PlusJakartaSans_800ExtraBold } from '@expo-google-fonts/plus-jakarta-sans';
 import { ThemeProvider, useTheme } from '@/theme/ThemeContext';
 import { I18nProvider } from '@/i18n';
-import { loadSession } from '@/lib/session';
+import { loadSession, onSession } from '@/lib/session';
+import { askPushOnce, loadNotifications, registerIfGranted, routeOf } from '@/lib/push';
 import { PermissionIntro } from '@/components/PermissionIntro';
 import { Opening } from '@/components/Opening';
 import { useRefLinks } from '@/lib/ref-links';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
+function usePush() {
+  useEffect(() => {
+    const N = loadNotifications();
+    if (!N) return;
+    try { N.setNotificationHandler({ handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: false }) }); } catch { return; }
+    type Resp = { notification: { request: { content: { data?: unknown } } } } | null;
+    const go = (r: Resp) => { if (r) router.push(routeOf(r.notification.request.content.data) as never); };
+    // Cold start from a tap: give the navigator a moment to mount.
+    const cold = setTimeout(() => { try { go(N.getLastNotificationResponse()); } catch { /* ignore */ } }, 400);
+    const sub = N.addNotificationResponseReceivedListener(go);
+    // Signed-in app start registers silently when allowed; a fresh sign-in (guest -> user in this run) asks once, after the auth screen closes.
+    let first = true; let prev: string | null = null; let askTimer: ReturnType<typeof setTimeout> | undefined;
+    const off = onSession((s) => {
+      const key = s?.email || null;
+      if (key) {
+        if (!first && !prev) askTimer = setTimeout(() => { void askPushOnce(key); }, 1500);
+        else void registerIfGranted(key);
+      }
+      prev = key; first = false;
+    });
+    return () => { clearTimeout(cold); clearTimeout(askTimer); sub.remove(); off(); };
+  }, []);
+}
+
 function Shell() {
   const { t } = useTheme();
   useRefLinks();
+  usePush();
   return (
     <>
       <StatusBar style={t.dark ? 'light' : 'dark'} />

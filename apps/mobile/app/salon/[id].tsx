@@ -19,6 +19,7 @@ import { AboutTab } from '@/components/salon/AboutTab';
 import { GalleryTab } from '@/components/salon/GalleryTab';
 import { getSalon, getHours, getHighlights, getGallery, type SalonDetail, type HoursDay, type Highlight, type GalleryItem } from '@/lib/api-salon';
 import { salonUrl } from '@/lib/referral';
+import { openSalonChat } from '@/lib/chat-link';
 import { myRefCode } from '@/lib/ref-links';
 import { bakuDow, bakuMinutes, money } from '@/lib/format';
 
@@ -185,10 +186,15 @@ export default function SalonPage() {
           <Text style={{ fontFamily: font.s, fontSize: 12.5, color: t.muted }}>{salon.name}</Text>
           {fromPrice != null && <Text style={{ fontFamily: font.x, fontSize: 19, color: t.ink }}>{`${money(fromPrice, salon.currency)}-dan`}</Text>}
         </View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+        <Pressable onPress={() => openSalonChat(salon.id)} accessibilityRole="button" accessibilityLabel="Salona yaz" style={{ width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center', backgroundColor: t.surface, borderWidth: 1, borderColor: t.line }}>
+          <Icon name="chat" size={22} color={t.vtext} />
+        </Pressable>
         <Button label="Vaxt seç" size="lg" disabled={!salon.onlineBookingEnabled} onPress={() => {
           const svc = Object.keys(picked).filter((k) => picked[k]);
           router.push(`/book/${salon.id}${svc.length ? `?serviceIds=${svc.join(',')}` : ''}` as any);
         }} />
+        </View>
       </View>
     </View>
   );

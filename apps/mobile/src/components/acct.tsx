@@ -143,10 +143,10 @@ export function Empty({ icon, title, text, cta, onCta }: { icon: string; title: 
   );
 }
 /** Signed-out state of every account page (F84, F87, F89, F91): a mesh icon tile, one promise, sign in + sign up. Both return to this page through ?next. */
-export function SignedOut({ title, icon = 'user', h, p, kind }: { title: string; icon?: string; h?: string; p?: string; kind?: 'chat' | 'pay' | 'gift' }) {
+export function SignedOut({ title, icon = 'user', h, p, kind, next }: { title: string; icon?: string; h?: string; p?: string; kind?: 'chat' | 'pay' | 'gift'; next?: string }) {
   const { t } = useTheme(); const { t: tr } = useI18n(); const path = usePathname();
   const salons = useShowcase(6);
-  const nx = encodeURIComponent(path || '/');
+  const nx = encodeURIComponent(next || path || '/');
   const onIn = () => router.push(`/auth?next=${nx}` as any); const onUp = () => router.push(`/auth/signup?next=${nx}` as any);
   if (kind) {
     return (

@@ -97,6 +97,13 @@
         }
       ],
       "expo-secure-store",
+      [
+        "expo-notifications",
+        {
+          "color": "#6F52ED",
+          "defaultChannel": "bookings"
+        }
+      ],
       "expo-image",
       "expo-status-bar",
       "expo-web-browser",

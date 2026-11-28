@@ -13,6 +13,7 @@ import { Button, Photo, Ring, Skeleton } from '@/components/ui';
 import { BackCircle, dateLabel, dayShort, fill, fmtDur, fmtPrice, isoDate, monthName, parseIso } from '@/components/booking-ui';
 import { ApiError, basketSlots, cancelBooking, lateBooking, listBookings, rescheduleBooking, submitReview, type BasketSlot, type Booking } from '@/lib/api-booking';
 import { getSession, onSession } from '@/lib/session';
+import { openSalonChat } from '@/lib/chat-link';
 import { font } from '@/theme/tokens';
 
 const LATE_OPTIONS = [5, 10, 15];
@@ -115,6 +116,7 @@ export default function BookingDetail() {
             <Button kind="soft" size="md" label={tr('bkRoute')} onPress={() => Linking.openURL(`https://maps.google.com/?q=${encodeURIComponent(b.address ?? b.salonName)}`).catch(() => {})} style={{ flex: 1 }} />
             {!cancelled && isToday && <Button kind="hot" size="md" label={tr('bkLate')} onPress={() => setLate(true)} style={{ flex: 1 }} />}
           </View>
+          <Button kind="outline" size="md" label="Salona yaz" onPress={() => openSalonChat(b.salonId)} style={{ width: '100%' }} />
         </View>
       </ScrollView>
 

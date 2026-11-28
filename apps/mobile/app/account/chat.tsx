@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text } from '@/components/Text';
 import { Ring } from '@/components/ui';
@@ -17,19 +17,21 @@ const hm = (iso: string) => { const d = new Date(iso); return `${String(d.getHou
 /** F40 Salonla çat: thread by conversation id or by salon id (creates it on first use), optimistic send, read receipt, 12 s refresh. */
 export default function Chat() {
   const { t } = useTheme(); const { t: tr } = useI18n(); const s = useSession(); const ins = useSafeAreaInsets();
-  const { id, salon } = useLocalSearchParams<{ id?: string; salon?: string }>();
+  const { id: idP, c, salon } = useLocalSearchParams<{ id?: string; c?: string; salon?: string }>();
+  const id = c || idP;
   const [th, setTh] = useState<A.Thread | null>(null); const [err, setErr] = useState(false); const [text, setText] = useState('');
   const [pending, setPending] = useState<A.Message[]>([]); const cid = useRef<string | null>(id ?? null);
   const tk = s?.token;
   const load = useCallback(async () => {
-    if (!tk) return;
+    if (!tk || (!cid.current && !salon)) return;
     try {
       const r = cid.current ? await A.msg.get(tk, cid.current) : await A.msg.open(tk, salon!);
       cid.current = r.conversationId; setTh(r); setErr(false); A.msg.read(tk, r.conversationId).catch(() => {});
     } catch { if (!th) setErr(true); }
   }, [tk]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { load(); const i = setInterval(load, 12000); return () => clearInterval(i); }, [load]);
-  if (!s) return <SignedOut title={tr('acMessages')} />;
+  if (!s) return <SignedOut title={tr('acMessages')} next={id ? `/account/chat?c=${encodeURIComponent(id)}` : salon ? `/account/chat?salon=${encodeURIComponent(salon)}` : undefined} />;
+  if (!id && !salon) return <Empty icon="chat" title={tr('acMsgEmpty')} text={tr('acMsgEmptyS')} cta={tr('acBrowse')} onCta={() => router.replace('/(tabs)/search' as any)} />;
   const send = async (body: string, tmp?: string) => {
     if (!cid.current) return;
     const key = tmp ?? `tmp-${Date.now()}`;

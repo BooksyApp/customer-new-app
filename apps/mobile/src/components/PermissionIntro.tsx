@@ -11,13 +11,13 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Button } from '@/components/ui';
 import { useTheme } from '@/theme/ThemeContext';
 import { aura, font } from '@/theme/tokens';
-import { ensureCamera, ensureLocation, ensurePhotos, openAppSettings, type PermResult } from '@/lib/permissions';
+import { ensureCamera, ensureLocation, ensurePhotos, ensurePush, loadNotifications, openAppSettings, type PermResult } from '@/lib/permissions';
 
 /**
  * F53 Məkan icazəsi: our own explanation BEFORE the system prompt (map with free-slot pills), 'Rayonu özüm seçim' for those who decline.
  * Photos get the same sheet language. Both are asked at the point of use, never as a first-launch wall.
  */
-export type IntroKind = 'location' | 'photos' | 'camera';
+export type IntroKind = 'location' | 'photos' | 'camera' | 'push';
 export type IntroResult = { result: PermResult | 'skipped'; district?: string };
 type Req = { kind: IntroKind; denied: boolean; resolve: (r: IntroResult) => void };
 
@@ -28,14 +28,14 @@ export const DISTRICTS = ['Nəsimi', 'Yasamal', 'Nərimanov', 'Nizami', 'Səbail
 /** Shows our sheet first, then the OS prompt. Resolves 'granted' / 'denied' / 'blocked' / 'skipped' (+ the chosen district). */
 export async function askWithIntro(kind: IntroKind): Promise<IntroResult> {
   let p: { granted: boolean; canAskAgain: boolean };
-  try { p = kind === 'location' ? await Location.getForegroundPermissionsAsync() : kind === 'camera' ? await ImagePicker.getCameraPermissionsAsync() : await ImagePicker.getMediaLibraryPermissionsAsync(); } catch { p = { granted: false, canAskAgain: true }; }
+  try { if (kind === 'push') { const N = loadNotifications(); p = N ? await N.getPermissionsAsync() : { granted: false, canAskAgain: false }; } else p = kind === 'location' ? await Location.getForegroundPermissionsAsync() : kind === 'camera' ? await ImagePicker.getCameraPermissionsAsync() : await ImagePicker.getMediaLibraryPermissionsAsync(); } catch { p = { granted: false, canAskAgain: true }; }
   if (p.granted) return { result: 'granted' };
   const denied = !p.canAskAgain;
   if (kind === 'photos' && !denied) {
     let seen = false; try { seen = (await AsyncStorage.getItem(PHOTO_KEY)) === '1'; } catch {}
     if (seen) return { result: await ensurePhotos() };
   }
-  if (!host) return { result: kind === 'location' ? await ensureLocation() : kind === 'camera' ? await ensureCamera() : await ensurePhotos() };
+  if (!host) return { result: kind === 'push' ? await ensurePush() : kind === 'location' ? await ensureLocation() : kind === 'camera' ? await ensureCamera() : await ensurePhotos() };
   return new Promise((resolve) => host!({ kind, denied, resolve }));
 }
 
@@ -81,6 +81,24 @@ function PhotoArt({ locked }: { locked?: boolean }) {
     </View>);
 }
 
+/** Push: two notification cards on the sand backdrop (booking reminder, salon reply). */
+function PushArt() {
+  const { t } = useTheme();
+  const card = (top: number, icon: string, title: string, sub: string, left: number) => (
+    <View style={{ position: 'absolute', left, right: 24, top, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 18, backgroundColor: '#fff', boxShadow: '0 8px 22px -10px rgba(29,23,48,.35)' } as any}>
+      <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: '#6f52ed', alignItems: 'center', justifyContent: 'center' }}><Icon name={icon} size={20} color="#fff" /></View>
+      <View style={{ flex: 1 }}>
+        <Text style={{ fontFamily: font.b, fontSize: 13.5, color: '#1d1730' }} numberOfLines={1}>{title}</Text>
+        <Text style={{ fontFamily: font.m, fontSize: 12.5, color: t.muted }} numberOfLines={1}>{sub}</Text>
+      </View>
+    </View>);
+  return (
+    <View style={{ height: 210, backgroundColor: '#efe9df', overflow: 'hidden' }}>
+      {card(34, 'bell', 'Sabah 15:00 · Saç kəsimi', 'Salona 2 saat qalıb', 24)}
+      {card(114, 'chat', 'Salon sənə cavab yazdı', '«Gəlin, vaxtınız hazırdır»', 48)}
+    </View>);
+}
+
 /** F53d viewfinder: corner brackets + shutter over a photo. */
 function CameraArt() {
   const c = (pos: object, borders: object) => <View style={{ position: 'absolute', width: 30, height: 30, borderColor: '#fff', borderWidth: 3, borderRadius: 6, ...pos, ...borders }} />;
@@ -102,28 +120,30 @@ export function PermissionIntro() {
   useEffect(() => { host = (r) => { setPick(false); setReq(r); setOpen(true); }; return () => { host = null; }; }, []);
   const close = (r: IntroResult) => { setOpen(false); req?.resolve(r); };
   if (!req) return null;
-  const loc = req.kind === 'location'; const cam = req.kind === 'camera';
-  const title = loc ? (req.denied ? 'Məkan icazəsi söndürülüb' : 'Yaxınlıqda kim boşdur?')
+  const loc = req.kind === 'location'; const cam = req.kind === 'camera'; const push = req.kind === 'push';
+  const title = push ? (req.denied ? 'Bildirişlər söndürülüb' : 'Rezervini qaçırma')
+    : loc ? (req.denied ? 'Məkan icazəsi söndürülüb' : 'Yaxınlıqda kim boşdur?')
     : cam ? (req.denied ? 'Kameraya giriş bağlıdır' : 'İndicə şəkil çək')
     : (req.denied ? 'Şəkillərə giriş bağlıdır' : 'Şəkillərin hazır olsun');
-  const text = loc
+  const text = push ? (req.denied ? 'Rezerv xatırlatmalarını və salonun mesajlarını almaq üçün bildirişləri Ayarlarda aça bilərsən.' : 'Rezervin təsdiqlənəndə, vaxtına az qalanda və salon sənə yazanda dərhal xəbər tuturuq. İstədiyin vaxt Ayarlardan söndürə bilərsən.')
+    : loc
     ? (req.denied ? 'Ayarlarda məkana icazə versəniz, ən yaxın salonları və bu günün boş vaxtlarını xəritədə göstərərik.' : 'Məkanınızı bilsək, ən yaxın salonları və bu günün boş vaxtlarını xəritədə göstərərik. Yalnız tətbiq açıq olanda istifadə edirik.')
     : cam ? (req.denied ? 'Şəkil çəkmək üçün icazəni Ayarlarda aça bilərsən. İstəmirsənsə, qalereyadan da seçə bilərsən.' : 'Rəyin və ya profilin üçün şəkli birbaşa çək. Kameranı yalnız çəkəndə işlədirik.')
     : (req.denied ? 'Şəkil əlavə etmək üçün icazəni Ayarlarda aça bilərsən. İstəmirsənsə, şəkilsiz də davam edə bilərsən.' : 'Profil şəklin və rəy şəkillərin üçün. Yalnız seçdiyin şəkilləri görürük, qalereyana toxunmuruq. İcazə verməsən, şəkilsiz davam edə bilərsən.');
-  const hint = req.denied && !loc ? (cam ? 'Ayarlar → booqi → Kamera' : 'Ayarlar → booqi → Şəkillər') : null;
+  const hint = req.denied && !loc ? (push ? 'Ayarlar → booqi → Bildirişlər' : cam ? 'Ayarlar → booqi → Kamera' : 'Ayarlar → booqi → Şəkillər') : null;
   const primary = req.denied ? 'Ayarlara keç' : (loc ? 'Davam et' : 'İcazə ver');
-  const secondary = loc ? 'Rayonu özüm seçim' : cam ? 'Qalereyadan seç' : (req.denied ? 'Fotosuz davam et' : 'İndi yox');
+  const secondary = push ? 'İndi yox' : loc ? 'Rayonu özüm seçim' : cam ? 'Qalereyadan seç' : (req.denied ? 'Fotosuz davam et' : 'İndi yox');
   const go = async () => {
     if (req.denied) { openAppSettings(); close({ result: 'blocked' }); return; }
     if (req.kind === 'photos') AsyncStorage.setItem(PHOTO_KEY, '1').catch(() => {});
     setOpen(false);
-    req.resolve({ result: loc ? await ensureLocation() : cam ? await ensureCamera() : await ensurePhotos() });
+    req.resolve({ result: push ? await ensurePush() : loc ? await ensureLocation() : cam ? await ensureCamera() : await ensurePhotos() });
   };
   // camera: 'skipped' means "use the gallery instead" (caller falls back to pickPhoto)
   const no = () => { if (loc) setPick(true); else { if (req.kind === 'photos') AsyncStorage.setItem(PHOTO_KEY, '1').catch(() => {}); close({ result: 'skipped' }); } };
   return (
     <BottomSheet open={open} onClose={() => close({ result: 'skipped' })} radius={24} handle={false} contentStyle={{ padding: 0, paddingBottom: 0 }}>
-      {loc ? <MapArt /> : cam ? <CameraArt /> : <PhotoArt locked={req.denied} />}
+      {push ? <PushArt /> : loc ? <MapArt /> : cam ? <CameraArt /> : <PhotoArt locked={req.denied} />}
       <View style={{ paddingTop: 22, paddingHorizontal: 20, paddingBottom: 40 }}>
         <Text style={{ fontFamily: font.x, fontSize: 26, letterSpacing: -0.78, lineHeight: 30, color: t.ink }}>{pick ? 'Rayonu seçin' : title}</Text>
         {pick ? (

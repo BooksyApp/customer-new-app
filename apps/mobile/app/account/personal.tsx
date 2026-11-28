@@ -11,7 +11,7 @@ import { useI18n } from '@/i18n';
 import { font } from '@/theme/tokens';
 import * as A from '@/lib/api-account';
 import { pickPhoto } from '@/lib/pick-photo';
-import { clearSession } from '@/lib/session';
+import { signOut } from '@/lib/push';
 
 /** F34 Şəxsi məlumat: avatar ring 108 + camera badge, name, e-mail (read-only), phone, save, delete account. */
 export default function Personal() {
@@ -38,7 +38,7 @@ export default function Personal() {
   };
   const doDelete = async () => {
     setDelErr(false);
-    try { await A.deleteAccount(tk, pw); setDel(false); await clearSession(); } catch { setDelErr(true); }
+    try { await A.deleteAccount(tk, pw); setDel(false); await signOut(); } catch { setDelErr(true); }
   };
   return (
     <Page title={tr('acPersonal')} mesh>

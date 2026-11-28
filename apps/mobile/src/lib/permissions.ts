@@ -44,3 +44,18 @@ export function askOpenSettings(title: string, text: string) {
 
 export const introSeen = async () => { try { return (await AsyncStorage.getItem(INTRO_KEY)) === '1'; } catch { return true; } };
 export const markIntroSeen = () => AsyncStorage.setItem(INTRO_KEY, '1').catch(() => {});
+
+/** Lazy: a missing/broken native push module must never crash app start (import time). */
+export function loadNotifications(): typeof import('expo-notifications') | null {
+  try { return require('expo-notifications'); } catch { return null; }
+}
+
+export async function ensurePush(): Promise<PermResult> {
+  if (Platform.OS === 'web') return 'denied';
+  try {
+    const N = loadNotifications(); if (!N) return 'denied';
+    let p = await N.getPermissionsAsync();
+    if (!p.granted && p.canAskAgain) p = await N.requestPermissionsAsync();
+    return norm(p);
+  } catch { return 'denied'; }
+}

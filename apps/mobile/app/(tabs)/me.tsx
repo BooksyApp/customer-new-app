@@ -13,7 +13,7 @@ import { useTheme } from '@/theme/ThemeContext';
 import { useI18n } from '@/i18n';
 import { cardShadow, circShadow, font, photoShadow } from '@/theme/tokens';
 import { api } from '@/lib/api';
-import { clearSession } from '@/lib/session';
+import { signOut } from '@/lib/push';
 import * as A from '@/lib/api-account';
 import { listBookings, type Booking } from '@/lib/api-booking';
 import { monthName } from '@/components/booking-ui';
@@ -150,7 +150,7 @@ export default function Me() {
           <Row icon="globe" label={tr('acLanguage')} value={langName} onPress={() => go('/account/settings')} />
           <Row icon="gear" label={tr('acSettings')} onPress={() => go('/account/settings')} />
           <Row icon="help" label={tr('acSupport')} onPress={() => go('/account/support')} />
-          <Row icon="out" label={tr('acSignOut')} danger onPress={() => { clearSession(); }} />
+          <Row icon="out" label={tr('acSignOut')} danger onPress={() => { void signOut(); }} />
         </Group>
       </ScrollView>
       {gear}

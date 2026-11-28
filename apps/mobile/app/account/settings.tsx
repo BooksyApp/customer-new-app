@@ -9,7 +9,8 @@ import { useTheme } from '@/theme/ThemeContext';
 import { useI18n, type Lang } from '@/i18n';
 import { font } from '@/theme/tokens';
 import * as A from '@/lib/api-account';
-import { clearSession } from '@/lib/session';
+import { signOut, usePushPerm } from '@/lib/push';
+import { openAppSettings } from '@/lib/permissions';
 import { shareText } from '@/lib/share';
 
 const KEYS: [A.NotifKey, string][] = [['BOOKING_REMINDER', 'acNBookingReminder'], ['BOOKING_CHANGE', 'acNBookingChange'], ['SALON_NEWS', 'acNSalonNews'], ['LOOKS_STORIES', 'acNLooks'], ['MESSAGES', 'acNMessages'], ['SUPPORT_REPLY', 'acNSupport']];
@@ -21,7 +22,7 @@ export default function Settings() {
   const prefs = useLoad(A.notifPrefs); const cons = useLoad(A.consent);
   const [sheet, setSheet] = useState<null | 'pw' | 'privacy' | 'licenses'>(null);
   const [cur, setCur] = useState(''); const [nw, setNw] = useState(''); const [m, setM] = useState<string | null>(null);
-  const tk = s?.token;
+  const tk = s?.token; const push = usePushPerm(s?.email);
   const setCh = async (k: A.NotifKey, ch: keyof A.NotifChannels, v: boolean) => {
     if (!tk || !prefs.d) return;
     prefs.setD({ ...prefs.d, [k]: { ...prefs.d[k], [ch]: v } });
@@ -54,6 +55,11 @@ export default function Settings() {
       {tk ? (
         <>
           <GLbl>{tr('acNotifs')}</GLbl>
+          {push.perm !== 'unavailable' && push.perm !== 'checking' ? (
+            <Group>
+              <Row icon="bell" label="Telefonda bildirişlər" sub={push.perm === 'granted' ? 'Rezerv və mesaj bildirişləri açıqdır. Söndürmək üçün Ayarlara keç.' : push.perm === 'settings' ? 'Telefon ayarlarında söndürülüb. Açmaq üçün toxun.' : 'Rezerv xatırlatmalarını və salon mesajlarını al.'}
+                right={<Toggle on={push.perm === 'granted'} label="Telefonda bildirişlər" onChange={() => { if (push.perm === 'granted') openAppSettings(); else void push.enable(); }} />} />
+            </Group>) : null}
           <Group>
             {KEYS.map(([k, lbl]) => (
               <View key={k} style={{ paddingVertical: 12, gap: 8 }}>
@@ -75,7 +81,7 @@ export default function Settings() {
           <Group>
             <Row icon="lock" label={tr('acChangePw')} onPress={() => { setCur(''); setNw(''); setM(null); setSheet('pw'); }} />
             <Row icon="shield" label={tr('acPrivacy')} onPress={() => { setM(null); setSheet('privacy'); }} />
-            <Row icon="out" label={tr('acSignOut')} danger onPress={() => clearSession()} />
+            <Row icon="out" label={tr('acSignOut')} danger onPress={() => { void signOut(); }} />
           </Group>
         </>
       ) : null}
