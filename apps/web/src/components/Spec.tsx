@@ -16,7 +16,7 @@ const NAV = [["home", "discover", "/"], ["search", "search", "/search"], ["spark
 const on = (p: string, h: string) => (h === "/" ? p === "/" : h === "/feed" ? /^\/(feed|looks)(\/|$)/.test(p) : p === h || p.startsWith(`${h}/`));
 const Ic = ({ n, c = "" }: { n: string; c?: string }) => <svg className={`ic ${c}`} aria-hidden="true"><use href={`#i-${n}`} /></svg>;
 /** Pages rendered from the spec HTML draw their own header, footer and tab bar. */
-export const SPEC_PAGES = /^\/(looks(\/.*)?|search|bookings\/.+|me(\/(saved|profile|settings|payments|gift-cards|loyalty|invite|messages(\/thread)?|support))?|gift|for-business|booking\/[^/]+|signin|forgot-password)?$/;
+export const SPEC_PAGES = /^\/(looks(\/.*)?|search|bookings\/.+|me(\/(profile|payments|gift-cards|loyalty|invite|support))?|gift|for-business|booking\/[^/]+|signin|forgot-password)?$/;
 const FOCUSED = /^\/(booking\/|signin|forgot-password)/;
 const FOCUSED_M = /^\/(booking\/|signin|forgot-password|salon\/)/;
 

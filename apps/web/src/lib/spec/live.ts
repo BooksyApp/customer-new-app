@@ -710,10 +710,10 @@ export async function hydrateMe(ctx: Ctx) {
       r.querySelectorAll<HTMLElement>(".mb .circ").forEach((c) => go(c, "/me/settings"));
       r.querySelectorAll<HTMLElement>(".sm.t-m.b7").forEach((e) => { if (/^booqi-də .* bəri/.test(txt(e))) hide(e); });
       // stat trio: bookings, salons; reviews have no count in the API -> that cell is hidden
-      const nums = Array.from(r.querySelectorAll<HTMLElement>("b")).filter((b) => /^(9|4|6)$/.test(txt(b)) && /görüş|salon|rəy/.test(txt(b.parentElement ?? b)));
+      const nums = Array.from(r.querySelectorAll<HTMLElement>("b")).filter((b) => !b.closest("[data-acct-side]") && /^(9|4|6)$/.test(txt(b)) && /görüş|salon|rəy/.test(txt(b.parentElement ?? b)));
       nums.forEach((b) => { const k = txt(b.parentElement ?? b); if (/görüş/.test(k)) b.textContent = String(books.length); else if (/salon/.test(k)) b.textContent = String(salons); else hide(b.parentElement); });
       // row counters
-      r.querySelectorAll<HTMLElement>(".row.gap12").forEach((row) => { const l = txt(row.children[1] ?? row); const c = row.querySelector<HTMLElement>(":scope > .sm.t-m"); if (!c) return;
+      r.querySelectorAll<HTMLElement>(".row.gap12").forEach((row) => { if (row.closest("[data-acct-side]")) return; const l = txt(row.children[1] ?? row); const c = row.querySelector<HTMLElement>(":scope > .sm.t-m"); if (!c) return;
         if (/^Saxlanılanlar/.test(l)) c.textContent = String(saved.length); else if (/^Hədiyyə/.test(l)) c.textContent = gifts.length ? String(gifts.length) : ""; else if (/^Mesajlar/.test(l)) { c.textContent = ""; if (ctx.token) void messagingApi.unread(ctx.token).then((u) => { if (u.unread > 0) c.textContent = String(u.unread); }).catch(() => undefined); } else if (/^Ödəniş/.test(l)) c.textContent = "";
         const dest: Record<string, string> = { "Saxlanılanlar": "/me/saved", "Hədiyyə kartlarım": "/me/gift-cards", "Sadiqlik": "/me/loyalty", "Dəvət et": "/me/invite", "Mesajlar": "/me/messages", "Bildirişlər": "/me/notifications", "Şəxsi məlumatlar": "/me/profile", "Ayarlar": "/me/settings", "Ödənişlər": "/me/payments", "Dəstək": "/me/support" };
         const key = Object.keys(dest).find((k) => l.startsWith(k)); if (key) go(row, dest[key]);

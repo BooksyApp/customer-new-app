@@ -4,5 +4,5 @@ import mobile from "@/spec-html/W33.mobile.html";
 
 export const metadata = { title: "Hədiyyə kartlarım", robots: { index: false } };
 export default function Page() {
-  return <MePage id="W33" desktop={desktop} mobile={mobile} />;
+  return <MePage active="/me/gift-cards" id="W33" desktop={desktop} mobile={mobile} />;
 }

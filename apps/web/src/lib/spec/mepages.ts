@@ -58,7 +58,7 @@ function common(ctx: MeCtx, r: HTMLElement) {
   // the frame's sample person photo: initial of the real name
   $$(r, ".ring").forEach((rg) => { if (rg.closest(".hd")) return; const im = rg.querySelector("img"); if (!im || r.dataset.spec === "W36") return; const s = parseInt(im.style.width) || 52; im.replaceWith(el(initial(ctx.name, s))); });
   const dest: Record<string, string> = { "Saxlanılanlar": "/me/saved", "Hədiyyə kartlarım": "/me/gift-cards", "Sadiqlik": "/me/loyalty", "Dəvət et": "/me/invite", "Mesajlar": "/me/messages", "Bildirişlər": "/me/notifications", "Şəxsi məlumatlar": "/me/profile", "Ayarlar": "/me/settings", "Ödənişlər": "/me/payments", "Dəstək": "/me/support" };
-  $$(r, ".row.gap12").forEach((row) => { const l = txt(row.children[1] ?? row); const c = row.querySelector<HTMLElement>(":scope > .sm.t-m"); if (!c || !row.parentElement) return;
+  $$(r, ".row.gap12").forEach((row) => { if (row.closest("[data-acct-side]")) return; const l = txt(row.children[1] ?? row); const c = row.querySelector<HTMLElement>(":scope > .sm.t-m"); if (!c || !row.parentElement) return;
     if (l === "Çıxış") { act(row, "logout"); return; }
     if (dest[l]) { go(row, dest[l]); c.textContent = ""; } });
 }

@@ -39,9 +39,9 @@ export function NotificationsView() {
   };
   const readAll = () => { void notificationsApi.readAll(token); setItems((l) => (l ?? []).map((x) => ({ ...x, read: true }))); };
   return (
-    <div className="wrap max-w-2xl py-5 md:py-8">
+    <div>
       <div className="flex items-center justify-between gap-3">
-        <h1 className="h1">Bildirişlər</h1>
+        <h1 className="h1 !text-[26px] md:!text-[34px]">Bildirişlər</h1>
         {unread > 0 && <button type="button" onClick={readAll} className="text-[13px] font-bold text-vtext">Hamısını oxundu et</button>}
       </div>
       {items && items.length === 0 && <p className="sub mt-10 text-center">Hələ bildiriş yoxdur. Rezervlərinizin və salonların mesajları burada görünəcək.</p>}

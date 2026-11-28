@@ -66,13 +66,13 @@ body.prod{font-family:var(--font-jakarta),"Plus Jakarta Sans",system-ui,sans-ser
 /* skeleton first paint: sample text/photos are stripped server-side (lib/spec/skeleton.ts); data-pending paints the gaps in spec colours */
 @keyframes skel{to{background-position:-200% 0}}
 @keyframes specin{from{opacity:.94}to{opacity:1}}
-[data-pending] :is(b,span,small,div,a,p,u,h1,h2,h3,h4,h5,label,em,li):not(svg *):not(:has(*)):not(:empty),
-[data-pending] :is(b,span,small,div,a,p,u,h1,h2,h3,h4,h5,label,em,li):not(svg *):has(> i[data-o]):not(:has(> :not(i))){
+[data-pending] :is(b,span,small,div,a,p,u,h1,h2,h3,h4,h5,label,em,li):not(svg *):not([data-acct-side] *):not(:has(*)):not(:empty),
+[data-pending] :is(b,span,small,div,a,p,u,h1,h2,h3,h4,h5,label,em,li):not(svg *):not([data-acct-side] *):has(> i[data-o]):not(:has(> :not(i))){
   color:transparent!important;background-color:var(--fill);
   background-image:linear-gradient(90deg,transparent 0,rgba(255,255,255,.4) 50%,transparent 100%);background-size:200% 100%;animation:skel 1.3s linear infinite;border-radius:6px}
 [data-pending] i[data-o]{color:transparent!important;font-style:normal}
 [data-pending] :is(.hd,.mhd,.tabs,.ft,.nav) :is(b,span,small,div,a,p,u,li):not(.me *):not(.me){color:inherit!important;background:none;animation:none}
-[data-pending] *:not(.hd):not(.hd *):not(.mhd):not(.mhd *):not(.tabs):not(.tabs *):not(.ft):not(.ft *):not(.nav):not(.nav *),[data-pending] .hd .me *{color:transparent!important}
+[data-pending] *:not([data-acct-side]):not([data-acct-side] *):not(.hd):not(.hd *):not(.mhd):not(.mhd *):not(.tabs):not(.tabs *):not(.ft):not(.ft *):not(.nav):not(.nav *),[data-pending] .hd .me *{color:transparent!important}
 [data-pending] input::placeholder,[data-pending] textarea::placeholder{color:transparent!important}
 [data-pending] img{visibility:hidden}
 [data-pending] :has(> img){background-color:var(--fill)}
@@ -88,3 +88,11 @@ body.prod{font-family:var(--font-jakarta),"Plus Jakarta Sans",system-ui,sans-ser
 [data-spec="W12"] .live .trk::after,[data-spec="W13"] .live .trk::after{background:var(--violet)}
 [data-spec="W12"] .live .trk .me,[data-spec="W13"] .live .trk .me{background:var(--violet);color:#fff}
 [data-spec="W12"] .live .sm,[data-spec="W13"] .live .sm{color:var(--muted);opacity:1}
+
+/* account area: one shell for every /me page (sidebar from 900px, page alone below) */
+.acct{display:block;padding-bottom:110px}
+.acct-side{display:none}
+.acct-main{min-width:0}
+@media (min-width:900px){.acct{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:24px;padding-bottom:48px;align-items:start}.acct-side{display:block;grid-column:span 4}.acct-main{grid-column:span 8}.acct-back{display:none!important}}
+@media (max-width:899px){.acct-main .h1{padding-top:0}}
+body.chat-open .mob .tabs,body.chat-open .ftw{display:none}

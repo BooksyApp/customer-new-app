@@ -4,5 +4,5 @@ import mobile from "@/spec-html/W32.mobile.html";
 
 export const metadata = { title: "Ödənişlər", robots: { index: false } };
 export default function Page() {
-  return <MePage id="W32" desktop={desktop} mobile={mobile} />;
+  return <MePage active="/me/payments" id="W32" desktop={desktop} mobile={mobile} />;
 }
