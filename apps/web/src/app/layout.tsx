@@ -6,6 +6,7 @@ import { getLocale, getMessages } from "next-intl/server";
 import { DesktopHeader, MobileChrome, SpecFooter } from "@/components/Spec";
 import { Sprite } from "@/components/Sprite";
 import { ImgSrcset } from "@/components/ImgSrcset";
+import { cspNonce } from "@/lib/nonce";
 import { StoryHost } from "@/components/StoryViewer";
 import "./globals.css";
 import "@/styles/spec.css";
@@ -25,11 +26,11 @@ export const viewport: Viewport = { themeColor: "#6f52ed", width: "device-width"
 const THEME = `try{var t=localStorage.getItem('booqi.theme');if(!t&&matchMedia('(prefers-color-scheme: dark)').matches)t='dark';if(t==='dark')document.body.classList.add('dk')}catch(e){}`;
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const [locale, messages] = [await getLocale(), await getMessages()];
+  const [locale, messages, nonce] = [await getLocale(), await getMessages(), await cspNonce()];
   return (
     <html lang={locale} className={jakarta.variable} suppressHydrationWarning>
       <body className="prod">
-        <script dangerouslySetInnerHTML={{ __html: THEME }} />
+        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: THEME }} />
         <Sprite />
         <NextIntlClientProvider locale={locale} messages={messages}>
           <DesktopHeader />

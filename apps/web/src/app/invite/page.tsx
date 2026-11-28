@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 
+import { cspNonce } from "@/lib/nonce";
+
 export const metadata: Metadata = { title: "booqi-yə dəvət", robots: { index: false } };
 
 /**
@@ -7,6 +9,7 @@ export const metadata: Metadata = { title: "booqi-yə dəvət", robots: { index:
  * directly. Otherwise this page tries booqi://invite?ref=CODE and, if nothing opens within ~1.5s, shows the web sign-up with the code.
  */
 export default async function Invite({ searchParams }: { searchParams: Promise<{ ref?: string }> }) {
+  const nonce = await cspNonce();
   const ref = ((await searchParams).ref ?? "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 40).toUpperCase();
   const web = `/signin?mode=up${ref ? `&ref=${encodeURIComponent(ref)}` : ""}`;
   const app = `booqi://invite${ref ? `?ref=${encodeURIComponent(ref)}` : ""}`;
@@ -17,7 +20,7 @@ export default async function Invite({ searchParams }: { searchParams: Promise<{
         <h1 style={{ fontSize: 24, fontWeight: 800 }}>booqi-yə dəvət olundunuz</h1>
         {ref && <p style={{ marginTop: 8 }}>Tövsiyə kodu: <b>{ref}</b></p>}
         <p style={{ marginTop: 16 }}><a href={app} style={{ fontWeight: 700 }}>Tətbiqdə aç</a> · <a href={web} style={{ fontWeight: 700 }}>Qeydiyyat</a></p>
-        <script dangerouslySetInnerHTML={{ __html: js }} />
+        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: js }} />
       </div>
     </main>
   );

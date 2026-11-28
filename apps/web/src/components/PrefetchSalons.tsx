@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 
 import { api, type PublicSalon } from "@/lib/api";
+import { cspNonce } from "@/lib/nonce";
 import { marketParam } from "@/lib/market";
 
 /**
@@ -14,5 +15,5 @@ export async function PrefetchSalons() {
   const [sc, rest] = await Promise.all([cap(api.showcase(), null as PublicSalon[] | null), cap(api.salons({ country: country ?? "" }), null as PublicSalon[] | null)]);
   if (!sc || !rest) return null;
   const json = JSON.stringify({ k: country ?? "", sc, rest }).replace(/</g, "\\u003c");
-  return <script dangerouslySetInnerHTML={{ __html: `window.__pre=${json}` }} />;
+  return <script nonce={await cspNonce()} dangerouslySetInnerHTML={{ __html: `window.__pre=${json}` }} />;
 }
