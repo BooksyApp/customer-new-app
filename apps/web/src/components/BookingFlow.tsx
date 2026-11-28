@@ -108,7 +108,7 @@ export function BookingFlow({ profile: p }: { profile: PublicSalonProfile }) {
     try {
       if (multi) {
         const its = basket[time] ?? [];
-        const r = await api.createCartBooking(token, { businessId: p.id, appointmentDate: date, startTime: time, items: svcs.map((s) => ({ serviceId: s.id, staffId: its.find((i) => String(i.serviceId) === String(s.id))?.staffId })), notes: note.trim() || undefined, paymentPreference: "SALON", locale, source: bookingSource() });
+        const r = await api.createCartBooking(token, { businessId: p.id, appointmentDate: date, startTime: time, items: svcs.map((s) => ({ serviceId: s.id, staffId: its.find((i) => String(i.serviceId) === String(s.id))?.staffId ?? undefined })), notes: note.trim() || undefined, paymentPreference: "SALON", locale, source: bookingSource() });
         setDone(r.visitId);
       } else {
         const r = await api.createBooking(token, { businessId: p.id, serviceId: svc.id, staffId: staffId !== "any" ? staffId : undefined, appointmentDate: date, startTime: time, notes: note.trim() || undefined, paymentPreference: "SALON", locale, source: bookingSource(), addonIds: adIds.length ? adIds : undefined });

@@ -387,8 +387,13 @@ export type PublicService = {
   messageToClient?: string | null;
   /** Set client-side: with "any specialist" and differing prices, `price` is the lowest ("from"). */
   priceFrom?: boolean;
-  /** FIXED / FROM ("minimum"): FROM prices must read "from X", not X. */
+  /** FIXED / FROM ("minimum") / RANGE: FROM prices must read "from X", RANGE "min–max". */
   priceType?: string | null;
+  /** RANGE: the top of the price (`price` is the bottom). Null otherwise. */
+  priceMax?: number | null;
+  /** A combo is one bookable item; the server expands it into these steps (each with its own master and time). */
+  combo?: boolean;
+  steps?: { serviceId: Id; name: string; durationMinutes: number }[];
 };
 
 /** A public id as the API sends it (UUID string); a legacy number is kept as its string. */
@@ -464,6 +469,13 @@ function normalizeServices(raw: unknown): PublicService[] {
         price: num(r.price),
         priceType: str(r.priceType),
         priceFrom: str(r.priceType)?.toUpperCase() === "FROM",
+        priceMax: num(r.priceMax),
+        combo: r.combo === true,
+        steps: Array.isArray(r.steps)
+          ? (r.steps as Record<string, unknown>[])
+              .map((x) => ({ serviceId: idOf(x?.serviceId) ?? "", name: str(x?.name) ?? "", durationMinutes: num(x?.durationMinutes) ?? 0 }))
+              .filter((x) => x.serviceId !== "")
+          : [],
         durationMinutes: num(r.durationMinutes) ?? num(r.duration),
         category: str(r.category) ?? str(r.categoryName),
         photoUrl: assetUrl(str(r.photoUrl)),
@@ -603,6 +615,9 @@ export type PublicSalonProfile = {
   reviews: PublicReview[];
   /** Bookings in the last 7 days (profile field `weekBookings`); null on an older server. */
   weekBookings?: number | null;
+  /** Average of the visible reviews, 1 decimal; null when there are none. */
+  ratingAverage?: number | null;
+  reviewCount?: number;
 };
 
 /** A row of GET /api/customer/waitlist. Ids may be legacy numbers or public UUIDs. */
@@ -694,6 +709,14 @@ export type CustomerBooking = {
   /** The salon's number, so the details page can offer a call rather than a search. */
   businessPhone: string | null;
   reviewRating: number | null;
+  /** The customer already reviewed this booking (any review, not only a rating). */
+  reviewed?: boolean;
+  /** Rows of one combo share this id (null for an ordinary booking). */
+  packageId?: string | null;
+  /** 0-based order of this row inside its visit. */
+  visitIndex?: number | null;
+  /** Why the salon cancelled / declined, when the API says (else the customer's own note). */
+  cancellationReason?: string | null;
   notes: string | null;
   depositAmount: number | null;
   depositPaid: boolean | null;
@@ -825,6 +848,8 @@ function normalizeProfile(raw: Record<string, unknown>, id: Id): PublicSalonProf
     services: normalizeServices(raw?.services),
     staff: normalizeStaff(raw?.staff),
     weekBookings: typeof raw?.weekBookings === "number" ? (raw.weekBookings as number) : null,
+    ratingAverage: num(raw?.ratingAverage),
+    reviewCount: typeof raw?.reviewCount === "number" ? raw.reviewCount : 0,
     reviews: normalizeReviews(raw?.reviews),
     photos: Array.isArray(raw?.photos)
       ? (raw.photos as unknown[]).map((p) => assetUrl(String(p))).filter((p): p is string => !!p)
@@ -940,6 +965,12 @@ function normalizeBooking(raw: unknown): CustomerBooking | null {
     addressFull: str(r?.businessAddress) ?? str(r?.addressFull),
     businessPhone: str(r?.businessPhone) ?? str(r?.phone),
     reviewRating: num(r?.reviewRating),
+    reviewed: r?.reviewed === true || r?.hasReview === true || r?.reviewId != null || num(r?.reviewRating) != null,
+    packageId: r?.packageId != null ? String(r.packageId) : null,
+    visitIndex: typeof r?.visitIndex === "number" ? r.visitIndex : null,
+    cancellationReason:
+      str(r?.cancellationReason) ??
+      (r?.cancelledBy && String(r.cancelledBy).toUpperCase() !== "CUSTOMER" ? str(r?.cancellationNote) : null),
     notes: str(r?.notes),
     depositAmount: num(r?.depositAmount),
     depositPaid: r?.depositPaid === true,
@@ -1017,11 +1048,17 @@ export const slotPeak: Record<string, { percent: number; prices: Record<string, 
 
 export type BasketSlotItem = {
   serviceId: Id;
-  staffId: Id;
-  staffName: string;
+  staffId: Id | null;
+  staffName: string | null;
   staffAutoAssigned: boolean;
   startTime: string;
   endTime: string;
+  /** This master's price for the service, when the server sends it (else: master override, else list price). */
+  price?: number | null;
+  priceType?: string | null;
+  /** Steps of one combo share packageId / packageName. */
+  packageId?: Id | null;
+  packageName?: string | null;
 };
 export type BasketIssue = {
   index: number;
@@ -1034,7 +1071,7 @@ export type BasketSlotsResult = {
   allowParallel: boolean;
   nearestDate: string | null;
   issues: BasketIssue[];
-  slots: { startTime: string; endTime: string; parallel: boolean; items: BasketSlotItem[] }[];
+  slots: { startTime: string; endTime: string; parallel: boolean; /** Items come back in the order they will run, not the order ticked. */ reordered: boolean; items: BasketSlotItem[] }[];
 };
 
 /** A real work a salon uploaded and booqi approved (GET /api/public/looks). */
@@ -1432,7 +1469,7 @@ export const api = {
       businessId: Id;
       appointmentDate: string;
       startTime: string;
-      items: { serviceId: Id; staffId?: Id; answers?: { question: string; answer: string }[] }[];
+      items: { serviceId: Id; staffId?: Id; staffAutoAssigned?: boolean; answers?: { question: string; answer: string }[] }[];
       notes?: string;
       paymentPreference?: "SALON" | "GIFT_CARD" | "WALLET";
       giftCardCode?: string;
@@ -1450,9 +1487,12 @@ export const api = {
   /** Multi-service basket: times at which every service fits, each with its own master. */
   basketSlots: async (
     businessId: Id,
-    payload: { date: string; items: { serviceId: Id; staffId: Id | null }[] }
+    payload: { date: string; items: { serviceId: Id; staffId: Id | null }[] },
+    /** Rescheduling: the booking whose own time counts as free, and the customer's token (the server only reads the booking for a signed-in owner). */
+    opts?: { excludeBookingId?: string; token?: string | null }
   ): Promise<BasketSlotsResult> => {
     const hm = (v?: string | null) => String(v ?? "").slice(0, 5);
+    const exclude = opts?.excludeBookingId;
     const raw = await request<{
       date?: string;
       allowParallel?: boolean;
@@ -1462,12 +1502,14 @@ export const api = {
         startTime: string;
         endTime: string;
         parallel?: boolean;
+        reordered?: boolean;
         items: BasketSlotItem[];
       }[];
     }>(`/api/public/studios/${businessId}/basket/slots`, "POST", {
       ...payload,
       holderKey: holderKey() || undefined,
-    });
+      ...(exclude ? { excludeBookingId: exclude } : {}),
+    }, exclude ? opts?.token ?? null : null);
     return {
       date: raw.date ?? payload.date,
       allowParallel: !!raw.allowParallel,
@@ -1477,7 +1519,16 @@ export const api = {
         startTime: hm(sl.startTime),
         endTime: hm(sl.endTime),
         parallel: !!sl.parallel,
-        items: (sl.items ?? []).map((i) => ({ ...i, startTime: hm(i.startTime), endTime: hm(i.endTime) })),
+        reordered: sl.reordered === true,
+        items: (sl.items ?? []).map((i) => ({
+          ...i,
+          startTime: hm(i.startTime),
+          endTime: hm(i.endTime),
+          price: num(i.price),
+          priceType: str(i.priceType),
+          packageId: i.packageId != null ? String(i.packageId) : null,
+          packageName: str(i.packageName),
+        })),
       })),
     };
   },
@@ -1595,9 +1646,13 @@ export const api = {
   rescheduleBooking: (token: string, id: string, appointmentDate: string, startTime: string) =>
     request<unknown>(`/api/customer/bookings/${id}`, "PUT", { appointmentDate, startTime }, token),
 
-  cancelBooking: (token: string, id: string) =>
+  cancelBooking: (token: string, id: string, reason?: string) =>
     // The server only opens POST …/cancel; DELETE answered 500, so no booking could be cancelled.
-    request<void>(`/api/customer/bookings/${id}/cancel`, "POST", undefined, token),
+    request<void>(`/api/customer/bookings/${id}/cancel`, "POST", reason ? { reason } : undefined, token),
+
+  /** Cancels every row of a multi-service visit at once (the salon hears the reason). */
+  cancelVisit: (token: string, visitId: string, reason?: string) =>
+    request<unknown>(`/api/customer/bookings/visit/${encodeURIComponent(visitId)}/cancel`, "POST", reason ? { reason } : undefined, token),
 
   myWallet: (token: string) =>
     request<{
