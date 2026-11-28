@@ -707,7 +707,7 @@ export async function hydrateMe(ctx: Ctx) {
       // row counters
       r.querySelectorAll<HTMLElement>(".row.gap12").forEach((row) => { const l = txt(row.children[1] ?? row); const c = row.querySelector<HTMLElement>(":scope > .sm.t-m"); if (!c) return;
         if (/^Saxlanılanlar/.test(l)) c.textContent = String(saved.length); else if (/^Hədiyyə/.test(l)) c.textContent = gifts.length ? String(gifts.length) : ""; else if (/^Mesajlar/.test(l)) { c.textContent = ""; if (ctx.token) void messagingApi.unread(ctx.token).then((u) => { if (u.unread > 0) c.textContent = String(u.unread); }).catch(() => undefined); } else if (/^Ödəniş/.test(l)) c.textContent = "";
-        const dest: Record<string, string> = { "Saxlanılanlar": "/me/saved", "Hədiyyə kartlarım": "/me/gift-cards", "Sadiqlik": "/me/loyalty", "Dəvət et": "/me/invite", "Mesajlar": "/me/messages", "Şəxsi məlumatlar": "/me/profile", "Ayarlar": "/me/settings", "Ödənişlər": "/me/payments", "Dəstək": "/me/support" };
+        const dest: Record<string, string> = { "Saxlanılanlar": "/me/saved", "Hədiyyə kartlarım": "/me/gift-cards", "Sadiqlik": "/me/loyalty", "Dəvət et": "/me/invite", "Mesajlar": "/me/messages", "Bildirişlər": "/me/notifications", "Şəxsi məlumatlar": "/me/profile", "Ayarlar": "/me/settings", "Ödənişlər": "/me/payments", "Dəstək": "/me/support" };
         const key = Object.keys(dest).find((k) => l.startsWith(k)); if (key) go(row, dest[key]);
         });
       r.querySelectorAll<HTMLElement>(".row.sp").forEach((row) => { if (/^(Dil|Görünüş|Bildirişlər)/.test(txt(row)) && row.parentElement?.classList.contains("card")) go(row, "/me/settings"); });
