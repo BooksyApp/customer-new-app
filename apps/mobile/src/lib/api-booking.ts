@@ -105,6 +105,11 @@ export const cachedDay = (salonId: string, items: SlotItems, date: string, o?: S
 const putDay = (salonId: string, items: SlotItems, date: string, slots: BasketSlot[]) => { dayCache.set(dayKey(salonId, items, date), { at: Date.now(), slots }); };
 /** After a booking is created or a 409: whatever was cached is stale. */
 export const clearSlotCache = () => { dayCache.clear(); inflight.clear(); };
+/** A slot request that never answers must not hold the time screen on a skeleton forever: it fails after 15 s and is retried by the caller. */
+const timed = <T,>(p: Promise<T>, ms = 15_000): Promise<T> => new Promise<T>((resolve, reject) => {
+  const t = setTimeout(() => reject(new ApiError('timeout', 0)), ms);
+  p.then((v) => { clearTimeout(t); resolve(v); }, (e) => { clearTimeout(t); reject(e); });
+});
 const once = <T,>(key: string, run: () => Promise<T>): Promise<T> => {
   const cur = inflight.get(key) as Promise<T> | undefined;
   if (cur) return cur;
@@ -125,7 +130,7 @@ export function basketDay(salonId: string, date: string, items: SlotItems): Prom
   if (hit) return Promise.resolve(hit);
   return once(`d|${dayKey(salonId, items, date)}`, async () => {
     if (MOCK) return mockSlots(date);
-    const r = await request<any>(`/api/public/studios/${encodeURIComponent(salonId)}/basket/slots`, 'POST', { date, items });
+    const r = await timed(request<any>(`/api/public/studios/${encodeURIComponent(salonId)}/basket/slots`, 'POST', { date, items }));
     rememberIssues(salonId, items, r?.issues);
     const slots = parseSlots(r?.slots); putDay(salonId, items, date, slots); return slots;
   }).catch(() => [] as BasketSlot[]);
@@ -151,7 +156,7 @@ export function basketSlotsRange(salonId: string, from: string, days: number, it
   if (MOCK || !rangeSupported) return perDay();
   return once(`r|${dayKey(salonId, items, from)}|${days}`, async () => {
     try {
-      const r = await request<any>(`/api/public/studios/${encodeURIComponent(salonId)}/basket/slots/range`, 'POST', { from, days, items });
+      const r = await timed(request<any>(`/api/public/studios/${encodeURIComponent(salonId)}/basket/slots/range`, 'POST', { from, days, items }));
       const rows: any[] = Array.isArray(r?.days) ? r.days : [];
       if (!rows.length) throw new ApiError('empty range', 404);
       rememberIssues(salonId, items, r?.issues ?? rows.find((x) => Array.isArray(x?.issues) && x.issues.length)?.issues);
@@ -232,7 +237,7 @@ const norm = (r: any): Booking => {
     price: num(r.priceAfterDiscount) ?? num(r.price), currency: str(r.currency), coverUrl: assetUrl(str(r.coverImageUrl)) ?? null, address: str(r.addressFull),
     lateMinutes: typeof r.lateMinutes === 'number' ? r.lateMinutes : null, cancelledBy: str(r.cancelledBy),
     cancellationReason: str(r.cancellationReason) ?? (r.cancelledBy && String(r.cancelledBy).toUpperCase() !== 'CUSTOMER' ? str(r.cancellationNote) : null),
-    serviceId: str(r.serviceId), staffId: str(r.staffId), visitId: str(r.visitId), visitIndex: typeof r.visitIndex === 'number' ? r.visitIndex : null, reviewed: r.reviewed === true || r.hasReview === true || r.reviewId != null, packageId: r.packageId != null ? String(r.packageId) : null,
+    serviceId: str(r.serviceId), staffId: str(r.staffId), visitId: str(r.visitId), visitIndex: typeof r.visitIndex === 'number' ? r.visitIndex : null, reviewed: r.reviewed === true || r.hasReview === true || r.reviewId != null || r.reviewRating != null, packageId: r.packageId != null ? String(r.packageId) : null,
   };
 };
 const STATUS_ORDER = ['PENDING', 'CONFIRMED', 'COMPLETED', 'NO_SHOW'];

@@ -17,7 +17,7 @@ import { openSalonChat } from '@/lib/chat-link';
 import { font } from '@/theme/tokens';
 
 const LATE_OPTIONS = [5, 10, 15];
-const dayList = () => Array.from({ length: 5 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() + i); return isoDate(d); });
+const dayList = () => Array.from({ length: 14 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() + i); return isoDate(d); });
 const toMin = (hm: string) => { const [h, m] = hm.split(':').map(Number); return h * 60 + m; };
 
 /** F26: booking detail. F29 ("Gecikirəm") is the late sheet, opened from here or from the meeting-day card. */
