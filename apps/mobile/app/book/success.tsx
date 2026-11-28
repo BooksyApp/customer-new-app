@@ -11,6 +11,8 @@ import { Icon } from '@/components/Icon';
 import { Button, Photo } from '@/components/ui';
 import { dayLong, fill, fmtPrice, monthName, parseIso } from '@/components/booking-ui';
 import { useBooking } from '@/lib/booking-state';
+import { usePushPerm } from '@/lib/push';
+import { useSession } from '@/components/acct';
 import { aura, font } from '@/theme/tokens';
 
 // Fixed confetti pieces from the frame (position, size, colour).
@@ -29,7 +31,7 @@ const CONFETTI = [
 export default function Success() {
   const { salon = '', date = '', time = '', staff = '', total = '', services = '', lines = '' } = useLocalSearchParams<{ salon: string; date: string; time: string; staff: string; total: string; services: string; lines?: string }>();
   const { t } = useTheme(); const { t: tr } = useI18n(); const ins = useSafeAreaInsets();
-  const bk = useBooking();
+  const bk = useBooking(); const push = usePushPerm(useSession()?.email);
   const when = useMemo(() => { if (!date) return ''; const d = parseIso(date); return `${dayLong(date)}, ${d.getDate()} ${monthName(d)}`; }, [date]);
 
   // One row per service with its own master and time (confirm step sends them as JSON).
@@ -78,15 +80,19 @@ export default function Success() {
           </View>
         </View>
 
-        <View style={{ marginTop: 12, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 20, backgroundColor: t.surface, borderWidth: 1, borderColor: t.line }}>
-          <View style={{ flex: 1 }}>
-            <Text style={{ fontFamily: font.b, fontSize: 14, color: t.ink }}>{tr('bkRemindQ')}</Text>
-            <Text style={{ fontFamily: font.s, fontSize: 12.5, color: t.muted, marginTop: 2 }}>{tr('bkRemindText')}</Text>
-          </View>
-          <View style={{ width: 50, height: 30, borderRadius: 15, backgroundColor: t.violet }}>
-            <View style={{ position: 'absolute', top: 3, right: 3, width: 24, height: 24, borderRadius: 12, backgroundColor: '#fff' }} />
-          </View>
-        </View>
+        {/* Only while notifications are still off: once they are on, reminders simply arrive and there is nothing to ask. */}
+        {(push.perm === 'ask' || push.perm === 'settings') && (
+          <Pressable onPress={() => { void push.enable(); }} accessibilityRole="button" accessibilityLabel={tr('bkRemindQ')}
+            style={{ marginTop: 12, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 20, backgroundColor: t.surface, borderWidth: 1, borderColor: t.line }}>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={{ fontFamily: font.b, fontSize: 14, color: t.ink }}>{tr('bkRemindQ')}</Text>
+              <Text style={{ fontFamily: font.s, fontSize: 12.5, lineHeight: 17, color: t.muted, marginTop: 2 }}>{tr('bkRemindText')}</Text>
+            </View>
+            <View style={{ height: 36, paddingHorizontal: 14, borderRadius: 18, backgroundColor: t.violet, alignItems: 'center', justifyContent: 'center' }}>
+              <Text style={{ fontFamily: font.b, fontSize: 13.5, color: '#fff' }}>{push.perm === 'settings' ? 'Ayarlar' : 'Aç'}</Text>
+            </View>
+          </Pressable>
+        )}
 
         <View style={{ flex: 1 }} />
         <Button kind="ink" label={tr('bkSeeBookings')} onPress={done} style={{ width: '100%' }} />
