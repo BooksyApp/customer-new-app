@@ -137,6 +137,8 @@ function renderList(ctx: Ctx) {
     // map is decorative sample data
     r.querySelectorAll<HTMLElement>(".be").forEach((m) => hide(m));
     r.querySelectorAll<HTMLElement>(".map .pin:not(.ph)").forEach((m) => hide(m)); // sample "14 dəq" until a real ETA arrives
+    // the booking detail's drawn map is sample artwork with no real position behind it; the address and the Marşrut button stay
+    if (ctx.id === "W13") r.querySelectorAll<HTMLElement>(".map").forEach((m) => hide(m));
     // desktop: the design's decorative map beside the list has no real data behind it, so its column goes and the list takes the width
     if (!r.closest(".mob")) {
       r.querySelectorAll<HTMLElement>(".map").forEach((m) => { const cell = m.parentElement as HTMLElement | null; if (cell && cell.style.gridColumn?.includes("span 5")) hide(cell); });

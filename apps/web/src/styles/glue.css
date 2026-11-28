@@ -78,3 +78,7 @@ body.prod{font-family:var(--font-jakarta),"Plus Jakarta Sans",system-ui,sans-ser
 [data-pending] :has(> img){background-color:var(--fill)}
 [data-spec]:not([data-pending]){animation:specin .3s ease}
 @media (prefers-reduced-motion:reduce){[data-pending] *{animation:none!important}[data-spec]{animation:none!important}}
+
+/* Bookings list and detail: the big dark "live" card is tiring; same card on the light surface with the brand violet accents */
+[data-spec="W12"] .live,[data-spec="W13"] .live{background:var(--surface);color:var(--ink);border:1px solid var(--line);box-shadow:var(--sh)}
+[data-spec="W12"] .live .k,[data-spec="W13"] .live .k{color:var(--vtext);opacity:1}
