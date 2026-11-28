@@ -187,7 +187,7 @@ export default function SalonPage() {
         </View>
         <Button label="Vaxt seç" size="lg" disabled={!salon.onlineBookingEnabled} onPress={() => {
           const svc = Object.keys(picked).filter((k) => picked[k]);
-          router.push(`/book/${salon.id}${svc.length ? `?svc=${svc.join(',')}` : ''}` as any);
+          router.push(`/book/${salon.id}${svc.length ? `?serviceIds=${svc.join(',')}` : ''}` as any);
         }} />
       </View>
     </View>

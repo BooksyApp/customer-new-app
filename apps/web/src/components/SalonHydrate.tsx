@@ -12,6 +12,8 @@ import { esc, ic } from "@/lib/spec/h";
 
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 const dur = (m?: number | null) => (m ? (m >= 60 ? `${Math.floor(m / 60)} saat${m % 60 ? ` ${m % 60} dəq` : ""}` : `${m} dəq`) : "");
+const MTABS = ["services", "team", "reviews", "about"] as const;
+const dayName = (d: string) => formatWith(new Date(2024, 0, ["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY"].indexOf(d.toUpperCase()) + 1), "az", { weekday: "long" });
 const rate = (n: number) => n.toFixed(1).replace(".", ",");
 
 /** W05: the spec frame is rendered as-is; this swaps text and photos for the live salon and wires service choice and "Vaxt seç". */
@@ -29,6 +31,7 @@ export function SalonHydrate({ profile: p, portfolio, hours }: { profile: Public
     let slots: string[] = [];
     const bookHref = (extra = "") => `/booking/${p.id}${sel ? `?service=${sel.id}${extra}` : ""}`;
     let live = true;
+    let mtab: (typeof MTABS)[number] = "services";
 
     const paint = () => {
       for (const r of roots) {
@@ -48,11 +51,24 @@ export function SalonHydrate({ profile: p, portfolio, hours }: { profile: Public
         if (!desk) {
           // Mobile reviews: the frame ships two invented reviews; show the salon's real ones (with photo).
           const tabs = Array.from(r.querySelectorAll("span")).find((e) => (e.textContent ?? "").trim() === "Haqqında")?.parentElement;
-          const mrevs = tabs?.nextElementSibling as HTMLElement | null;
-          if (mrevs && mrevs.classList.contains("row")) {
-            mrevs.innerHTML = p.reviews.length
+          const box = tabs?.nextElementSibling as HTMLElement | null;
+          if (tabs && box) {
+            // The frame draws four tabs with only "Rəylər" filled in; live, each tab shows the salon's own data.
+            Array.from(tabs.children).forEach((el, i) => { const h = el as HTMLElement; const on = MTABS[i] === mtab; h.dataset.mtab = MTABS[i]; h.style.cssText = `padding-bottom:9px;cursor:pointer${on ? ";color:var(--ink);border-bottom:3px solid var(--violet)" : ""}`; });
+            const empty = (txt: string) => `<div class="t-m" style="padding:8px 0">${txt}</div>`;
+            const revRow = mtab === "reviews" && p.reviews.length > 0;
+            box.className = revRow ? "row gap8" : "";
+            box.style.cssText = revRow ? "margin-top:12px;overflow-x:auto;scrollbar-width:none" : "margin-top:4px";
+            if (mtab === "services") box.innerHTML = p.services.length
+              ? p.services.map((sv, i) => { const on = sel?.id === sv.id; return `<div class="svc" data-i="${i}" style="cursor:pointer;gap:12px;padding:12px 0"><img class="th" src="${esc(sv.photoUrl || brandFallback("", true))}" alt="" style="width:52px;height:52px"><div class="tx"><b style="font-size:15px">${esc(sv.name)}</b><span style="font-size:13px">${esc(dur(sv.durationMinutes))}</span></div><span class="pr" style="font-size:15px">${esc(price(sv.price, sv.priceFrom || sv.priceType === "FROM"))}</span><span aria-hidden="true" style="flex:none;width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:14px;${on ? "background:var(--violet);color:#fff" : "border:1.5px solid var(--line);color:var(--ink)"}">${on ? "✓" : "+"}</span></div>`; }).join("")
+              : empty("Hələ xidmət əlavə edilməyib.");
+            else if (mtab === "team") box.innerHTML = p.staff.length
+              ? p.staff.map((m) => `<div class="row gap12" style="padding:10px 0;border-bottom:1px solid var(--line)"><img src="${esc(m.avatarUrl ? assetUrl(m.avatarUrl) ?? "" : initialsFallback(m.name))}" alt="" style="width:48px;height:48px;border-radius:50%;object-fit:cover;flex:none"><div style="min-width:0"><b style="display:block;font-size:15px">${esc(m.name)}</b>${m.rating != null ? `<span class="sm t-m b7"><span class="star">★</span> ${rate(m.rating)}</span>` : ""}</div></div>`).join("")
+              : empty("Komanda hələ göstərilməyib.");
+            else if (mtab === "reviews") box.innerHTML = p.reviews.length
               ? p.reviews.slice(0, 6).map((rv) => `<div class="card" style="width:150px;flex:none;overflow:hidden">${rv.photos?.[0] ? `<img src="${esc(rv.photos[0])}" alt="" style="width:100%;height:84px;object-fit:cover" loading="lazy">` : ""}<div style="padding:8px 10px" class="xs"><b><span class="star">★</span> ${Math.round(rv.rating ?? 5)} · ${esc(rv.authorName ?? "Müştəri")}</b><div class="t-m b7">${esc(rv.comment ?? "")}</div></div></div>`).join("")
-              : '<div class="t-m" style="padding:8px 0">Hələ rəy yoxdur.</div>';
+              : empty("Hələ rəy yoxdur.");
+            else box.innerHTML = `${p.about ? `<div class="sm" style="padding:8px 0;line-height:1.5">${esc(p.about)}</div>` : ""}${hours.length ? `<div class="b8" style="margin:10px 0 4px">İş saatları</div>${hours.map((h) => `<div class="row sp sm" style="padding:5px 0"><span class="t-m b7">${esc(dayName(h.dayOfWeek))}</span><b>${h.isOpen ? `${esc(h.openTime?.slice(0, 5) ?? "")}–${esc(h.closeTime?.slice(0, 5) ?? "")}` : "Bağlıdır"}</b></div>`).join("")}` : ""}${p.businessAddress ? `<div class="sm b7 row gap8" style="margin-top:12px">${ic("pin")}${esc(p.businessAddress)}</div>` : ""}${p.phone ? `<a class="sm b7" href="tel:${esc(p.phone)}" style="display:block;margin-top:10px;color:var(--vtext)">${esc(p.phone)}</a>` : ""}` || empty("Məlumat yoxdur.");
           }
         }
         if (!desk) { const t = r.querySelector('div[style*="bottom:0"] .xs'); if (t && sel) t.textContent = sel.name; const pr = r.querySelector('div[style*="bottom:0"] b'); if (pr && sel) pr.textContent = price(sel.price, true); }
@@ -109,7 +125,9 @@ export function SalonHydrate({ profile: p, portfolio, hours }: { profile: Public
         messagingApi.open(tok, p.id).then((t) => { window.location.href = `/me/messages?c=${encodeURIComponent(t.conversationId)}`; }).catch(() => {});
         return;
       }
-      const row = (e.target as Element).closest<HTMLElement>(".dsk .svc[data-i]");
+      const tabEl = (e.target as Element).closest<HTMLElement>('[data-spec="W05"] [data-mtab]');
+      if (tabEl) { mtab = tabEl.dataset.mtab as (typeof MTABS)[number]; paint(); return; }
+      const row = (e.target as Element).closest<HTMLElement>('[data-spec="W05"] .svc[data-i]');
       if (row) { sel = p.services[Number(row.dataset.i)] ?? sel; slots = []; paint(); if (sel && p.onlineBookingEnabled) api.slots(null, p.id, sel.id, today()).then((s) => { if (live) { slots = s; paint(); } }).catch(() => {}); }
     };
     document.addEventListener("click", click);
