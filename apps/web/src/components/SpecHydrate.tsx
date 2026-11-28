@@ -6,6 +6,7 @@ import { Suspense, useEffect, useRef, useState } from "react";
 import { hubHref } from "@/lib/hub";
 import { api, salonPath, type PublicSalon } from "@/lib/api";
 import { realCover } from "@/lib/format";
+import { esc } from "@/lib/spec/h";
 import { useSession } from "@/lib/session";
 import { bookingAct, hydrateBookings } from "@/lib/spec/bookings";
 import { accountAct } from "@/lib/spec/account";
@@ -152,7 +153,22 @@ function Inner({ id }: { id: string }) {
       const list = id === "W04" && q ? hit : all;
       (window as unknown as { __salons: PublicSalon[] }).__salons = all;
       for (const r of roots) {
-        r.querySelectorAll<HTMLElement>(".sc").forEach((card, i) => {
+        if (id === "W04") {
+          // Results are real: the design's sample cards (fixed slots, fixed proof) are replaced by one card per salon in the list.
+          const first = r.querySelector<HTMLElement>(".sc");
+          const box = first?.parentElement;
+          if (box) {
+            const card = (s: PublicSalon) => {
+              const cover = realCover(s.coverImageUrl) ?? realCover(s.logoUrl) ?? "";
+              const rating = s.ratingAverage ? `<span class="rt"><span class="star">★</span> ${num(s.ratingAverage)} <small>(${s.reviewCount})</small></span>` : "";
+              const where = [s.city, s.category].filter(Boolean).join(" · ");
+              const proof = (s.weeklyBookings ?? 0) >= 10 ? `<span class="proof"><i></i>Bu həftə ${s.weeklyBookings} rezerv</span>` : "";
+              return `<a class="sc" href="${esc(salonPath(s))}" data-sid="${esc(s.id)}" style="display:block;color:inherit;text-decoration:none"><div class="mo">${cover ? `<img src="${esc(cover)}" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover">` : ""}${proof}</div><div class="bd"><div class="row sp gap8"><span class="nm ell">${esc(s.name)}</span>${rating}</div><div class="sm t-m" style="margin-top:2px">${esc(where)}</div></div></a>`;
+            };
+            box.innerHTML = list.length ? list.slice(0, 48).map(card).join("") : `<div class="t-m" style="padding:24px 0">Axtarışa uyğun salon tapılmadı.</div>`;
+          }
+        }
+        if (id !== "W04") r.querySelectorAll<HTMLElement>(".sc").forEach((card, i) => {
           const s = list[i % Math.max(list.length, 1)];
           if (id === "W04" && q && i >= list.length) { card.style.display = "none"; return; }
           if (!s) return;
