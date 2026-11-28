@@ -11,7 +11,7 @@ import { BottomSheet } from '@/components/BottomSheet';
 import { Icon } from '@/components/Icon';
 import { Button, Photo, Ring, Skeleton } from '@/components/ui';
 import { BackCircle, dateLabel, dayShort, fill, fmtDur, fmtPrice, isoDate, monthName, parseIso } from '@/components/booking-ui';
-import { ApiError, basketSlots, cancelBooking, lateBooking, cachedBookings, listBookings, rescheduleBooking, submitReview, type BasketSlot, type Booking } from '@/lib/api-booking';
+import { ApiError, basketSlots, bookingErrorText, bookingStatusTag, cancelBooking, isClosedStatus, lateBooking, cachedBookings, listBookings, rescheduleBooking, rescheduleVisit, salonProfile, submitReview, type BasketSlot, type Booking } from '@/lib/api-booking';
 import { getSession, onSession } from '@/lib/session';
 import { openSalonChat } from '@/lib/chat-link';
 import { font } from '@/theme/tokens';
@@ -76,8 +76,20 @@ export default function BookingDetail() {
 
   const today = isoDate(new Date());
   const isToday = b.date === today;
-  const cancelled = b.status.toUpperCase().includes('CANCEL');
-  const completed = b.status.toUpperCase() === 'COMPLETED' || b.date < today;
+  const closed = isClosedStatus(b.status);
+  const cancelled = closed;
+  const completed = b.status.toUpperCase() === 'COMPLETED' || (!closed && b.date < today);
+  // Only a booking that is still on (waiting for the salon, or confirmed) can be moved, cancelled or announced late.
+  const live = !closed && !completed;
+  const tag = bookingStatusTag(b);
+  const tagIcon = tag.tone === 'wait' ? 'clock' : tag.tone === 'ok' ? 'check' : 'x';
+  const tagBg = tag.tone === 'wait' ? t.vsoft : tag.tone === 'ok' ? t.oksoft : t.fill2;
+  const tagFg = tag.tone === 'wait' ? t.vtext : tag.tone === 'ok' ? t.ok : t.muted;
+  // The unfinished parts of this visit (this booking included): moving one means moving them all.
+  const parts = [b, ...sibs].filter((x) => !isClosedStatus(x.status) && x.status.toUpperCase() !== 'COMPLETED').sort((x, y) => `${x.date}${x.time}`.localeCompare(`${y.date}${y.time}`));
+  const visitParts = b.visitId && parts.length > 1 ? parts : null;
+  const visitTotal = [b, ...sibs].filter((x) => !isClosedStatus(x.status)).reduce<number | null>((a, x) => (a == null || x.price == null ? null : a + x.price), 0);
+  const byWho = !/CANCEL/i.test(b.status) ? null : b.cancelledBy === 'SALON' ? 'Salon ləğv etdi' : b.cancelledBy === 'CUSTOMER' ? 'Siz ləğv etdiniz' : null;
   const late_ = (
     <LateSheet open={late} booking={b} onClose={() => setLate(false)} onReschedule={() => setResch(true)} onSent={(m) => setB({ ...b, lateMinutes: m })} token={sess.token} />
   );
@@ -98,10 +110,17 @@ export default function BookingDetail() {
 
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingTop: 228, paddingHorizontal: 16, paddingBottom: ins.bottom + 150 }} showsVerticalScrollIndicator={false}>
         <View style={{ backgroundColor: t.canvas, borderRadius: 28, padding: 18, gap: 10 }}>
-          <View style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 5, height: 24, paddingHorizontal: 9, borderRadius: 999, backgroundColor: cancelled ? t.fill2 : t.oksoft }}>
-            <Icon name={cancelled ? 'x' : 'check'} size={13} color={cancelled ? t.muted : t.ok} />
-            <Text style={{ fontFamily: font.b, fontSize: 11.5, color: cancelled ? t.muted : t.ok }}>{cancelled ? tr('bkCancelledTag') : tr('bkConfirmedTag')}</Text>
+          <View style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 5, height: 24, paddingHorizontal: 9, borderRadius: 999, backgroundColor: tagBg }}>
+            <Icon name={tagIcon} size={13} color={tagFg} />
+            <Text style={{ fontFamily: font.b, fontSize: 11.5, color: tagFg }}>{tag.label}</Text>
           </View>
+          {byWho ? <Text style={{ fontFamily: font.s, fontSize: 13, color: t.muted }}>{byWho}</Text> : null}
+          {closed && !!b.cancellationReason && (
+            <View style={{ padding: 12, borderRadius: 14, backgroundColor: t.fill2 }}>
+              <Text style={{ fontFamily: font.b, fontSize: 12, color: t.muted, marginBottom: 2 }}>Səbəb</Text>
+              <Text style={{ fontFamily: font.s, fontSize: 14, lineHeight: 20, color: t.ink }}>{b.cancellationReason}</Text>
+            </View>
+          )}
           <Text numberOfLines={3} style={{ fontFamily: font.x, fontSize: 26, letterSpacing: -0.6, color: t.ink, lineHeight: 30 }}>{b.serviceName}</Text>
           <Text numberOfLines={3} style={{ fontFamily: font.s, fontSize: 13.5, color: t.muted }}>{[b.salonName, b.address].filter(Boolean).join(' · ')}</Text>
           <View style={{ flexDirection: 'row', gap: 12, marginTop: 4 }}>
@@ -136,22 +155,22 @@ export default function BookingDetail() {
               ))}
             </View>
           )}
-          {b.price != null && (
+          {(sibs.length > 0 ? visitTotal : b.price) != null && (
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', borderTopWidth: 1, borderTopColor: t.line, paddingTop: 12 }}>
               <Text style={{ fontFamily: font.b, fontSize: 16, color: t.ink }}>{tr('bkTotalAtSalon')}</Text>
-              <Text style={{ fontFamily: font.b, fontSize: 16, color: t.ink }}>{fmtPrice(b.price)}</Text>
+              <Text style={{ fontFamily: font.b, fontSize: 16, color: t.ink }}>{fmtPrice(sibs.length > 0 ? visitTotal : b.price)}</Text>
             </View>
           )}
           {b.lateMinutes != null && <Text style={{ fontFamily: font.s, fontSize: 13, color: t.vtext }}>{fill(tr('bkLateSentNote'), { n: String(b.lateMinutes) })}</Text>}
           <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>
             <Button kind="soft" size="md" label={tr('bkRoute')} onPress={() => Linking.openURL(`https://maps.google.com/?q=${encodeURIComponent(b.address ?? b.salonName)}`).catch(() => {})} style={{ flex: 1 }} />
-            {!cancelled && isToday && <Button kind="hot" size="md" label={tr('bkLate')} onPress={() => setLate(true)} style={{ flex: 1 }} />}
+            {live && isToday && <Button kind="hot" size="md" label={tr('bkLate')} onPress={() => setLate(true)} style={{ flex: 1 }} />}
           </View>
           <Button kind="outline" size="md" label="Salona yaz" onPress={() => openSalonChat(b.salonId)} style={{ width: '100%' }} />
         </View>
       </ScrollView>
 
-      {!cancelled && (
+      {!closed && (
         <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingTop: 12, paddingHorizontal: 16, paddingBottom: ins.bottom + 12, backgroundColor: t.surface, borderTopWidth: 1, borderTopColor: t.line, gap: 6 }}>
           {completed ? (
             <Button kind="hot" label={reviewed ? tr('bkDone') : tr('bkReview')} disabled={reviewed} onPress={() => setReview(true)} style={{ width: '100%' }} />
@@ -164,7 +183,7 @@ export default function BookingDetail() {
         </View>
       )}
       {late_}
-      <RescheduleSheet open={resch} booking={b} token={sess.token} onClose={() => setResch(false)} onDone={(d) => { setB({ ...b, ...d, status: b.status }); setResch(false); }} />
+      <RescheduleSheet open={resch} booking={b} visitParts={visitParts} token={sess.token} onClose={() => setResch(false)} onDone={(d) => { setB({ ...b, ...d, status: b.status }); setResch(false); }} onVisitDone={() => { setResch(false); setAttempt((n) => n + 1); }} />
       <CancelSheet open={cancelSheet} booking={b} token={sess.token} onClose={() => setCancelSheet(false)} onReschedule={() => setResch(true)} onDone={() => { setB({ ...b, status: 'CANCELLED', cancelledBy: 'CUSTOMER' }); setCancelSheet(false); }} />
       <ReviewSheet open={review} booking={b} token={sess.token} onClose={() => setReview(false)} onDone={() => { setReviewed(true); setReview(false); }} />
     </View>
@@ -247,11 +266,13 @@ function CancelSheet({ open, booking, token, onClose, onDone, onReschedule }: { 
   const [reason, setReason] = useState<string | null>(reasons[0]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [windowH, setWindowH] = useState<number | null>(null);
   useEffect(() => { if (open) { setReason(reasons[0]); setErr(null); } }, [open]);
+  useEffect(() => { if (!open) return; let live = true; salonProfile(booking.salonId).then((sp) => { if (live) setWindowH(sp?.cancellationWindowHours ?? null); }).catch(() => {}); return () => { live = false; }; }, [open, booking.salonId]);
   const confirm = async () => {
     setBusy(true); setErr(null);
     try { await cancelBooking(token, booking.id); onDone(); }
-    catch { setErr(tr('error')); }
+    catch (e) { setErr(bookingErrorText(e, tr('error'))); }
     finally { setBusy(false); }
   };
   return (
@@ -267,6 +288,7 @@ function CancelSheet({ open, booking, token, onClose, onDone, onReschedule }: { 
         </View>
         <Text style={{ fontFamily: font.x, fontSize: 25, letterSpacing: -0.75, lineHeight: 29, color: t.ink, marginTop: 18, marginBottom: 8 }}>{tr('bkCancelTitle')}</Text>
         <Text style={{ fontFamily: font.s, fontSize: 14.5, color: t.muted }}>{tr('bkCancelText')}</Text>
+        {windowH != null && windowH > 0 ? <Text style={{ fontFamily: font.b, fontSize: 13, color: t.muted, marginTop: 6 }}>{`Pulsuz ləğv: görüşə ${windowH} saat qalana qədər`}</Text> : null}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
           {reasons.map((r) => {
             const on = reason === r;
@@ -292,7 +314,7 @@ function CancelSheet({ open, booking, token, onClose, onDone, onReschedule }: { 
 }
 
 /** F27: pick another day and time. Slots come from the basket endpoint with the booking's own service and master. */
-function RescheduleSheet({ open, booking, token, onClose, onDone }: { open: boolean; booking: Booking; token: string; onClose: () => void; onDone: (d: { date: string; time: string; endTime: string }) => void }) {
+function RescheduleSheet({ open, booking, visitParts, token, onClose, onDone, onVisitDone }: { open: boolean; booking: Booking; visitParts: Booking[] | null; token: string; onClose: () => void; onDone: (d: { date: string; time: string; endTime: string }) => void; onVisitDone: () => void }) {
   const { t } = useTheme(); const { t: tr } = useI18n();
   const days = dayList();
   const [day, setDay] = useState(days[0]);
@@ -303,21 +325,27 @@ function RescheduleSheet({ open, booking, token, onClose, onDone }: { open: bool
   const [err, setErr] = useState<string | null>(null);
   const slots = byDay[day] ?? [];
   const dur = booking.endTime ? fmtDur(toMin(booking.endTime) - toMin(booking.time)) : '';
+  // A part of a multi-service visit moves with the whole visit: slots are searched for all its services, one master each.
+  const visitItems = visitParts?.every((x) => x.serviceId) ? visitParts.map((x) => ({ serviceId: x.serviceId as string, staffId: x.staffId ?? null })) : null;
+  const visitKey = visitItems ? visitItems.map((i) => `${i.serviceId}:${i.staffId ?? ''}`).join(',') : '';
   useEffect(() => { if (open) { setDay(days[0]); setPick(null); setErr(null); } }, [open]);
   useEffect(() => {
-    if (!open || !booking.serviceId) { setByDay({}); return; }
+    if (!open || (!booking.serviceId && !visitItems)) { setByDay({}); return; }
     let live = true;
     setLoading(true);
-    Promise.all(days.map((d) => basketSlots(booking.salonId, d, [{ serviceId: booking.serviceId as string, staffId: booking.staffId ?? null }]).then((r) => [d, r] as const)))
+    Promise.all(days.map((d) => basketSlots(booking.salonId, d, visitItems ?? [{ serviceId: booking.serviceId as string, staffId: booking.staffId ?? null }]).then((r) => [d, r] as const)))
       .then((rows) => { if (live) setByDay(Object.fromEntries(rows)); })
       .finally(() => { if (live) setLoading(false); });
     return () => { live = false; };
-  }, [open, booking.salonId, booking.serviceId, booking.staffId]);
+  }, [open, booking.salonId, booking.serviceId, booking.staffId, visitKey]);
   const confirm = async () => {
     if (!pick) return;
     setBusy(true); setErr(null);
-    try { await rescheduleBooking(token, booking.id, day, pick.startTime); onDone({ date: day, time: pick.startTime, endTime: pick.endTime }); }
-    catch (e) { setErr(e instanceof ApiError && e.status === 409 ? tr('bkNoSlots') : tr('error')); }
+    try {
+      if (visitItems && booking.visitId) { await rescheduleVisit(token, booking.visitId, day, pick.startTime); onVisitDone(); }
+      else { await rescheduleBooking(token, booking.id, day, pick.startTime); onDone({ date: day, time: pick.startTime, endTime: pick.endTime }); }
+    }
+    catch (e) { setErr(bookingErrorText(e, e instanceof ApiError && e.status === 409 ? tr('bkNoSlots') : tr('error'))); }
     finally { setBusy(false); }
   };
   return (

@@ -14,15 +14,15 @@ import { Icon } from '@/components/Icon';
 import * as Location from 'expo-location';
 import { Button, MeshBg, Photo, Ring, Skeleton } from '@/components/ui';
 import { dateLabel, fill, fmtPrice, isoDate, monthName, parseIso } from '@/components/booking-ui';
-import { bookingEta, listBookings, salonProfile, type Booking, type BookingEta } from '@/lib/api-booking';
+import { bookingEta, bookingStatusTag, listBookings, salonProfile, type Booking, type BookingEta } from '@/lib/api-booking';
 import { getSession, isSessionReady, loadSession, onSession } from '@/lib/session';
 import { api, type Salon } from '@/lib/api';
 import { font } from '@/theme/tokens';
 
 type Tab = 'upcoming' | 'past';
 type Filter = 'all' | 'done' | 'cancelled';
-const isCancelled = (b: Booking) => b.status.toUpperCase().includes('CANCEL');
-const isPast = (b: Booking, today: string) => !isCancelled(b) && (b.status.toUpperCase() === 'COMPLETED' || b.date < today);
+const isCancelled = (b: Booking) => /CANCEL|DECLIN|REJECT/i.test(b.status);
+const isPast = (b: Booking, today: string) => !isCancelled(b) && (/^(COMPLETED|NO_SHOW)$/i.test(b.status) || b.date < today);
 const byTime = (a: Booking, b: Booking) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`);
 const isOffline = (e: unknown) => e instanceof TypeError || /network|failed to fetch|offline/i.test(String((e as any)?.message ?? ''));
 const daysUntil = (iso: string, today: Date) => Math.round((parseIso(iso).getTime() - today.getTime()) / 86400000);
@@ -226,6 +226,7 @@ const Row = React.memo(function Row({ b }: { b: Booking }) {
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text numberOfLines={2} style={{ fontFamily: font.b, fontSize: 14.5, color: t.ink }}>{`${b.serviceName}`}</Text>
         <Text numberOfLines={2} style={{ fontFamily: font.s, fontSize: 12.5, color: t.muted, marginTop: 2 }}>{`${dateLabel(b.date)} · ${b.time} · ${b.salonName}`}</Text>
+        {b.status.toUpperCase() === 'PENDING' && <Text style={{ fontFamily: font.b, fontSize: 12, color: t.vtext, marginTop: 2 }}>{bookingStatusTag(b).label}</Text>}
       </View>
       <Icon name="chev" size={18} color={t.ink3} />
     </Pressable>
@@ -241,7 +242,7 @@ const PastCard = React.memo(function PastCard({ b }: { b: Booking }) {
         <Photo uri={b.coverUrl} name={b.salonName} w={390} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, opacity: cancelled ? 0.85 : 1 }} />
         <LinearGradient colors={['rgba(29,23,48,0)', 'rgba(29,23,48,.75)']} locations={[0.4, 1]} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }} />
         <View style={{ position: 'absolute', top: 10, left: 10, alignSelf: 'flex-start', backgroundColor: 'rgba(255,255,255,.92)', borderRadius: 999, paddingHorizontal: 9, height: 24, justifyContent: 'center' }}>
-          <Text style={{ fontFamily: font.b, fontSize: 11.5, color: cancelled ? t.muted : '#1d1730' }}>{cancelled ? tr(b.cancelledBy === 'SALON' ? 'bkBySalon' : 'bkByCustomer') : tr('bkDone')}</Text>
+          <Text style={{ fontFamily: font.b, fontSize: 11.5, color: cancelled ? t.muted : '#1d1730' }}>{cancelled && /CANCEL/i.test(b.status) ? tr(b.cancelledBy === 'SALON' ? 'bkBySalon' : 'bkByCustomer') : bookingStatusTag(b).label}</Text>
         </View>
         <View style={{ position: 'absolute', left: 14, right: 14, bottom: 12 }}>
           <Text numberOfLines={2} style={{ fontFamily: font.b, fontSize: 17, letterSpacing: -0.2, color: '#fff' }}>{b.serviceName}</Text>
@@ -254,7 +255,7 @@ const PastCard = React.memo(function PastCard({ b }: { b: Booking }) {
           <Text numberOfLines={1} style={{ fontFamily: font.b, fontSize: 13.5, color: t.ink }}>{[b.staffName, b.price != null ? fmtPrice(b.price) : null].filter(Boolean).join(' · ')}</Text>
           <Text style={{ fontFamily: font.s, fontSize: 12.5, color: t.muted }}>{cancelled ? b.time : tr('bkPayAtSalonShort')}</Text>
         </View>
-        {!cancelled && <Button kind="soft" size="sm" label={tr('bkReview')} onPress={() => router.push(`/booking/${b.id}?sheet=review` as any)} />}
+        {!cancelled && !/NO_SHOW|PENDING/i.test(b.status) && <Button kind="soft" size="sm" label={tr('bkReview')} onPress={() => router.push(`/booking/${b.id}?sheet=review` as any)} />}
         <Button kind="ink" size="sm" label={tr('bkRebook')} onPress={() => router.push(`/book/${b.salonId}` as any)} />
       </View>
     </View>
