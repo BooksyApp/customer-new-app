@@ -35,7 +35,7 @@ export default function Success() {
   const when = useMemo(() => { if (!date) return ''; const d = parseIso(date); return `${dayLong(date)}, ${d.getDate()} ${monthName(d)}`; }, [date]);
 
   // One row per service with its own master and time (confirm step sends them as JSON).
-  const rows = useMemo(() => { try { const a = JSON.parse(lines || '[]'); return Array.isArray(a) ? (a as { n: string; w: string | null; a: string; b: string | null }[]) : []; } catch { return []; } }, [lines]);
+  const rows = useMemo(() => { try { const a = JSON.parse(lines || '[]'); return Array.isArray(a) ? (a as { n: string; w: string | null; a: string; b: string | null; c?: string }[]) : []; } catch { return []; } }, [lines]);
   // The salon confirms this one by hand: the customer has sent a request, not got a seat yet.
   const pending = status.toUpperCase() === 'PENDING';
   const done = () => { bk.reset(); router.replace('/(tabs)/bookings' as any); };
@@ -65,13 +65,16 @@ export default function Success() {
           {rows.length > 0 && (
             <View style={{ marginTop: 12, gap: 8 }}>
               {rows.map((r, i) => (
-                <View key={i} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12 }}>
+                <React.Fragment key={i}>
+                {!!r.c && rows[i - 1]?.c !== r.c && <Text numberOfLines={2} style={{ fontFamily: font.b, fontSize: 14.5, color: t.ink, marginTop: i ? 4 : 0 }}>{r.c}</Text>}
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12 }}>
                   <View style={{ flex: 1, minWidth: 0 }}>
                     <Text numberOfLines={2} style={{ fontFamily: font.b, fontSize: 14, color: t.ink }}>{r.n}</Text>
                     {!!r.w && <Text numberOfLines={1} style={{ fontFamily: font.s, fontSize: 12.5, color: t.muted }}>{r.w}</Text>}
                   </View>
                   <Text style={{ fontFamily: font.b, fontSize: 14, color: t.ink, flexShrink: 0 }}>{r.b ? `${r.a}–${r.b}` : r.a}</Text>
                 </View>
+                </React.Fragment>
               ))}
             </View>
           )}

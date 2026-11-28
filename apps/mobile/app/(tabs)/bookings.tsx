@@ -14,7 +14,7 @@ import { Icon } from '@/components/Icon';
 import * as Location from 'expo-location';
 import { Button, MeshBg, Photo, Ring, Skeleton } from '@/components/ui';
 import { dateLabel, fill, fmtPrice, isoDate, monthName, parseIso } from '@/components/booking-ui';
-import { bookingEta, bookingStatusTag, listBookings, salonProfile, type Booking, type BookingEta } from '@/lib/api-booking';
+import { bookingEta, bookingStatusTag, listBookings, packageTitle, salonProfile, type Booking, type BookingEta } from '@/lib/api-booking';
 import { getSession, isSessionReady, loadSession, onSession } from '@/lib/session';
 import { api, type Salon } from '@/lib/api';
 import { font } from '@/theme/tokens';
@@ -220,12 +220,14 @@ function NextCard({ b, days }: { b: Booking; days: number }) {
 
 const Row = React.memo(function Row({ b }: { b: Booking }) {
   const { t } = useTheme();
+  const [combo, setCombo] = useState<string | null>(null);
+  useEffect(() => { let live = true; packageTitle(b.salonId, b.packageId).then((n) => { if (live) setCombo(n); }); return () => { live = false; }; }, [b.salonId, b.packageId]);
   return (
     <Pressable onPress={() => router.push(`/booking/${b.id}` as any)} accessibilityRole="button" accessibilityLabel={b.serviceName} style={{ flexDirection: 'row', gap: 12, alignItems: 'center', backgroundColor: t.surface, borderRadius: 22, padding: 10, borderWidth: 1, borderColor: t.line }}>
       <Photo uri={b.coverUrl} name={b.salonName} w={160} style={{ width: 58, height: 58, borderRadius: 16, flexShrink: 0 }} />
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text numberOfLines={2} style={{ fontFamily: font.b, fontSize: 14.5, color: t.ink }}>{`${b.serviceName}`}</Text>
-        <Text numberOfLines={2} style={{ fontFamily: font.s, fontSize: 12.5, color: t.muted, marginTop: 2 }}>{`${dateLabel(b.date)} · ${b.time} · ${b.salonName}`}</Text>
+        <Text numberOfLines={2} style={{ fontFamily: font.b, fontSize: 14.5, color: t.ink }}>{combo ?? b.serviceName}</Text>
+        <Text numberOfLines={2} style={{ fontFamily: font.s, fontSize: 12.5, color: t.muted, marginTop: 2 }}>{`${combo ? `${b.serviceName} · ` : ''}${dateLabel(b.date)} · ${b.time} · ${b.salonName}`}</Text>
         {b.status.toUpperCase() === 'PENDING' && <Text style={{ fontFamily: font.b, fontSize: 12, color: t.vtext, marginTop: 2 }}>{bookingStatusTag(b).label}</Text>}
       </View>
       <Icon name="chev" size={18} color={t.ink3} />

@@ -49,7 +49,7 @@ export default function Messages() {
               <Pressable onPress={() => router.push(`/account/chat?id=${encodeURIComponent(r.conversationId)}` as any)} accessibilityRole="button" accessibilityLabel={r.salonName} noScale style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 11, borderBottomWidth: 1, borderBottomColor: t.line }}>
                 <Ring size={50} name={r.salonName} seen={r.unread === 0} />
                 <View style={{ flex: 1 }}>
-                  <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text style={{ flex: 1, fontFamily: font.b, fontSize: 14.5, color: t.ink }} numberOfLines={1}>{r.salonName}</Text><Text style={{ fontFamily: font.s, fontSize: 12, color: t.muted }}>{stamp(r.lastMessageAt, tr('acYesterday'))}</Text></View>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text style={{ flex: 1, fontFamily: font.b, fontSize: 14.5, color: t.ink }} numberOfLines={1}>{r.salonName}</Text><Text style={{ fontFamily: font.s, fontSize: 12, color: t.muted }}>{stamp(r.lastMessageAtInstant ?? r.lastMessageAt, tr('acYesterday'))}</Text></View>
                   <Text style={{ fontFamily: r.unread ? font.s : font.m, fontSize: 13, color: r.unread ? t.ink : t.muted }} numberOfLines={1}>{r.unread ? fill(tr('acNewMsgs'), { n: String(r.unread) }) : tr('acNoNew')}</Text>
                 </View>
                 {r.unread ? <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: t.violet }} /> : null}

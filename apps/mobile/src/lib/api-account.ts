@@ -95,8 +95,8 @@ export const savedLooks = (tk: string) => get<any>('/api/customer/saved-looks?li
 })) as { id: string; salonId: string; salonName: string; photoUrl: string; title: string | null; priceFrom: number | null; currency: string | null }[]);
 export const unsaveLook = (tk: string, id: string) => request<void>(`/api/customer/looks/${encodeURIComponent(id)}/save`, 'DELETE', undefined, tk);
 
-export type Conversation = { conversationId: string; salonName: string; unread: number; lastMessageAt: string | null };
-export type Message = { messageId: string; fromSalon: boolean; body: string; sentAt: string; status?: 'sending' | 'failed' };
+export type Conversation = { conversationId: string; salonName: string; unread: number; lastMessageAt: string | null; /** ISO-8601 with Z; preferred when present (lastMessageAt is UTC wall time without a zone). */ lastMessageAtInstant?: string | null };
+export type Message = { messageId: string; fromSalon: boolean; body: string; sentAt: string; sentAtInstant?: string | null; status?: 'sending' | 'failed' };
 export type Thread = { conversationId: string; salonName: string; canSend: boolean; messages: Message[] };
 export const MESSAGE_MAX = 1000;
 export const msg = {

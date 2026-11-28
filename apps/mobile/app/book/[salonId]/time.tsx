@@ -10,7 +10,7 @@ import { useI18n } from '@/i18n';
 import { Icon } from '@/components/Icon';
 import { Button, Ring } from '@/components/ui';
 import { BookNav, Steps, dateLabel, dayLong, dayShort, fmtDur, fmtPrice, isoDate, monthName, parseIso } from '@/components/booking-ui';
-import { basketDay, basketSlotsRange, cachedDay, linePrice, prefetchSlots, salonProfile, type BasketSlot, type BookService, type BookStaff } from '@/lib/api-booking';
+import { basketDay, basketSlotsRange, basketIssueCodes, cachedDay, prefetchSlots, salonProfile, slotUnits, type BasketSlot, type BookService, type BookStaff } from '@/lib/api-booking';
 import { useBooking } from '@/lib/booking-state';
 import { font } from '@/theme/tokens';
 
@@ -142,9 +142,15 @@ export default function TimeStep() {
   // Masters of the chosen chain (the picked ones, or the ones the slot assigned for "any").
   const crew = chosen ? Array.from(new Set(chosen.items.map((i) => i.staffName).filter(Boolean) as string[])) : [];
   const endOf = (s: BasketSlot) => s.endTime;
-  // Price of the chosen chain: per service the slot's own price, else the assigned master's override, else the list price.
-  const chosenTotal = bk.services.reduce((a, s) => { const it = chosen?.items.find((i) => i.serviceId === s.id); return a + (linePrice(bk.salon, s, it?.staffId ?? bk.staffByService[s.id]?.id ?? null, it) ?? 0); }, 0);
-  const chosenFrom = bk.services.some((s) => s.priceType === 'FROM');
+  // Price of the chosen chain: the slot's items (a combo's steps grouped), their own price, else master override / list price.
+  const chosenUnits = slotUnits(bk.salon, bk.services, chosen, bk.staffByService);
+  const chosenTotal = chosenUnits.reduce((a, u) => a + (u.price ?? 0), 0);
+  const chosenFrom = chosenUnits.some((u) => u.from);
+  // Why a basket has no times at all (combo without steps, too many steps, online booking off).
+  const codes = basketIssueCodes(salonId, items);
+  const issueText = codes.includes('COMBO_NO_STEPS') ? 'Bu dəstin xidmətləri tapılmadı. Salonla əlaqə saxlayın.'
+    : codes.includes('TOO_MANY_STEPS') ? 'Çox xidmət seçilib. Bir neçəsini çıxarıb yenidən cəhd edin.'
+    : codes.includes('ONLINE_BOOKING_OFF') ? 'Bu xidmət üçün onlayn rezerv bağlıdır. Salonla əlaqə saxlayın.' : null;
 
   const renderGroup = (key: 'morning' | 'day' | 'evening', label: string) => groups[key].length === 0 ? null : (
     <View key={key}>
@@ -179,6 +185,17 @@ export default function TimeStep() {
         </View>
         {bk.services.map((sv) => {
           const pick = bk.staffByService[sv.id] ?? null; const list = staffFor(sv);
+          if (sv.combo) {
+            return (
+              <View key={sv.id} style={{ marginBottom: 14 }}>
+                <Text numberOfLines={2} style={{ fontFamily: font.s, fontSize: 13, color: t.muted, marginBottom: 6 }}>{`${sv.name} · ${fmtDur(sv.durationMinutes)}`}</Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 16, backgroundColor: t.vsoft }}>
+                  <Icon name="spark" size={20} color={t.violet} />
+                  <Text style={{ flex: 1, fontFamily: font.b, fontSize: 13.5, color: t.ink }}>Ustanı sistem seçir</Text>
+                </View>
+              </View>
+            );
+          }
           return (
             <View key={sv.id} style={{ marginBottom: multi ? 14 : 0 }}>
               {multi && (
@@ -236,7 +253,7 @@ export default function TimeStep() {
             ))}
           </View>
         ) : slots.length === 0 ? (
-          <Text style={{ fontFamily: font.s, fontSize: 14, color: t.muted, marginTop: 20 }}>{tr('bkNoSlots')}</Text>
+          <Text style={{ fontFamily: font.s, fontSize: 14, color: t.muted, marginTop: 20 }}>{issueText ?? tr('bkNoSlots')}</Text>
         ) : (
           <>
             {renderGroup('morning', tr('bkMorning'))}

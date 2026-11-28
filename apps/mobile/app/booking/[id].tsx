@@ -11,7 +11,7 @@ import { BottomSheet } from '@/components/BottomSheet';
 import { Icon } from '@/components/Icon';
 import { Button, Photo, Ring, Skeleton } from '@/components/ui';
 import { BackCircle, dateLabel, dayShort, fill, fmtDur, fmtPrice, isoDate, monthName, parseIso } from '@/components/booking-ui';
-import { ApiError, basketSlots, bookingErrorText, bookingStatusTag, cancelBooking, isClosedStatus, lateBooking, cachedBookings, listBookings, rescheduleBooking, rescheduleVisit, salonProfile, submitReview, type BasketSlot, type Booking } from '@/lib/api-booking';
+import { ApiError, basketSlots, bookingErrorText, bookingStatusTag, cancelBooking, isClosedStatus, lateBooking, cachedBookings, listBookings, rescheduleBooking, rescheduleVisit, packageTitle, salonProfile, submitReview, type BasketSlot, type Booking } from '@/lib/api-booking';
 import { getSession, onSession } from '@/lib/session';
 import { openSalonChat } from '@/lib/chat-link';
 import { font } from '@/theme/tokens';
@@ -34,6 +34,9 @@ export default function BookingDetail() {
   useEffect(() => onSession(setSess), []);
   const [attempt, setAttempt] = useState(0);
   const [sibs, setSibs] = useState<Booking[]>([]);
+  const [combo, setCombo] = useState<string | null>(null);
+  const packageId = b && b !== 'error' ? b.packageId : null; const packageSalon = b && b !== 'error' ? b.salonId : '';
+  useEffect(() => { let live = true; setCombo(null); packageTitle(packageSalon, packageId).then((n) => { if (live) setCombo(n); }); return () => { live = false; }; }, [packageSalon, packageId]);
   useEffect(() => {
     if (!sess?.token) return;
     let live = true;
@@ -121,7 +124,8 @@ export default function BookingDetail() {
               <Text style={{ fontFamily: font.s, fontSize: 14, lineHeight: 20, color: t.ink }}>{b.cancellationReason}</Text>
             </View>
           )}
-          <Text numberOfLines={3} style={{ fontFamily: font.x, fontSize: 26, letterSpacing: -0.6, color: t.ink, lineHeight: 30 }}>{b.serviceName}</Text>
+          <Text numberOfLines={3} style={{ fontFamily: font.x, fontSize: 26, letterSpacing: -0.6, color: t.ink, lineHeight: 30 }}>{combo ?? b.serviceName}</Text>
+          {combo ? <Text numberOfLines={2} style={{ fontFamily: font.s, fontSize: 13.5, color: t.ink }}>{b.serviceName}</Text> : null}
           <Text numberOfLines={3} style={{ fontFamily: font.s, fontSize: 13.5, color: t.muted }}>{[b.salonName, b.address].filter(Boolean).join(' · ')}</Text>
           <View style={{ flexDirection: 'row', gap: 12, marginTop: 4 }}>
             <View style={{ flex: 1 }}>

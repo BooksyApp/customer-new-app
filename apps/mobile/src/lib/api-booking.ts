@@ -5,19 +5,22 @@ export { ApiError };
 const MOCK = process.env.EXPO_PUBLIC_USE_MOCKS === '1';
 
 export type BookQuestion = { text: string; required: boolean };
-export type BookService = { id: string; name: string; price: number | null; durationMinutes: number; category: string | null; photoUrl: string | null; priceType?: string | null; questions?: BookQuestion[] };
+export type BookService = { id: string; name: string; price: number | null; durationMinutes: number; category: string | null; photoUrl: string | null; priceType?: string | null; questions?: BookQuestion[];
+  /** A combo is one basket item; the server expands it into its steps (each with its own master and time). */ combo?: boolean; steps?: { serviceId: string; name: string; durationMinutes: number }[] };
 export type BookStaff = { id: string; name: string; avatarUrl: string | null; rating: number | null; reviewCount: number; serviceIds: string[]; /** Per-service price override of this master (serviceId -> price). */ terms?: Record<string, number> };
 export type SalonBook = {
   id: string; name: string; address: string | null; coverUrl: string | null; logoUrl: string | null; rating: number | null; reviewCount: number;
   currency: string | null; services: BookService[]; staff: BookStaff[]; cancellationWindowHours?: number | null;
 };
 /** One bookable chain. Every item carries its own master and its own start / end (parallel chains start together). */
-export type BasketSlotItem = { serviceId: string; staffId: string | null; staffName: string | null; startTime?: string; endTime?: string; /** This master's price for the service, when the server sends it. */ price?: number | null };
+export type BasketSlotItem = { serviceId: string; staffId: string | null; staffName: string | null; startTime?: string; endTime?: string; /** This master's price for the service, when the server sends it. */ price?: number | null; priceType?: string | null; /** Steps of one combo share these. */ packageId?: string | null; packageName?: string | null };
 export type BasketSlot = { startTime: string; endTime: string; items: BasketSlotItem[] };
 export type Booking = {
   id: string; salonId: string; salonName: string; serviceName: string; staffName: string | null; date: string; time: string; endTime: string;
   status: string; price: number | null; currency: string | null; coverUrl: string | null; address: string | null; lateMinutes: number | null; cancelledBy: string | null;
   serviceId?: string | null; staffId?: string | null;
+  /** Rows of one combo share this id (null for an ordinary booking). */
+  packageId?: string | null;
   /** Why the salon cancelled / declined, when the API says. */
   cancellationReason?: string | null;
   /** Rows of one multi-service visit share this id (the cart makes one booking per service). */
@@ -49,7 +52,8 @@ export async function salonProfile(id: string): Promise<SalonBook | null> {
   if (!r) return null;
   const services: BookService[] = (Array.isArray(r.services) ? r.services : []).map((s: any) => ({
     id: String(s.id), name: String(s.name ?? ''), price: num(s.price), durationMinutes: num(s.durationMinutes) ?? 0, category: str(s.category), photoUrl: assetUrl(str(s.photoUrl)) ?? null,
-    priceType: str(s.priceType), questions: parseQuestions(s.questions),
+    priceType: str(s.priceType), questions: parseQuestions(s.questions), combo: s.combo === true,
+    steps: (Array.isArray(s.steps) ? s.steps : []).map((x: any) => ({ serviceId: String(x.serviceId), name: String(x.name ?? ''), durationMinutes: num(x.durationMinutes) ?? 0 })),
   }));
   const staff: BookStaff[] = (Array.isArray(r.staff) ? r.staff : []).map((p: any) => ({
     id: String(p.id), name: String(p.fullName ?? p.name ?? ''), avatarUrl: assetUrl(str(p.avatarUrl)) ?? null, rating: num(p.rating),
@@ -67,8 +71,17 @@ type SlotItems = { serviceId: string; staffId: string | null }[];
 const itemsKeyOf = (items: SlotItems) => items.map((i) => `${i.serviceId}:${i.staffId ?? ''}`).join(',');
 const parseSlots = (raw: any): BasketSlot[] => (Array.isArray(raw) ? raw : []).map((sl: any) => ({
   startTime: hm(sl.startTime), endTime: hm(sl.endTime),
-  items: (Array.isArray(sl.items) ? sl.items : []).map((i: any) => ({ serviceId: String(i.serviceId), staffId: i.staffId != null ? String(i.staffId) : null, staffName: str(i.staffName), startTime: i.startTime ? hm(i.startTime) : undefined, endTime: i.endTime ? hm(i.endTime) : undefined })),
+  items: (Array.isArray(sl.items) ? sl.items : []).map((i: any) => ({ serviceId: String(i.serviceId), staffId: i.staffId != null ? String(i.staffId) : null, staffName: str(i.staffName), startTime: i.startTime ? hm(i.startTime) : undefined, endTime: i.endTime ? hm(i.endTime) : undefined,
+    price: num(i.price), priceType: str(i.priceType), packageId: i.packageId != null ? String(i.packageId) : null, packageName: str(i.packageName) })),
 }));
+
+/** Why a basket has no times (COMBO_NO_STEPS, TOO_MANY_STEPS, ONLINE_BOOKING_OFF, ...): the codes of the last response per salon + basket. */
+const issueCodes = new Map<string, string[]>();
+const rememberIssues = (salonId: string, items: SlotItems, raw: any) => {
+  const codes = (Array.isArray(raw) ? raw : []).map((x: any) => String(x?.code ?? '')).filter(Boolean);
+  if (codes.length) issueCodes.set(`${salonId}|${itemsKeyOf(items)}`, codes); else issueCodes.delete(`${salonId}|${itemsKeyOf(items)}`);
+};
+export const basketIssueCodes = (salonId: string, items: SlotItems): string[] => issueCodes.get(`${salonId}|${itemsKeyOf(items)}`) ?? [];
 
 /** One in-memory cache for every day of a basket: key salon|items|date, ~60 s. Changing the date never refetches a cached day. */
 const SLOT_TTL = 60_000;
@@ -103,6 +116,7 @@ export function basketDay(salonId: string, date: string, items: SlotItems): Prom
   return once(`d|${dayKey(salonId, items, date)}`, async () => {
     if (MOCK) return mockSlots(date);
     const r = await request<any>(`/api/public/studios/${encodeURIComponent(salonId)}/basket/slots`, 'POST', { date, items });
+    rememberIssues(salonId, items, r?.issues);
     const slots = parseSlots(r?.slots); putDay(salonId, items, date, slots); return slots;
   }).catch(() => [] as BasketSlot[]);
 }
@@ -130,6 +144,7 @@ export function basketSlotsRange(salonId: string, from: string, days: number, it
       const r = await request<any>(`/api/public/studios/${encodeURIComponent(salonId)}/basket/slots/range`, 'POST', { from, days, items });
       const rows: any[] = Array.isArray(r?.days) ? r.days : [];
       if (!rows.length) throw new ApiError('empty range', 404);
+      rememberIssues(salonId, items, r?.issues ?? rows.find((x) => Array.isArray(x?.issues) && x.issues.length)?.issues);
       for (const row of rows) { const d = String(row.date ?? '').slice(0, 10); if (!d) continue; const slots = parseSlots(row.slots); putDay(salonId, items, d, slots); onDay?.(d, slots); }
     } catch (e) {
       if (e instanceof ApiError && (e.status === 404 || e.status === 405)) { rangeSupported = false; await perDay(); }
@@ -159,6 +174,42 @@ export async function createBooking(token: string, p: { salonId: string; date: s
   }, token);
 }
 
+/** One thing the customer books: an ordinary service, or a combo with its steps (slot items sharing a packageId). */
+export type SlotUnit = {
+  key: string; title: string; combo: boolean; price: number | null; from: boolean;
+  steps: { serviceId: string; name: string; staffId: string | null; staff: string | null; from: string | null; to: string | null }[];
+};
+/**
+ * The basket as the chosen slot lays it out. Never matched by serviceId against the basket (a combo's slot items are its steps):
+ * slot items are grouped by packageId, price = the items' own price, else the master's override / list price (a combo: its list price).
+ */
+export function slotUnits(salon: SalonBook | null, services: BookService[], slot: BasketSlot | null, picks: Record<string, { id: string; name: string } | null>, start = ''): SlotUnit[] {
+  const names = new Map<string, string>();
+  (salon?.services ?? []).forEach((s) => { names.set(s.id, s.name); (s.steps ?? []).forEach((x) => names.set(x.serviceId, x.name)); });
+  services.forEach((s) => { names.set(s.id, s.name); (s.steps ?? []).forEach((x) => names.set(x.serviceId, x.name)); });
+  const combos = services.filter((s) => s.combo);
+  if (!slot) {
+    return services.map((s) => ({ key: s.id, title: s.name, combo: !!s.combo, price: linePrice(salon, s, picks[s.id]?.id ?? null), from: s.priceType === 'FROM',
+      steps: s.combo ? [] : [{ serviceId: s.id, name: s.name, staffId: picks[s.id]?.id ?? null, staff: picks[s.id]?.name ?? null, from: start || null, to: null }] }));
+  }
+  const units: SlotUnit[] = []; const paid = new Map<string, boolean>(); let nth = 0;
+  slot.items.forEach((it, idx) => {
+    const step = { serviceId: it.serviceId, name: names.get(it.serviceId) ?? '', staffId: it.staffId, staff: it.staffName ?? picks[it.serviceId]?.name ?? null, from: it.startTime ?? (start || null), to: it.endTime ?? null };
+    if (it.packageId) {
+      let u = units.find((x) => x.key === it.packageId);
+      if (!u) { const c = combos[nth++]; u = { key: it.packageId, title: it.packageName ?? c?.name ?? '', combo: true, price: 0, from: c?.priceType === 'FROM', steps: [] }; units.push(u); paid.set(it.packageId, true); }
+      u.steps.push(step);
+      if (it.price == null) paid.set(it.packageId, false); else u.price = (u.price ?? 0) + it.price;
+    } else {
+      const svc = services.find((x) => x.id === it.serviceId);
+      units.push({ key: `${idx}`, title: step.name, combo: false, price: svc ? linePrice(salon, svc, it.staffId, it) : it.price ?? null, from: svc?.priceType === 'FROM' || it.priceType === 'FROM', steps: [step] });
+    }
+  });
+  // A combo whose steps carry no price falls back to the combo's own list price.
+  let k = 0; units.forEach((u) => { if (u.combo) { if (paid.get(u.key) === false) u.price = combos[k]?.price ?? null; k++; } });
+  return units;
+}
+
 const norm = (r: any): Booking => {
   const day = str(r.appointmentDate);
   const at = String(r.startAt ?? (day && r.startTime ? `${day}T${r.startTime}` : ''));
@@ -169,7 +220,7 @@ const norm = (r: any): Booking => {
     price: num(r.priceAfterDiscount) ?? num(r.price), currency: str(r.currency), coverUrl: assetUrl(str(r.coverImageUrl)) ?? null, address: str(r.addressFull),
     lateMinutes: typeof r.lateMinutes === 'number' ? r.lateMinutes : null, cancelledBy: str(r.cancelledBy),
     cancellationReason: str(r.cancellationReason) ?? (r.cancelledBy && String(r.cancelledBy).toUpperCase() !== 'CUSTOMER' ? str(r.cancellationNote) : null),
-    serviceId: str(r.serviceId), staffId: str(r.staffId), visitId: str(r.visitId),
+    serviceId: str(r.serviceId), staffId: str(r.staffId), visitId: str(r.visitId), packageId: r.packageId != null ? String(r.packageId) : null,
   };
 };
 /** Last list fetched: the detail screen opens from it at once instead of refetching the whole list on every tap. */
@@ -180,6 +231,14 @@ export async function listBookings(token: string): Promise<Booking[]> {
   const rows = await request<any[]>('/api/customer/bookings', 'GET', undefined, token);
   return (bookingCache = (Array.isArray(rows) ? rows : []).map(norm));
 }
+
+/** Name of the combo a booking row belongs to (rows carry only its id): looked up once per salon in the public profile. Null for an ordinary booking. */
+const profiles = new Map<string, Promise<SalonBook | null>>();
+export const packageTitle = (salonId: string, packageId?: string | null): Promise<string | null> => {
+  if (!packageId) return Promise.resolve(null);
+  if (!profiles.has(salonId)) profiles.set(salonId, salonProfile(salonId).catch(() => null));
+  return (profiles.get(salonId) as Promise<SalonBook | null>).then((sp) => sp?.services.find((x) => x.id === packageId)?.name ?? null);
+};
 
 /** Every status named on purpose, so an unknown one is never shown as "confirmed". */
 export type StatusTag = { label: string; tone: 'ok' | 'wait' | 'muted' };

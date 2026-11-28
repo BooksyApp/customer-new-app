@@ -40,7 +40,7 @@ export default function Chat() {
     catch { setPending((p) => p.map((q) => (q.messageId === key ? { ...q, status: 'failed' } : q))); }
   };
   const go = () => { const b = text.trim(); if (!b) return; setText(''); send(b.slice(0, A.MESSAGE_MAX)); };
-  const items = [...(th?.messages ?? []), ...pending].map((m) => ({ id: m.messageId, out: !m.fromSalon, body: m.body, time: hm(m.sentAt), status: m.status, onRetry: () => send(m.body, m.messageId) }));
+  const items = [...(th?.messages ?? []), ...pending].map((m) => ({ id: m.messageId, out: !m.fromSalon, body: m.body, time: hm(m.sentAtInstant ?? m.sentAt), status: m.status, onRetry: () => send(m.body, m.messageId) }));
   const name = th?.salonName ?? '';
   return (
     <View style={{ flex: 1, backgroundColor: t.canvas, paddingTop: ins.top }}>

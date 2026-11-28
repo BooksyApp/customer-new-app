@@ -32,9 +32,10 @@ export default function Services() {
   useEffect(() => { if (!salon || !serviceIds) return; const ids = serviceIds.split(','); bk.patch({ services: salon.services.filter((x) => ids.includes(x.id)) }); }, [salon, serviceIds]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { let live = true; setSalon(undefined); salonProfile(salonId).then((s) => { if (live) { setSalon(s); bk.patch({ salon: s }); } }); return () => { live = false; }; }, [salonId]);
 
-  const cats = useMemo(() => Array.from(new Set((salon?.services ?? []).map((s) => s.category).filter(Boolean) as string[])), [salon]);
+  const hasCombos = (salon?.services ?? []).some((s) => s.combo);
+  const cats = useMemo(() => [...Array.from(new Set((salon?.services ?? []).filter((s) => !s.combo).map((s) => s.category).filter(Boolean) as string[])), ...(hasCombos ? ['Dəstlər'] : [])], [salon, hasCombos]);
   const active = cat ?? cats[0] ?? null;
-  const rows = (salon?.services ?? []).filter((s) => !active || s.category === active);
+  const rows = (salon?.services ?? []).filter((s) => !active || (active === 'Dəstlər' ? !!s.combo : !s.combo && s.category === active));
   const picked = (id: string) => bk.services.some((s) => s.id === id);
   const toggle = (s: BookService) => bk.patch({ services: picked(s.id) ? bk.services.filter((x) => x.id !== s.id) : [...bk.services, s] });
   const total = bk.services.reduce((a, s) => a + (s.price ?? 0), 0);
@@ -83,7 +84,7 @@ export default function Services() {
                 <View key={s.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: t.line }}>
                   <View style={{ flex: 1, minWidth: 0 }}>
                     <Text style={{ fontFamily: font.b, fontSize: 15.5, color: t.ink }}>{s.name}</Text>
-                    <Text style={{ fontFamily: font.s, fontSize: 13, color: t.muted, marginTop: 2 }}>{[fmtDur(s.durationMinutes), (salon?.staff ?? []).filter((p) => p.serviceIds.includes(s.id)).map((p) => p.name.split(' ')[0]).join(', ')].filter(Boolean).join(' · ')}</Text>
+                    <Text style={{ fontFamily: font.s, fontSize: 13, color: t.muted, marginTop: 2 }}>{[fmtDur(s.durationMinutes), s.combo ? (s.steps ?? []).map((x) => x.name).join(' + ') : (salon?.staff ?? []).filter((p) => p.serviceIds.includes(s.id)).map((p) => p.name.split(' ')[0]).join(', ')].filter(Boolean).join(' · ')}</Text>
                   </View>
                   <Text style={{ fontFamily: font.b, fontSize: 15.5, color: t.ink }}>{s.price != null ? fmtPrice(s.price, s.priceType) : ''}</Text>
                   <Pressable onPress={() => toggle(s)} accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={s.name}

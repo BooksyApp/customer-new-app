@@ -10,6 +10,7 @@ import { duration, money } from '@/lib/format';
 import type { SalonService, SalonStaff } from '@/lib/api-salon';
 
 /** Artifact F13: most booked services as large tiles, category chips, then the photo list with a + toggle. */
+const COMBOS = 'Dəstlər';
 export function ServicesTab({ services, staff, currency, picked, onToggle }: { services: SalonService[]; staff: SalonStaff[]; currency: string | null; picked: Record<string, boolean>; onToggle: (id: string) => void }) {
   const { t } = useTheme();
   const [cat, setCat] = useState<string | null>(null);
@@ -19,8 +20,10 @@ export function ServicesTab({ services, staff, currency, picked, onToggle }: { s
     services.forEach((s) => { if (s.category) m.set(s.category, (m.get(s.category) ?? 0) + 1); });
     return [...m.entries()];
   }, [services]);
-  const active = cat ?? cats[0]?.[0] ?? '';
-  const list = cats.length ? services.filter((s) => s.category === active) : services;
+  // Combos have no category: they get their own chip, only when the salon has any.
+  const combos = useMemo(() => services.filter((s) => s.combo), [services]);
+  const active = cat ?? cats[0]?.[0] ?? (combos.length ? COMBOS : '');
+  const list = active === COMBOS ? combos : cats.length ? services.filter((s) => s.category === active && !s.combo) : services;
   // Only services that were really booked in the last 30 days; stable sort keeps list order on ties.
   const top = useMemo(() => services.filter((s) => s.bookingCount30d > 0).sort((a, b) => b.bookingCount30d - a.bookingCount30d).slice(0, 3), [services]);
   const leader = top.length > 0 && (top.length === 1 || top[0].bookingCount30d > top[1].bookingCount30d);
@@ -61,7 +64,7 @@ export function ServicesTab({ services, staff, currency, picked, onToggle }: { s
         </>
       )}
 
-      {cats.length > 0 && (
+      {(cats.length > 0 || combos.length > 0) && (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -16, marginTop: 16 }} contentContainerStyle={{ gap: 8, paddingHorizontal: 16 }}>
           {cats.map(([name, n]) => {
             const on = name === active;
@@ -72,6 +75,12 @@ export function ServicesTab({ services, staff, currency, picked, onToggle }: { s
               </Pressable>
             );
           })}
+          {combos.length > 0 && (
+            <Pressable onPress={() => setCat(COMBOS)} accessibilityRole="button" accessibilityState={{ selected: active === COMBOS }}
+              style={{ height: 38, justifyContent: 'center', paddingHorizontal: 15, borderRadius: 999, backgroundColor: active === COMBOS ? t.ink : t.surface, borderWidth: active === COMBOS ? 0 : 1, borderColor: t.line }}>
+              <Text style={{ fontFamily: font.s, fontSize: 14, color: active === COMBOS ? t.canvas : t.ink }}>{`${COMBOS} · ${combos.length}`}</Text>
+            </Pressable>
+          )}
         </ScrollView>
       )}
 
@@ -81,7 +90,7 @@ export function ServicesTab({ services, staff, currency, picked, onToggle }: { s
             <Photo uri={s.photoUrl} name={s.name} w={160} style={{ width: 56, height: 56, borderRadius: 14 }} />
             <View style={{ flex: 1, minWidth: 0 }}>
               <Text numberOfLines={1} style={{ fontFamily: font.b, fontSize: 15.5, color: t.ink }}>{s.name}</Text>
-              <Text numberOfLines={1} style={{ fontFamily: font.s, fontSize: 13, color: t.muted, marginTop: 2 }}>{[duration(s.durationMinutes), staffFor(s.id)].filter(Boolean).join(' · ')}</Text>
+              <Text numberOfLines={s.combo ? 2 : 1} style={{ fontFamily: font.s, fontSize: 13, color: t.muted, marginTop: 2 }}>{(s.combo ? [s.steps.map((x) => x.name).join(' + '), duration(s.durationMinutes)] : [duration(s.durationMinutes), staffFor(s.id)]).filter(Boolean).join(' · ')}</Text>
             </View>
             <Text style={{ fontFamily: font.b, fontSize: 15.5, color: t.ink }}>{`${money(s.price, currency)}${s.priceType === 'FROM' ? '-dan' : ''}`}</Text>
             <Pressable onPress={() => toggle(s.id)} accessibilityRole="button" accessibilityLabel={s.name} accessibilityState={{ selected: !!picked[s.id] }}

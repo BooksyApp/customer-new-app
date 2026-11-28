@@ -13,7 +13,7 @@ import { Icon } from '@/components/Icon';
 import { AuthForm } from '@/components/AuthForm';
 import { Button, Photo, Ring } from '@/components/ui';
 import { BookNav, Steps, addMin, dateLabel, fill, fmtDur, fmtPrice } from '@/components/booking-ui';
-import { ApiError, basketSlots, bookingErrorText, clearSlotCache, createBooking, linePrice, listBookings, type BasketSlot } from '@/lib/api-booking';
+import { ApiError, basketSlots, bookingErrorText, clearSlotCache, createBooking, listBookings, slotUnits, type BasketSlot } from '@/lib/api-booking';
 import { useBooking } from '@/lib/booking-state';
 import { getSession, onSession } from '@/lib/session';
 import { font } from '@/theme/tokens';
@@ -52,14 +52,10 @@ export default function Confirm() {
   // The visit's length is the slot's (masters' own durations, back to back or together), not the sum of list durations.
   const mins = slot?.endTime && slot.startTime ? toMin(slot.endTime) - toMin(slot.startTime) : bk.services.reduce((a, s) => a + s.durationMinutes, 0);
   const end = slot?.endTime || addMin(start, mins);
-  // One line per service: its own master (picked, or the one the slot assigned for "any") and its own start / end.
-  const lines = bk.services.map((s) => {
-    const it = slot?.items.find((i) => i.serviceId === s.id);
-    const staffId = it?.staffId ?? bk.staffByService[s.id]?.id ?? null;
-    return { s, staffId, staff: it?.staffName ?? bk.staffByService[s.id]?.name ?? null, from: it?.startTime ?? start, to: it?.endTime ?? null, price: linePrice(bk.salon, s, staffId, it) };
-  });
-  const price = lines.reduce((a, l) => a + (l.price ?? 0), 0);
-  const anyFrom = bk.services.some((s) => s.priceType === 'FROM');
+  // The basket as the slot lays it out: ordinary services one by one, a combo as one heading with its steps (each with its own master and time).
+  const units = slotUnits(bk.salon, bk.services, slot, bk.staffByService, start);
+  const price = units.reduce((a, u) => a + (u.price ?? 0), 0);
+  const anyFrom = units.some((u) => u.from);
   const cancelH = bk.salon?.cancellationWindowHours ?? 0;
   const answerOf = (sid: string, q: string) => bk.answers[sid]?.[q] ?? '';
   const setAnswer = (sid: string, q: string, v: string) => {
@@ -67,11 +63,13 @@ export default function Confirm() {
     if (missing[`${sid}|${q}`]) setMissing((m) => ({ ...m, [`${sid}|${q}`]: false }));
   };
   // "any" items go with the master the slot assigned (so the booking is the slot shown), flagged as the system's choice.
-  const items = lines.map((l) => ({
-    serviceId: l.s.id, staffId: l.staffId, auto: !bk.staffByService[l.s.id],
-    answers: (l.s.questions ?? []).map((q) => ({ question: q.text, answer: answerOf(l.s.id, q.text).trim() })).filter((a) => a.answer),
+  // A combo goes as one item with no master (the server plans its steps); the others carry the master of the slot.
+  const stepOf = (id: string) => units.filter((u) => !u.combo).flatMap((u) => u.steps).find((x) => x.serviceId === id);
+  const items = bk.services.map((sv) => ({
+    serviceId: sv.id, staffId: sv.combo ? null : stepOf(sv.id)?.staffId ?? bk.staffByService[sv.id]?.id ?? null, auto: !sv.combo && !bk.staffByService[sv.id],
+    answers: (sv.questions ?? []).map((q) => ({ question: q.text, answer: answerOf(sv.id, q.text).trim() })).filter((a) => a.answer),
   }));
-  const crew = Array.from(new Set(lines.map((l) => l.staff).filter(Boolean) as string[]));
+  const crew = Array.from(new Set(units.flatMap((u) => u.steps.map((x) => x.staff)).filter(Boolean) as string[]));
   const crewText = crew.join(', ');
 
   const submit = async () => {
@@ -94,7 +92,7 @@ export default function Confirm() {
       if (!status) {
         try { const mine = (await listBookings(sess.token)).filter((r) => r.visitId === res.visitId); status = mine.some((r) => isPending(r.status)) ? 'PENDING' : (mine[0]?.status ?? ''); } catch { /* unknown: treated as confirmed */ }
       }
-      router.replace({ pathname: '/book/success', params: { status, from: anyFrom ? '1' : '', salon: bk.salon?.name ?? '', date: bk.date, time: bk.time, staff: crewText, total: String(price), services: bk.services.map((x) => x.name).join(' · '), lines: JSON.stringify(lines.map((l) => ({ n: l.s.name, w: l.staff, a: l.from, b: l.to }))) } } as any);
+      router.replace({ pathname: '/book/success', params: { status, from: anyFrom ? '1' : '', salon: bk.salon?.name ?? '', date: bk.date, time: bk.time, staff: crewText, total: String(price), services: bk.services.map((x) => x.name).join(' · '), lines: JSON.stringify(units.flatMap((u) => u.steps.map((x) => ({ n: x.name, w: x.staff, a: x.from, b: x.to, ...(u.combo ? { c: u.title } : {}) })))) } } as any);
     } catch (e) {
       if (e instanceof ApiError && (e.status === 409 || e.status === 422) && bk.date) {
         clearSlotCache(); setHeldPick(null);
@@ -138,13 +136,18 @@ export default function Confirm() {
             <View style={{ position: 'absolute', top: 0, right: -11, width: 22, height: 22, borderRadius: 11, backgroundColor: t.canvas }} />
           </View>
           <View style={{ paddingHorizontal: 18, paddingVertical: 4 }}>
-            {bk.services.map((s) => (
-              <View key={s.id} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12, paddingVertical: 6 }}>
-                <View style={{ flex: 1, minWidth: 0 }}>
-                  <Text numberOfLines={2} style={{ fontFamily: font.b, fontSize: 14.5, color: t.ink }}>{s.name}</Text>
-                  <Text numberOfLines={1} style={{ fontFamily: font.s, fontSize: 12.5, color: t.muted, marginTop: 1 }}>{[lines.find((l) => l.s.id === s.id)?.staff ?? tr('bkAnyStaff'), (() => { const l = lines.find((x) => x.s.id === s.id); return l ? (l.to ? `${l.from}–${l.to}` : l.from) : ''; })()].filter(Boolean).join(' · ')}</Text>
+            {units.map((u) => (
+              <View key={u.key} style={{ paddingVertical: 6 }}>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12 }}>
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text numberOfLines={2} style={{ fontFamily: font.b, fontSize: 14.5, color: t.ink }}>{u.title}</Text>
+                    {!u.combo && u.steps[0] ? <Text numberOfLines={1} style={{ fontFamily: font.s, fontSize: 12.5, color: t.muted, marginTop: 1 }}>{[u.steps[0].staff ?? tr('bkAnyStaff'), u.steps[0].from ? (u.steps[0].to ? `${u.steps[0].from}–${u.steps[0].to}` : u.steps[0].from) : null].filter(Boolean).join(' · ')}</Text> : null}
+                  </View>
+                  <Text style={{ fontFamily: font.s, fontSize: 14, color: t.ink, flexShrink: 0 }}>{fmtPrice(u.price, u.from)}</Text>
                 </View>
-                <Text style={{ fontFamily: font.s, fontSize: 14, color: t.ink, flexShrink: 0 }}>{fmtPrice(lines.find((l) => l.s.id === s.id)?.price ?? s.price, s.priceType)}</Text>
+                {u.combo && u.steps.map((x, i) => (
+                  <Text key={i} numberOfLines={2} style={{ fontFamily: font.s, fontSize: 12.5, color: t.muted, marginTop: 2, paddingLeft: 10 }}>{[x.name, x.staff, x.from ? (x.to ? `${x.from}–${x.to}` : x.from) : null].filter(Boolean).join(' · ')}</Text>
+                ))}
               </View>
             ))}
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', borderTopWidth: 1, borderTopColor: t.line, marginTop: 6, paddingTop: 10, paddingBottom: 6 }}>
