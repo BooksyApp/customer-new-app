@@ -35,6 +35,11 @@ const rate = (n: number) => n.toFixed(1).replace(".", ",");
 const own = (el: Element) => Array.from(el.childNodes).filter((n) => n.nodeType === 3).map((n) => n.textContent).join("").trim();
 const byText = (root: ParentNode, sel: string, text: string) => Array.from(root.querySelectorAll<HTMLElement>(sel)).find((e) => own(e) === text || (e.textContent ?? "").trim() === text);
 
+/** The salon's questions of the chosen services (review step): a multiline box each; required ones carry a star. */
+function questionsHtml(sel: PublicService[], answers: Record<string, Record<string, string>>) {
+  return sel.map((s) => `<div class="card" style="margin-top:12px;padding:14px 16px"><b style="font-size:14px">${esc(s.name)}</b>${(s.questions ?? []).map((q) => `<label style="display:block;margin-top:10px"><span class="sm" style="display:block;margin-bottom:6px">${esc(q.text)}${q.required ? ' <b style="color:#e83e63">*</b>' : ' <span class="t-m">(istəyə görə)</span>'}</span><textarea data-ans data-sid="${esc(s.id)}" data-q="${esc(q.text)}" rows="2" maxlength="1000" style="width:100%;background:transparent;font:inherit;color:inherit;border:1px solid var(--line);border-radius:12px;padding:10px 12px;outline:0;resize:vertical">${esc(answers[s.id]?.[q.text] ?? "")}</textarea><span data-qerr data-sid="${esc(s.id)}" data-q="${esc(q.text)}" class="xs" style="display:none;color:#e83e63;margin-top:4px;font-weight:700">Bu sual məcburidir.</span></label>`).join("")}</div>`).join("");
+}
+
 /**
  * W06 / W08 / W10 / W11 (+ W09 gate) of the spec, rendered as the exact frame HTML; this component picks the frame for the
  * step and swaps in real data. The choice lives in the URL (?service&staff&date&time), so signing in returns to the same booking.
@@ -72,6 +77,11 @@ export function BookingFlow({ profile: p }: { profile: PublicSalonProfile }) {
   const [failed, setFailed] = useState(false);
   const [note, setNote] = useState("");
   const [mail, setMail] = useState("");
+  /** Answers to the salon's questions, per service: serviceId -> question text -> answer. */
+  const [answers, setAnswers] = useState<Record<string, Record<string, string>>>({});
+  /** Required questions left empty on the last confirm: `${serviceId}|${question}`. */
+  const [missing, setMissing] = useState<Record<string, boolean>>({});
+  const answerList = (s: PublicService) => (s.questions ?? []).map((q) => ({ question: q.text, answer: (answers[s.id]?.[q.text] ?? "").trim() })).filter((a) => a.answer);
   const days = useMemo(() => Array.from({ length: 7 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() + i); return d; }), []);
   const day = date ?? iso(days[0]);
 
@@ -104,18 +114,24 @@ export function BookingFlow({ profile: p }: { profile: PublicSalonProfile }) {
   const confirm = useCallback(async () => {
     if (!token) { setGate(true); return; }
     if (!svc || !date || !time) return;
+    // A required question left empty stops the booking here, with the message under that question.
+    const gaps: Record<string, boolean> = {};
+    svcs.forEach((s) => (s.questions ?? []).forEach((q) => { if (q.required && !(answers[s.id]?.[q.text] ?? "").trim()) gaps[`${s.id}|${q.text}`] = true; }));
+    setMissing(gaps);
+    if (Object.keys(gaps).length) { setErr("Məcburi suallara cavab verin."); return; }
     setBusy(true); setErr("");
     try {
       if (multi) {
         const its = basket[time] ?? [];
-        const r = await api.createCartBooking(token, { businessId: p.id, appointmentDate: date, startTime: time, items: svcs.map((s) => ({ serviceId: s.id, staffId: its.find((i) => String(i.serviceId) === String(s.id))?.staffId ?? undefined })), notes: note.trim() || undefined, paymentPreference: "SALON", locale, source: bookingSource() });
+        const r = await api.createCartBooking(token, { businessId: p.id, appointmentDate: date, startTime: time, items: svcs.map((s) => ({ serviceId: s.id, staffId: its.find((i) => String(i.serviceId) === String(s.id))?.staffId ?? undefined, answers: answerList(s) })), notes: note.trim() || undefined, paymentPreference: "SALON", locale, source: bookingSource() });
         setDone(r.visitId);
       } else {
-        const r = await api.createBooking(token, { businessId: p.id, serviceId: svc.id, staffId: staffId !== "any" ? staffId : undefined, appointmentDate: date, startTime: time, notes: note.trim() || undefined, paymentPreference: "SALON", locale, source: bookingSource(), addonIds: adIds.length ? adIds : undefined });
+        const r = await api.createBooking(token, { businessId: p.id, serviceId: svc.id, staffId: staffId !== "any" ? staffId : undefined, appointmentDate: date, startTime: time, notes: note.trim() || undefined, paymentPreference: "SALON", locale, source: bookingSource(), addonIds: adIds.length ? adIds : undefined, answers: answerList(svc) });
         setDone(String((r as { id?: unknown }).id ?? ""));
       }
     } catch (e) { if (e instanceof ApiError && e.status < 500) setErr(e.message); else setFailed(true); } finally { setBusy(false); }
-  }, [token, svc, svcs, multi, basket, adIds, date, time, staffId, p.id, note, locale]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token, svc, svcs, multi, basket, adIds, date, time, staffId, p.id, note, locale, answers]);
 
   /** Everything the frame shows that is data: swapped after each render, markup and classes untouched. */
   useEffect(() => { // header of the booking frames: the real person, never the frame's sample
@@ -225,6 +241,23 @@ export function BookingFlow({ profile: p }: { profile: PublicSalonProfile }) {
         }
         const fld = r.querySelector<HTMLElement>("label.fld b.ph");
         if (fld && !fld.querySelector("input")) { fld.innerHTML = `<input data-note value="" placeholder="${esc(fld.textContent ?? "")}" maxlength="300" style="width:100%;background:transparent;font:inherit;color:inherit;border:0;outline:0">`; fld.classList.remove("ph"); }
+        // Salon questions of the chosen services: built once per service set (typing keeps its focus), error labels updated each render.
+        if (fid === "W10" && tk) {
+          const withQ = svcs.filter((s) => s.questions?.length);
+          const qKey = withQ.map((s) => `${s.id}:${(s.questions ?? []).map((q) => `${q.text}${q.required ? "!" : ""}`).join("|")}`).join(";");
+          let box = r.querySelector<HTMLElement>("[data-qs]");
+          if (!withQ.length) box?.remove();
+          else if (!box || box.dataset.qs !== qKey) {
+            box?.remove();
+            tk.insertAdjacentHTML("afterend", `<div data-qs="${esc(qKey)}">${questionsHtml(withQ, answers)}</div>`);
+            box = r.querySelector<HTMLElement>("[data-qs]");
+          }
+          box?.querySelectorAll<HTMLElement>("[data-qerr]").forEach((e) => {
+            const k = `${e.dataset.sid}|${e.dataset.q}`; const bad = !!missing[k];
+            e.style.display = bad ? "block" : "none";
+            const ta = e.parentElement?.querySelector<HTMLTextAreaElement>("textarea"); if (ta) ta.style.borderColor = bad ? "#e83e63" : "var(--line)";
+          });
+        }
         const you = r.querySelector(".card .row.gap12 > div:last-child"); if (you && !token) you.innerHTML = `<b>Daxil olmamısınız</b><div class="sm t-m">Rezervi təsdiqləmək üçün daxil olun</div>`; else if (you && (name || email)) you.innerHTML = `<b>${esc(name || email || "")}</b>${name ? `<div class="sm t-m">${esc(email ?? "")}</div>` : ""}`;
         if (err) { const c = r.querySelector(".btn-v.w"); if (c && !r.querySelector("[data-err]")) c.insertAdjacentHTML("afterend", `<div data-err class="xs" style="color:#e83e63;margin-top:8px;font-weight:700">${esc(err)}</div>`); }
       }
@@ -279,7 +312,16 @@ export function BookingFlow({ profile: p }: { profile: PublicSalonProfile }) {
       else if (a === "share") { const u = `${location.origin}/salon/${p.slug ?? p.id}`; if (navigator.share) void navigator.share({ url: u, title: p.name }).catch(() => undefined); else void navigator.clipboard?.writeText(u); }
       else if (a === "tg") { const el = e.target as Element; const t = el.closest(".tg"); t?.classList.toggle("off"); }
     };
-    const input = (e: Event) => { const t = e.target as HTMLInputElement; if (t.matches?.("[data-note]")) setNote(t.value); if (t.matches?.("[data-mail]")) setMail(t.value); };
+    const input = (e: Event) => {
+      const t = e.target as HTMLInputElement;
+      if (t.matches?.("[data-note]")) setNote(t.value);
+      if (t.matches?.("[data-mail]")) setMail(t.value);
+      if (t.matches?.("[data-ans]")) {
+        const sid = t.dataset.sid ?? "", q = t.dataset.q ?? "";
+        setAnswers((a) => ({ ...a, [sid]: { ...(a[sid] ?? {}), [q]: t.value } }));
+        setMissing((m) => (m[`${sid}|${q}`] ? { ...m, [`${sid}|${q}`]: false } : m));
+      }
+    };
     document.addEventListener("click", click); document.addEventListener("input", input);
     return () => { document.removeEventListener("click", click); document.removeEventListener("input", input); };
   }, [failed, picks, adPick, multi, addons, pickTime, day, step, set, confirm, router, p.slug, p.id, here, mail]);
