@@ -91,8 +91,8 @@ function Inner({ id }: { id: string }) {
       r.querySelectorAll(".tabs .tab").forEach((a, i) => go(a, NAV[i]));
       r.querySelectorAll(".logo, .mhd > img").forEach((a) => go(a, "/"));
       r.querySelectorAll(".hd .me").forEach((a) => go(a, "/me"));
-      r.querySelectorAll(".hd .circ").forEach((a) => { if (a.querySelector("use[href='#i-bell']")) go(a, "/bookings"); });
-      r.querySelectorAll(".mhd .circ").forEach((a) => go(a, "/bookings"));
+      r.querySelectorAll(".hd .circ").forEach((a) => { if (a.querySelector("use[href='#i-bell']")) go(a, "/me/notifications"); });
+      r.querySelectorAll(".mhd .circ").forEach((a) => { if (a.querySelector("use[href='#i-bell']")) go(a, "/me/notifications"); });
       r.querySelectorAll(".cat").forEach((a) => go(a, `/search?q=${encodeURIComponent(txt(a).replace(/\d+\s*salon.*$/, "").trim())}`));
       r.querySelectorAll(".look").forEach((a) => go(a, "/looks"));
       r.querySelectorAll<HTMLElement>(".chips .chip").forEach((a) => { if (!a.getAttribute("data-go")) { const k = CHIPF.find(([re]) => re.test(txt(a)))?.[1]; go(a, `/search?${new URLSearchParams(k ? { ...(q ? { q } : {}), f: k } : { q: q || txt(a) })}`); }; });
