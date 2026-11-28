@@ -6,19 +6,17 @@ import { useTheme } from '@/theme/ThemeContext';
 import { font } from '@/theme/tokens';
 import { Icon } from '@/components/Icon';
 import { Photo } from '@/components/ui';
-import { km, hhmm, money, PROOF_MIN } from '@/lib/format';
+import { km, money, PROOF_MIN } from '@/lib/format';
 import type { SearchSalon } from '@/lib/api-search';
 
-/** Artifact F04 result card: 3 real photos (2fr + 1fr grid), rating, weekly bookings, next free times. */
-export const SearchResultCard = memo(function SearchResultCard({ s, slots, distanceKm, liked, onToggleLike, onPress }: {
-  s: SearchSalon; slots: string[] | undefined; distanceKm?: number; liked: boolean; onToggleLike: (id: string) => void; onPress: (id: string) => void;
+/** Artifact F04 result card: 3 real photos (2fr + 1fr grid), rating, weekly bookings. No free-time chips. */
+export const SearchResultCard = memo(function SearchResultCard({ s, distanceKm, liked, onToggleLike, onPress }: {
+  s: SearchSalon; distanceKm?: number; liked: boolean; onToggleLike: (id: string) => void; onPress: (id: string) => void;
 }) {
   const { t } = useTheme();
   const photos = [0, 1, 2].map((i) => s.photos[i] ?? (i === 0 ? s.coverImageUrl : null));
   const price = s.matchedService ? money(s.matchedService.price, s.currency) : s.minPrice != null ? money(s.minPrice, s.currency) : null;
   const meta =[s.city, distanceKm != null ? km(distanceKm) : null, s.matchedService?.name ?? null].filter(Boolean).join(' · ');
-  const times = (slots ?? []).slice(0, 3);
-  const more = (slots ?? []).length - times.length;
   return (
     <View style={{ backgroundColor: t.surface, borderRadius: 26, marginBottom: 14, boxShadow: t.dark ? undefined : '0 14px 30px -20px rgba(29,23,48,.45)' } as any}>
       {/* The heart is a sibling of the tap target, not a child: nested buttons are invalid on web. */}
@@ -52,20 +50,6 @@ export const SearchResultCard = memo(function SearchResultCard({ s, slots, dista
               {meta}
               {!!price && <Text style={{ fontFamily: font.x, color: t.ink }}>{meta ? ` · ${price}` : price}</Text>}
             </Text>
-          )}
-          {times.length > 0 && (
-            <View style={{ flexDirection: 'row', gap: 6, marginTop: 10 }}>
-              {times.map((x) => (
-                <View key={x} style={{ height: 34, paddingHorizontal: 12, borderRadius: 12, backgroundColor: t.vsoft, justifyContent: 'center' }}>
-                  <Text style={{ fontFamily: font.x, fontSize: 13.5, color: t.vtext }}>{hhmm(x)}</Text>
-                </View>
-              ))}
-              {more > 0 && (
-                <View style={{ height: 34, paddingHorizontal: 6, justifyContent: 'center' }}>
-                  <Text style={{ fontFamily: font.x, fontSize: 13.5, color: t.violet }}>{`+${more} vaxt`}</Text>
-                </View>
-              )}
-            </View>
           )}
         </View>
       </Pressable>

@@ -16,7 +16,7 @@ import { BottomSheet } from '@/components/BottomSheet';
 import { Button, Skeleton } from '@/components/ui';
 import { MapPanel } from '@/components/Map';
 import { SearchResultCard } from '@/components/search/SearchResultCard';
-import { searchSalons, nextFreeSlots, type SearchSalon } from '@/lib/api-search';
+import { searchSalons, type SearchSalon } from '@/lib/api-search';
 import { bakuToday } from '@/lib/format';
 import { distanceKm } from '@/lib/geo';
 import { favoriteIds, setFavorite } from '@/lib/api-account';
@@ -55,7 +55,6 @@ export default function Search() {
   const [salons, setSalons] = useState<SearchSalon[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const [slots, setSlots] = useState<Record<string, string[]>>({});
   const [liked, setLiked] = useState<Record<string, boolean>>({});
 
   // 300 ms debounce on typing.
@@ -73,12 +72,6 @@ export default function Search() {
       .catch(() => { if (alive) { setSalons([]); setFailed(true); } });
     return () => { alive = false; };
   }, [q, today, attempt]);
-
-  useEffect(() => {
-    let alive = true;
-    nextFreeSlots((salons ?? []).map((s) => s.id)).then((m) => { if (alive) setSlots(m); });
-    return () => { alive = false; };
-  }, [salons]);
 
   const toggleNear = useCallback(async () => {
     if (near) { setNear(false); return; }
@@ -225,9 +218,9 @@ export default function Search() {
       ListHeaderComponent={<>{header}{filterSheet}</>}
       ListEmptyComponent={placeholder}
       renderItem={({ item }) => (
-        <SearchResultCard s={item} slots={slots[item.id]} distanceKm={distTo(item, pos) ?? undefined} liked={!!liked[item.id]} onToggleLike={toggleLike} onPress={open} />
+        <SearchResultCard s={item} distanceKm={distTo(item, pos) ?? undefined} liked={!!liked[item.id]} onToggleLike={toggleLike} onPress={open} />
       )}
-      extraData={{ liked, slots, pos }}
+      extraData={{ liked, pos }}
     />
   );
 }

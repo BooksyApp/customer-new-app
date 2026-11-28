@@ -29,11 +29,3 @@ export function searchSalons({ q, date, limit = 24 }: { q?: string; date?: strin
   if (date) parts.push(`date=${date}`);
   return request<unknown[]>(`/api/public/studios?${parts.join('&')}`).then(list);
 }
-
-/** Next free salon-local ISO times per salon id (max 12 ids). Missing ids are left out; errors give an empty map. */
-export function nextFreeSlots(ids: string[]): Promise<Record<string, string[]>> {
-  if (!ids.length) return Promise.resolve({});
-  return request<Record<string, unknown>>(`/api/public/salons/next-free-slots?ids=${ids.slice(0, 12).map(encodeURIComponent).join(',')}&limit=6`)
-    .then((m) => Object.fromEntries(Object.entries(m ?? {}).map(([k, v]) => [k, Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []])))
-    .catch(() => ({}));
-}
