@@ -71,7 +71,7 @@ export function SalonHydrate({ profile: p, portfolio, hours }: { profile: Public
             else box.innerHTML = `${p.about ? `<div class="sm" style="padding:8px 0;line-height:1.5">${esc(p.about)}</div>` : ""}${hours.length ? `<div class="b8" style="margin:10px 0 4px">İş saatları</div>${hours.map((h) => `<div class="row sp sm" style="padding:5px 0"><span class="t-m b7">${esc(dayName(h.dayOfWeek))}</span><b>${h.isOpen ? `${esc(h.openTime?.slice(0, 5) ?? "")}–${esc(h.closeTime?.slice(0, 5) ?? "")}` : "Bağlıdır"}</b></div>`).join("")}` : ""}${p.businessAddress ? `<div class="sm b7 row gap8" style="margin-top:12px">${ic("pin")}${esc(p.businessAddress)}</div>` : ""}${p.phone ? `<a class="sm b7" href="tel:${esc(p.phone)}" style="display:block;margin-top:10px;color:var(--vtext)">${esc(p.phone)}</a>` : ""}` || empty("Məlumat yoxdur.");
           }
         }
-        if (!desk) { const t = r.querySelector('div[style*="bottom:0"] .xs'); if (t && sel) t.textContent = sel.name; const pr = r.querySelector('div[style*="bottom:0"] b'); if (pr && sel) pr.textContent = price(sel.price, true); }
+        if (!desk) { const bar = r.querySelector('div[style*="z-index:41"]'); const t = bar?.querySelector(".xs"); if (t && sel) t.textContent = sel.name; const pr = bar?.querySelector("b"); if (pr && sel) pr.textContent = price(sel.price, sel.priceFrom || sel.priceType === "FROM"); }
       }
       // services (desktop list)
       const dsk = document.querySelector<HTMLElement>('.dsk [data-spec="W05"]');
