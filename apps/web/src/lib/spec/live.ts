@@ -5,7 +5,7 @@
  */
 import { clientMarket } from "@/lib/market";
 import { api, assetUrl, salonPath, type Look, type PublicSalon } from "@/lib/api";
-import { realCover } from "@/lib/format";
+import { PROOF_MIN, realCover } from "@/lib/format";
 import { openStory } from "@/components/StoryViewer";
 import { brandFallback, initialsFallback } from "@/lib/brandFallback";
 import { USE_MOCKS } from "@/lib/mocks";
@@ -58,7 +58,7 @@ export function toCard(s: PublicSalon, dist?: number | null): Card {
     where: [s.city, s.businessAddress].filter(Boolean).slice(0, 2).join(" · "),
     price: s.minPrice != null ? `${fmt(s.minPrice)} ${c}-dan` : "",
     chips: s.topServices ?? [], photos,
-    proof: (s.weeklyBookings ?? 0) > 0 ? `Bu həftə ${s.weeklyBookings} rezerv` : null,
+    proof: (s.weeklyBookings ?? 0) >= PROOF_MIN ? `Bu həftə ${s.weeklyBookings} rezerv` : null,
     open: s.openNow === true ? `Açıqdır${s.closesAt ? ` · ${s.closesAt}-dək` : ""}` : null,
     closed: s.openNow === false ? `Bağlıdır${s.opensAt ? ` · ${s.opensAt}-da açılır` : ""}` : null,
     disc: s.discountPercent, sponsored: "Sponsorlu",
@@ -232,7 +232,7 @@ function fillWeekLook(lk: HTMLElement, l: Look) {
   const tl = lk.querySelector<HTMLElement>(".in > div:first-child"); if (tl) tl.textContent = l.title ?? l.serviceName ?? l.salonName;
   const mt = lk.querySelector(".mt"); if (mt) mt.textContent = [l.salonName, l.priceFrom != null ? `${fmt(l.priceFrom)} ${cur(l.currency)}-dan` : null, l.staffName].filter(Boolean).join(" · ");
   lk.querySelectorAll(".stack").forEach((e) => e.remove());
-  const cnt = lk.querySelector<HTMLElement>(".in .row.sp > .row.gap8"); if (cnt) { cnt.textContent = l.weeklyBookings > 0 ? `${l.weeklyBookings} rezerv bu həftə` : ""; if (!l.weeklyBookings) hide(cnt); }
+  const cnt = lk.querySelector<HTMLElement>(".in .row.sp > .row.gap8"); if (cnt) { cnt.textContent = l.weeklyBookings >= PROOF_MIN ? `${l.weeklyBookings} rezerv bu həftə` : ""; if (!(l.weeklyBookings >= PROOF_MIN)) hide(cnt); }
   lk.removeAttribute("data-act"); lk.setAttribute("data-lid", l.id); go(lk, `/looks/${l.id}`);
   lk.querySelectorAll<HTMLElement>(".btn").forEach((b) => { const t = txt(b); if (/istəyirəm/.test(t)) go(b, lookBookUrl(l)); else if (/Bütün/.test(t)) go(b, "/looks"); });
   const h = lk.querySelector<HTMLElement>(".hrt"); if (h) { act(h, "savelook"); h.classList.toggle("on", !!l.savedByMe); }
@@ -523,7 +523,7 @@ function renderLooks(ctx: Ctx) {
       const title = kk.find((e) => !e.className && !e.children.length && own(e)); if (title) title.textContent = cur0.title ?? cur0.serviceName ?? cur0.salonName;
       const srow = info.querySelector<HTMLElement>(".row.gap8.b7"); if (srow) { const avs = srow.querySelector("img")?.getAttribute("style") ?? "width:26px;height:26px;"; srow.innerHTML = `${cur0.salonLogoUrl ? `<img class="av" src="${esc(cur0.salonLogoUrl)}" alt="" style="${esc(avs)}">` : ""}${esc(cur0.salonName)}`; }
       const sm = info.querySelector<HTMLElement>(".sm"); if (sm) sm.textContent = [cur0.serviceName, cur0.durationMinutes ? (cur0.durationMinutes >= 60 ? `${Math.floor(cur0.durationMinutes / 60)} saat${cur0.durationMinutes % 60 ? ` ${cur0.durationMinutes % 60} dəq` : ""}` : `${cur0.durationMinutes} dəq`) : null, cur0.priceFrom != null ? `${fmt(cur0.priceFrom)} ${cur(cur0.currency)}-dan` : null, cur0.distanceKm != null ? km(cur0.distanceKm) : null].filter(Boolean).join(" · ");
-      const pf = info.querySelector<HTMLElement>(".proof"); if (pf) { pf.innerHTML = `<i></i>Bu həftə ${cur0.weeklyBookings} nəfər bu görünüşə yazılıb`; hide(pf, !cur0.weeklyBookings); }
+      const pf = info.querySelector<HTMLElement>(".proof"); if (pf) { pf.innerHTML = `<i></i>Bu həftə ${cur0.weeklyBookings} nəfər bu görünüşə yazılıb`; hide(pf, !(cur0.weeklyBookings >= PROOF_MIN)); }
       info.querySelectorAll<HTMLElement>(".btn").forEach((b) => go(b, lookBookUrl(cur0)));
       const nx = info.querySelector<HTMLElement>(".circ"); if (nx) act(nx, "nextlook");
       go(bg, `/looks/${cur0.id}`);

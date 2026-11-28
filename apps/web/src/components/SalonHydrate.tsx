@@ -7,7 +7,7 @@ import { messagingApi } from "@/lib/api-messaging";
 import { TOKEN_KEY } from "@/lib/sessionStore";
 import { api, assetUrl, type BusinessHoursItem, type PublicSalonProfile, type StaffWorkPhoto } from "@/lib/api";
 import { formatWith } from "@/lib/dates";
-import { money, realCover } from "@/lib/format";
+import { money, PROOF_MIN, realCover } from "@/lib/format";
 import { esc, ic } from "@/lib/spec/h";
 
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
@@ -46,6 +46,8 @@ export function SalonHydrate({ profile: p, portfolio, hours }: { profile: Public
         // highlight row: the salon's own photos under the spec's labels (never other salons); hidden when it has none
         const sts = Array.from(r.querySelectorAll<HTMLElement>(".stories .story")).slice(desk ? 0 : 0);
         sts.forEach((st, i) => { const im = st.querySelector("img"); const ph = photos[(i + 1) % Math.max(photos.length, 1)]; if (im && ph) im.src = ph; else st.style.display = "none"; });
+        // "Bu həftə N nəfər yazılıb": the real count, and only from PROOF_MIN up (below that the chip says nothing useful)
+        r.querySelectorAll<HTMLElement>(".proof").forEach((e) => { if (!/nəfər yazılıb/.test(e.textContent ?? "")) return; if ((p.weekBookings ?? 0) >= PROOF_MIN) { if (e.lastChild) e.lastChild.textContent = `Bu həftə ${p.weekBookings} nəfər yazılıb`; } else e.style.display = "none"; });
         // CTA
         r.querySelectorAll<HTMLElement>(".btn").forEach((b) => { if (/Vaxt seç/.test(b.textContent ?? "")) { b.setAttribute("data-go", bookHref()); b.style.cursor = "pointer"; } });
         if (!desk) {
@@ -92,7 +94,6 @@ export function SalonHydrate({ profile: p, portfolio, hours }: { profile: Public
         const all = Array.from(dsk.querySelectorAll<HTMLElement>(".btn")).find((e) => /Bütün fotolar/.test(e.textContent ?? ""));
         if (all) { all.lastChild!.textContent = `Bütün fotolar · ${photos.length}`; if (photos.length < 2) all.style.display = "none"; }
         // "Bu həftə N nəfər yazılıb": real weekBookings fills the frame's own proof chip
-        dsk.querySelectorAll<HTMLElement>(".proof").forEach((e) => { if (!/nəfər yazılıb/.test(e.textContent ?? "")) return; if (p.weekBookings) e.lastChild && (e.lastChild.textContent = `Bu həftə ${p.weekBookings} nəfər yazılıb`); else e.style.display = "none"; });
         // team
         const teamHead = Array.from(dsk.querySelectorAll(".h-sec")).find((h) => /Komanda/.test(h.textContent ?? ""));
         const team = teamHead?.nextElementSibling;
