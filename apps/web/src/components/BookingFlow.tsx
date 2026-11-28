@@ -1,6 +1,6 @@
 "use client";
 
-import { initialsFallback } from "@/lib/brandFallback";
+import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useLocale } from "next-intl";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -8,43 +8,29 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { accountApi } from "@/lib/api-account";
 import { api, ApiError, assetUrl, type BasketSlotItem, type PublicSalonProfile, type PublicService, type SalonAddon } from "@/lib/api";
 import { bookingSource } from "@/lib/bookingSource";
-import { formatWith } from "@/lib/dates";
 import { money, realCover } from "@/lib/format";
 import { cancelWindowText, fmtPrice, linePrice } from "@/lib/booking-pricing";
 import { bookingErrorText } from "@/lib/booking-errors";
 import { useSession } from "@/lib/session";
-import { esc, ic } from "@/lib/spec/h";
-import { SpecPage } from "./SpecPage";
-import d06 from "@/spec-html/W06.desktop.html";
-import m06 from "@/spec-html/W06.mobile.html";
-import d07 from "@/spec-html/W07.desktop.html";
-import m07 from "@/spec-html/W07.mobile.html";
-import d20 from "@/spec-html/W20.desktop.html";
-import d08 from "@/spec-html/W08.desktop.html";
-import m08 from "@/spec-html/W08.mobile.html";
-import d09 from "@/spec-html/W09.desktop.html";
-import m09 from "@/spec-html/W09.mobile.html";
-import d10 from "@/spec-html/W10.desktop.html";
-import m10 from "@/spec-html/W10.mobile.html";
-import d11 from "@/spec-html/W11.desktop.html";
-import m11 from "@/spec-html/W11.mobile.html";
+import { Block, BookNav, Cta, Pill, Ring, SectionHead, StepBar } from "./blocks";
+import { Icon } from "./Icon";
 
 type Step = "service" | "addons" | "time" | "review" | "done";
-const FR = { service: ["W06", d06, m06], addons: ["W07", d07, m07], time: ["W08", d08, m08], review: ["W10", d10, m10], done: ["W11", d11, m11], gate: ["W09", d09, m09], fail: ["W20", d20, d20] } as const;
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const dur = (m?: number | null) => (m ? (m >= 60 ? `${Math.floor(m / 60)} saat${m % 60 ? ` ${m % 60} dəq` : ""}` : `${m} dəq`) : "");
 const rate = (n: number) => n.toFixed(1).replace(".", ",");
-const own = (el: Element) => Array.from(el.childNodes).filter((n) => n.nodeType === 3).map((n) => n.textContent).join("").trim();
-const byText = (root: ParentNode, sel: string, text: string) => Array.from(root.querySelectorAll<HTMLElement>(sel)).find((e) => own(e) === text || (e.textContent ?? "").trim() === text);
-
-/** The salon's questions of the chosen services (review step): a multiline box each; required ones carry a star. */
-function questionsHtml(sel: PublicService[], answers: Record<string, Record<string, string>>) {
-  return sel.map((s) => `<div class="card" style="margin-top:12px;padding:14px 16px"><b style="font-size:14px">${esc(s.name)}</b>${(s.questions ?? []).map((q) => `<label style="display:block;margin-top:10px"><span class="sm" style="display:block;margin-bottom:6px">${esc(q.text)}${q.required ? ' <b style="color:#e83e63">*</b>' : ' <span class="t-m">(istəyə görə)</span>'}</span><textarea data-ans data-sid="${esc(s.id)}" data-q="${esc(q.text)}" rows="2" maxlength="1000" style="width:100%;background:transparent;font:inherit;color:inherit;border:1px solid var(--line);border-radius:12px;padding:10px 12px;outline:0;resize:vertical">${esc(answers[s.id]?.[q.text] ?? "")}</textarea><span data-qerr data-sid="${esc(s.id)}" data-q="${esc(q.text)}" class="xs" style="display:none;color:#e83e63;margin-top:4px;font-weight:700">Bu sual məcburidir.</span></label>`).join("")}</div>`).join("");
-}
+// Fixed Azerbaijani names (not Intl): the server and the browser must print the same text on hydration.
+const WD_SHORT = ["B.", "B.e.", "Ç.a.", "Ç.", "C.a.", "C.", "Ş."];
+const WD_LONG = ["bazar", "bazar ertəsi", "çərşənbə axşamı", "çərşənbə", "cümə axşamı", "cümə", "şənbə"];
+const MONTHS = ["yanvar", "fevral", "mart", "aprel", "may", "iyun", "iyul", "avqust", "sentyabr", "oktyabr", "noyabr", "dekabr"];
+const dayOf = (date: string) => new Date(`${date}T00:00:00`);
+const shortDay = (date: string) => { const d = dayOf(date); return `${WD_SHORT[d.getDay()]}, ${d.getDate()} ${MONTHS[d.getMonth()]}`; };
+const longDay = (date: string) => { const d = dayOf(date); return `${WD_LONG[d.getDay()]}, ${d.getDate()} ${MONTHS[d.getMonth()]}`; };
 
 /**
- * W06 / W08 / W10 / W11 (+ W09 gate) of the spec, rendered as the exact frame HTML; this component picks the frame for the
- * step and swaps in real data. The choice lives in the URL (?service&staff&date&time), so signing in returns to the same booking.
+ * The booking flow in the app's blocks: services (basket), add-ons, master and time, the review with the summary,
+ * the sign-in gate, the success and failure screens. Desktop keeps the basket in a sticky card on the right.
+ * The choice lives in the URL (?service&staff&date&time), so signing in returns to the same booking.
  */
 export function BookingFlow({ profile: p }: { profile: PublicSalonProfile }) {
   const router = useRouter();
@@ -108,7 +94,6 @@ export function BookingFlow({ profile: p }: { profile: PublicSalonProfile }) {
   const staffList = useMemo(() => (svc && !multi && !svc.combo ? p.staff.filter((m) => !m.serviceIds || m.serviceIds.map(String).includes(String(svc.id))) : []), [p.staff, svc, multi]);
   const staff = staffList.find((m) => String(m.id) === staffId) ?? null;
   const here = `${path}?${sp.toString()}`;
-  const [fid, fd, fm] = FR[failed && step === "review" ? "fail" : gate && step === "review" ? "gate" : step];
 
   useEffect(() => {
     if ((step !== "time" && !gate) || !svc) return;
@@ -159,229 +144,428 @@ export function BookingFlow({ profile: p }: { profile: PublicSalonProfile }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token, svc, svcs, multi, basket, adIds, date, time, staffId, p.id, note, locale, answers]);
 
-  /** Everything the frame shows that is data: swapped after each render, markup and classes untouched. */
-  useEffect(() => { // header of the booking frames: the real person, never the frame's sample
-    document.querySelectorAll<HTMLElement>("[data-spec] .hd .rt .me").forEach((me) => {
-      const b = me.querySelector("b"); const first = (name || email || "").split(/[ @]/)[0];
-      if (!token) { me.outerHTML = '<span class="btn btn-ol s" role="link" tabindex="0" data-act="go:/signin">Daxil ol</span>'; return; }
-      if (b && first) b.textContent = first; const im = me.querySelector(".ring img"); if (im && first) im.replaceWith(Object.assign(document.createElement("span"), { textContent: first.charAt(0).toUpperCase(), style: "width:34px;height:34px" }));
-    });
-  });
-  useEffect(() => {
-    const cur = !p.currency || p.currency === "AZN" ? "₼" : p.currency;
-    const price = (v?: number | null, from = false) => (v == null ? "" : `${money(v, locale)} ${cur}${from ? "-dan" : ""}`);
-    const logo = realCover(assetUrl(p.logoUrl)) ?? realCover(p.coverImageUrl);
-    const sel = (step === "service" ? picks.map((i) => p.services.find((s) => String(s.id) === i)) : slotOrder(svcs)).filter((s): s is PublicService => !!s);
-    const adSel = step === "addons" ? (addons ?? []).filter((a) => adPick.includes(String(a.id))) : chosenAdd;
-    const sumMin = sel.reduce((a, s) => a + (s.durationMinutes ?? 0), 0) + adSel.reduce((a, x) => a + (x.duration || 0), 0);
-    // This service with the master it is booked with: the slot item's own price, else that master's price, else the list price.
-    const itemOf = (sid: string) => (basket[time ?? ""] ?? []).find((i) => String(i.serviceId) === String(sid)) ?? null;
-    const stepName = (sid: string, s?: PublicService) => p.services.find((x) => String(x.id) === String(sid))?.name ?? s?.steps?.find((x) => String(x.serviceId) === String(sid))?.name ?? "";
-    /** The steps of one combo: the slot items that carry its packageId. */
-    const stepsOf = (s: PublicService) => (basket[time ?? ""] ?? []).filter((i) => i.packageId != null && String(i.packageId) === String(s.id));
-    const stepLines = (s: PublicService) => stepsOf(s).map((i) => `${stepName(i.serviceId, s)}${i.staffName ? ` · ${i.staffName}` : ""}${i.startTime ? ` · ${i.startTime}${i.endTime ? `–${i.endTime}` : ""}` : ""}`);
-    // A combo is priced by its steps when the slot gives each one a price, else by its own list price.
-    const priceOf = (s: PublicService) => {
-      if (s.combo) { const st = stepsOf(s); return st.length && st.every((i) => i.price != null) ? st.reduce((a, i) => a + (i.price ?? 0), 0) : s.price ?? null; }
-      return multi ? linePrice(p.staff, s, itemOf(s.id)?.staffId, itemOf(s.id)) : linePrice(p.staff, s, staff?.id ?? null);
-    };
-    const sumPrice = sel.reduce((a, s) => a + (priceOf(s) ?? 0), 0) + adSel.reduce((a, x) => a + (x.price || 0), 0);
-    // FROM and RANGE prices: a total over them uses the minimums and ends with "-dan".
-    const anyFrom = sel.some((s) => s.priceFrom || s.priceType === "FROM" || s.priceType === "RANGE");
-    const lineP = (s: PublicService) => fmtPrice(priceOf(s), cur, s.priceType, s.priceMax);
-    const chosen = sel[0] ?? null;
-    const names = sel.map((s) => s.name).join(" + ");
-    const itemStaff = Array.from(new Set((basket[time ?? ""] ?? []).map((i) => i.staffName).filter(Boolean))).join(", ");
-    const when = date && time ? formatWith(`${date}T${time}`, locale, { weekday: "short", day: "numeric", month: "long" }) : "";
-    const act = (el: Element | null | undefined, a: string, ok = true) => { if (!el) return; el.setAttribute("data-act", a); (el as HTMLElement).style.cursor = "pointer"; (el as HTMLElement).style.opacity = ok ? "" : ".55"; };
-    const roots = Array.from(document.querySelectorAll<HTMLElement>(`[data-spec="${fid}"]`));
-    for (const r of roots) {
-      const desk = !!r.closest(".dsk");
-      // header / back / close
-      r.querySelectorAll(".hd > div:nth-child(2) .t-m, .row.sp > div .xs.t-m, .row.sp > div > .xs").forEach((e) => { if (/Mirvari/.test(e.textContent ?? "") || /Son addım|Mirvari/.test(e.textContent ?? "")) e.textContent = p.name; });
-      r.querySelectorAll<HTMLElement>(".sm, .xs, .t-m").forEach((e) => { if (!e.children.length && /^\d+ xidmət · /.test((e.textContent ?? "").trim()) && sel.length) e.textContent = `${sel.length} xidmət · ${dur(sumMin)}`; });
-      r.querySelectorAll<HTMLElement>(".row.sp.xs > span:first-child").forEach((e) => { if (/@mail\.az/.test(e.textContent ?? "")) e.textContent = email || name ? [name, email].filter(Boolean).join(" · ") : "Daxil olmamısınız"; });
-      r.querySelectorAll(".circ").forEach((c) => { if (c.querySelector("use[href='#i-back']")) act(c, "back"); });
-      r.querySelectorAll(".btn").forEach((b) => { if ((b.textContent ?? "").trim() === "Bağla") act(b, "close"); });
-      // basket (.bsk with .li) — desktop right column
-      const bsk = r.querySelector<HTMLElement>(".bsk:not(.mbar)");
-      const total = sel.length ? fmtPrice(sumPrice, cur, null, null, anyFrom) : "";
-      if (bsk) {
-        const head = bsk.querySelector(".row.gap12"); if (head) head.innerHTML = `<img class="av" src="${esc(logo ?? "")}" alt="" style="width:44px;height:44px;border:2px solid rgba(255,255,255,.4)"><div><b>${esc(p.name)}</b><div class="xs" style="opacity:.75;font-weight:600">${esc(p.city ?? p.businessAddress ?? "")}</div></div>`;
-        bsk.querySelectorAll(".li").forEach((l) => l.remove());
-        const hr = bsk.querySelector(".hr");
-        const li = (a: string, b: string, c = "") => `<div class="li"><span>${esc(a)}${c ? `<br><small style="opacity:.7">${esc(c)}</small>` : ""}</span><b>${esc(b)}</b></div>`;
-        hr?.insertAdjacentHTML("afterend", (sel.length ? sel.map((s) => li(s.name, lineP(s), dur(s.durationMinutes))).join("") + adSel.map((a) => li(a.name, price(a.price), `+${a.duration} dəq`)).join("") : '<div class="li"><span style="opacity:.8">Xidmət seçin</span></div>') + (step !== "service" && when && time ? li(`${staff?.name ?? "İstənilən usta"} · ${when}`, time) : ""));
-        const sum = bsk.querySelectorAll(".row.sp")[0]; if (sum) sum.innerHTML = `<span class="row gap12"><span class="cnt">${sel.length + adSel.length}</span><span class="sm" style="opacity:.85;font-weight:600">${esc(dur(sumMin))}</span></span><b style="font-size:26px">${esc(total)}</b>`;
-      }
-      // mobile bottom bar
-      const mbar = r.querySelector(".mbar");
-      if (mbar) { const c = mbar.querySelector(".cnt"); if (c) c.textContent = String(sel.length + adSel.length); const xs = mbar.querySelector(".xs"); if (xs) xs.textContent = step === "time" && pickTime ? `${staff?.name ?? "İstənilən usta"} · ${when || ""} · ${pickTime}` : dur(sumMin); const b = mbar.querySelector("b"); if (b) b.textContent = total; }
-      // primary CTA
-      r.querySelectorAll(".btn").forEach((b) => {
-        const t = (b.textContent ?? "").trim();
-        if (fid === "W09") return;
-        if (t === "Davam et" || t === "Əlavəsiz davam et") { if (step === "service") act(b, "toTime", sel.length > 0); else if (step === "addons") act(b, t === "Əlavəsiz davam et" ? "skipAd" : "toTime2"); else act(b, "toReview", !!pickTime); }
-        if (t === "Rezervi təsdiqlə" || t === "…") { act(b, "confirm", !busy); b.textContent = busy ? "…" : "Rezervi təsdiqlə"; }
-      });
 
-      if (step === "service") {
-        const rows = r.querySelectorAll(".svc");
-        const box = rows[0]?.parentElement;
-        if (box) {
-          rows.forEach((x) => x.remove());
-          box.insertAdjacentHTML("beforeend", p.services.filter((s) => !activeCat || s.category === activeCat).map((s) => { const on = picks.includes(String(s.id)); return `<div class="svc" data-act="svc:${esc(String(s.id))}" style="cursor:pointer">${s.photoUrl ? `<img class="th" src="${esc(s.photoUrl)}" alt="">` : ""}<div class="tx"><b>${esc(s.name)}</b><span>${esc(dur(s.durationMinutes))}${s.description ? ` · ${esc(s.description)}` : ""}</span></div><span class="pr">${esc(fmtPrice(s.price, cur, s.priceType, s.priceMax))}</span><span class="add${on ? " on" : ""}">${ic(on ? "check" : "plus")}</span></div>`; }).join(""));
-        }
-        // "from a look" banner is a mock source: shown only when the URL says so
-        const look = Array.from(r.querySelectorAll<HTMLElement>(".row.gap12")).find((x) => /Görünüşdən gəldiniz/.test(x.textContent ?? ""));
-        if (look) {
-          look.style.display = sp.get("look") ? "" : "none";
-          const lt = sp.get("lt"), lp = sp.get("lp"); const tx = look.querySelector(".sm"); if (tx && lt) tx.textContent = `«${lt}» üçün xidmət və usta seçildi`; const li = look.querySelector("img"); if (li && lp) li.src = lp;
-        }
-        const chips = r.querySelector<HTMLElement>(".chips");
-        if (chips) chips.innerHTML = (cats.length ? cats : ["Hamısı"]).map((c) => `<span class="chip ${(activeCat ?? "Hamısı") === c ? "on" : ""}" data-act="cat:${esc(c)}" style="cursor:pointer">${esc(c)}</span>`).join("");
-        const sub = r.querySelector(".h1, .ttl")?.nextElementSibling; if (sub) sub.textContent = "Bir və ya bir neçə xidmət seçin, sonra usta və vaxta keçin.";
-      }
-      if (step === "addons") {
-        const rows = r.querySelectorAll(".svc"); const box = rows[0]?.parentElement;
-        if (box) { rows.forEach((x) => x.remove()); const ref = box.querySelector(".row.gap12, .vt"); const html = (addons ?? []).map((a) => { const on = adPick.includes(String(a.id)); return `<div class="svc" data-act="ad:${esc(String(a.id))}" style="cursor:pointer"><div class="tx"><b>${esc(a.name)}</b><span>${a.duration ? `+${a.duration} dəq` : ""}${a.description ? `${a.duration ? " · " : ""}${esc(a.description)}` : ""}</span></div><span class="pr">${esc(price(a.price))}</span><span class="add${on ? " on" : ""}">${ic(on ? "check" : "plus")}</span></div>`; }).join(""); if (ref) ref.insertAdjacentHTML("beforebegin", html); else box.insertAdjacentHTML("beforeend", html); }
-        const sub = r.querySelector(".h1, .ttl")?.nextElementSibling; if (sub) sub.textContent = `Yalnız ${p.name} salonunun təklif etdiyi əlavələr. İstəmirsinizsə, keçin.`;
-        r.querySelectorAll(".xs.t-m.b7").forEach((e) => { if (/ilə$/.test((e.textContent ?? "").trim())) e.textContent = `${svc?.name ?? ""} ilə`; });
-        r.querySelectorAll<HTMLElement>(".vt").forEach((e) => { if ((e.textContent ?? "").trim() === "Əlavəsiz davam et") act(e, "skipAd"); });
-      }
-      if (step === "time" || (fid === "W09" && desk)) {
-        const sub = r.querySelector(".h1, .ttl")?.nextElementSibling; if (sub) sub.textContent = `${names} · ${dur(sumMin)}. Yalnız həqiqətən boş olan saatlar görünür.`;
-        const kim = byText(r, "b, .h3", "Kim?");
-        const S = desk ? 70 : 50;
-        const sc = (id: string, nm: string, sub2: string, photo: string | null, on: boolean) => `<div data-act="staff:${esc(id)}" style="text-align:center;width:${S + 16}px;cursor:pointer"><div style="position:relative;display:inline-block">${id === "any" ? `<div class="ring v"><span style="width:${S}px;height:${S}px">${ic("spark")}</span></div>` : photo ? `<div class="ring ${on ? "" : "seen"}"><img src="${esc(photo)}" alt="" style="width:${S}px;height:${S}px"></div>` : `<div class="ring ${on ? "" : "seen"}"><img src="${esc(initialsFallback(nm))}" alt="" style="width:${S}px;height:${S}px"></div>`}${on ? `<span style="position:absolute;right:0;bottom:2px;width:22px;height:22px;border-radius:50%;background:var(--violet);color:#fff;display:flex;align-items:center;justify-content:center;border:2px solid var(--canvas)">${ic("check")}</span>` : ""}</div><b style="display:block;font-size:14px;margin-top:6px">${esc(nm)}</b><span class="xs t-m b7">${esc(sub2)}</span></div>`;
-        const row = kim?.nextElementSibling;
-        if (multi || svc?.combo) {
-          if (kim) kim.style.display = "none";
-          if (row) (row as HTMLElement).style.display = "none";
-          // A combo has no master to pick: the system assigns every step.
-          if (svc?.combo && kim && !r.querySelector("[data-sys]")) kim.insertAdjacentHTML("beforebegin", '<div data-sys class="sm t-m b7" style="margin:0 0 8px">Ustanı sistem seçir</div>');
-        }
-        if (row) row.innerHTML = sc("any", "İstənilən", "ən tez", null, staffId === "any") + staffList.map((m) => sc(String(m.id), m.name, m.rating != null ? `★ ${m.rating.toFixed(1).replace(".", ",")}${m.reviewCount ? ` (${m.reviewCount})` : ""}` : (m.role ?? ""), m.avatarUrl ? assetUrl(m.avatarUrl) : null, staffId === String(m.id))).join("");
-        const gun = byText(r, "b, .h3", "Hansı gün?");
-        const dayRow = gun?.parentElement?.nextElementSibling ?? (fid === "W09" ? Array.from(r.querySelectorAll<HTMLElement>(".row[style*=\"gap:8px\"]")).find((x) => /^\S+\s*\d{1,2}/.test((x.textContent ?? "").trim())) : null);
-        if (dayRow) {
-          dayRow.innerHTML = days.map((d) => { const on = iso(d) === day; return `<div data-act="day:${iso(d)}" style="flex:1;border-radius:16px;padding:10px 0;text-align:center;cursor:pointer;${on ? "background:var(--ink);color:var(--canvas)" : "background:var(--surface);box-shadow:inset 0 0 0 1px var(--line)"}"><div class="xs b7" style="opacity:.8">${esc(formatWith(d, locale, { weekday: "short" }))}</div><b style="font-size:20px">${d.getDate()}</b></div>`; }).join("");
-          let n = dayRow.nextElementSibling; while (n) { const x = n.nextElementSibling; n.remove(); n = x; }
-          if (!gun) { let m = dayRow.parentElement?.nextElementSibling; while (m && (m.classList.contains("slots") || m.matches(".sm.b7.t-m"))) { const x = m.nextElementSibling; m.remove(); m = x; } }
-          const g: [string, string[]][] = slots ? [["Səhər", slots.filter((s) => s < "12:00")], ["Gündüz", slots.filter((s) => s >= "12:00" && s < "17:00")], ["Axşam", slots.filter((s) => s >= "17:00")]] : [];
-          dayRow.insertAdjacentHTML("afterend", slots === null ? '<div class="sm t-m" style="margin-top:14px">…</div>' : slots.length === 0 ? '<div class="sm t-m b7" style="margin-top:14px">Bu gün üçün boş vaxt yoxdur. Başqa gün seçin.</div>' : g.filter(([, l]) => l.length).map(([t, l]) => `<div class="sm b7 t-m" style="margin:14px 0 0">${t}</div><div class="slots" style="margin-top:8px">${l.map((x) => `<span class="slot${x === pickTime ? " on" : ""}" data-act="slot:${x}" style="cursor:pointer">${x}</span>`).join("")}</div>`).join(""));
-        }
-      }
-      if (step === "review" || fid === "W09") {
-        const tk = r.querySelector(".tk");
-        if (tk && svc) {
-          const t1 = tk.querySelector(".top .row"); if (t1) t1.innerHTML = `<img class="av" src="${esc(logo ?? "")}" alt="" style="width:46px;height:46px"><div><b style="font-size:${desk ? 18 : 16}px">${esc(p.name)}</b><div class="sm t-m b7">${esc([p.city, p.businessAddress].filter(Boolean).join(" · "))}</div></div>`;
-          const vs = tk.querySelectorAll(".v"); if (vs[0]) vs[0].textContent = when; if (vs[1]) vs[1].textContent = time ?? "";
-          const stf = tk.querySelectorAll(".row.gap12")[1]; if (stf) stf.innerHTML = `<div class="ring"><span style="width:34px;height:34px"><b style="font-size:13px">${esc((staff?.name ?? "?").charAt(0))}</b></span></div><div><b>${esc((multi ? itemStaff : staff?.name) || "İstənilən usta")}</b><div class="xs t-m b7">Usta</div></div>`;
-          const rows = Array.from(tk.querySelectorAll<HTMLElement>(".row.sp")); const tot = rows[rows.length - 1];
-          // A combo is one heading (its price) with its steps under it, grouped by packageId.
-          // The running order of the slot, with the note when the server had to change the order ticked.
-          const note = reorder[time ?? ""] ? `<div class="xs t-m b7" style="margin:4px 0 6px">Xidmətlərin ardıcıllığı boş vaxta görə dəyişdirildi</div>` : "";
-          const lines = note + sel.map((s) => `<div class="row sp"><span>${esc(s.name)}</span><b>${esc(lineP(s))}</b></div>${s.combo ? stepLines(s).map((x) => `<div class="sm t-m b7" style="padding-left:12px;margin-top:-6px">${esc(x)}</div>`).join("") : ""}`).join("") + adSel.map((a) => `<div class="row sp"><span>${esc(a.name)}</span><b>${esc(price(a.price))}</b></div>`).join("");
-          if (tot) { rows.slice(0, -1).forEach((x) => x.remove()); tot.insertAdjacentHTML("beforebegin", lines); tot.innerHTML = `<b style="font-size:18px">Cəmi</b><b style="font-size:22px">${esc(total)}</b>`; }
-        }
-        const fld = r.querySelector<HTMLElement>("label.fld b.ph");
-        if (fld && !fld.querySelector("input")) { fld.innerHTML = `<input data-note value="" placeholder="${esc(fld.textContent ?? "")}" maxlength="300" style="width:100%;background:transparent;font:inherit;color:inherit;border:0;outline:0">`; fld.classList.remove("ph"); }
-        // Salon questions of the chosen services: built once per service set (typing keeps its focus), error labels updated each render.
-        if (fid === "W10" && tk) {
-          const withQ = svcs.filter((s) => s.questions?.length);
-          const qKey = withQ.map((s) => `${s.id}:${(s.questions ?? []).map((q) => `${q.text}${q.required ? "!" : ""}`).join("|")}`).join(";");
-          let box = r.querySelector<HTMLElement>("[data-qs]");
-          if (!withQ.length) box?.remove();
-          else if (!box || box.dataset.qs !== qKey) {
-            box?.remove();
-            tk.insertAdjacentHTML("afterend", `<div data-qs="${esc(qKey)}">${questionsHtml(withQ, answers)}</div>`);
-            box = r.querySelector<HTMLElement>("[data-qs]");
-          }
-          box?.querySelectorAll<HTMLElement>("[data-qerr]").forEach((e) => {
-            const k = `${e.dataset.sid}|${e.dataset.q}`; const bad = !!missing[k];
-            e.style.display = bad ? "block" : "none";
-            const ta = e.parentElement?.querySelector<HTMLTextAreaElement>("textarea"); if (ta) ta.style.borderColor = bad ? "#e83e63" : "var(--line)";
-          });
-        }
-        // The free-cancel rule of the salon, next to the summary (absent when the salon has none).
-        if (fid === "W10" && tk) {
-          const cw = cancelWindowText(p.cancellationWindowHours);
-          const cwEl = r.querySelector<HTMLElement>("[data-cwin]");
-          if (cw && !cwEl) tk.insertAdjacentHTML("afterend", `<div data-cwin class="sm" style="margin-top:10px;font-weight:700">${esc(cw)}</div>`);
-          if (!cw) cwEl?.remove();
-        }
-        const you = r.querySelector(".card .row.gap12 > div:last-child"); if (you && !token) you.innerHTML = `<b>Daxil olmamısınız</b><div class="sm t-m">Rezervi təsdiqləmək üçün daxil olun</div>`; else if (you && (name || email)) you.innerHTML = `<b>${esc(name || email || "")}</b>${name ? `<div class="sm t-m">${esc(email ?? "")}</div>` : ""}`;
-        if (err) { const c = r.querySelector(".btn-v.w"); if (c && !r.querySelector("[data-err]")) c.insertAdjacentHTML("afterend", `<div data-err class="xs" style="color:#e83e63;margin-top:8px;font-weight:700">${esc(err)}</div>`); }
-      }
-      if (fid === "W20") {
-        const card = r.querySelector<HTMLElement>(".card.row.gap12");
-        if (card) { const im = card.querySelector("img"); if (im && logo) im.src = logo; const bb = card.querySelector("b"); if (bb) bb.textContent = `${names} · ${total}`; const sm = card.querySelector(".sm"); if (sm) sm.textContent = [multi ? itemStaff : staff?.name, when && time ? `${when}, ${time}` : ""].filter(Boolean).join(" · "); }
-        r.querySelectorAll<HTMLElement>(".xs.t-m.b7").forEach((e) => { if (/^Kod:/.test((e.textContent ?? "").trim())) e.style.display = "none"; });
-        r.querySelectorAll<HTMLElement>(".btn").forEach((b) => { const t = (b.textContent ?? "").trim(); if (t === "Yenidən cəhd et") act(b, "retry"); if (t === "Salona zəng et") { if (p.phone) act(b, `call:${p.phone}`); else b.style.display = "none"; } });
-      }
-      if (fid === "W09") {
-        r.querySelectorAll<HTMLElement>(".card.row.gap12").forEach((card) => { const im = card.querySelector("img"); if (im && logo) im.src = logo; const bb = card.querySelector("b"); if (bb) bb.textContent = `${names} · ${total}`; const sm = card.querySelector(".sm"); if (sm) sm.textContent = [multi ? itemStaff : staff?.name, when && time ? `${when}, ${time}` : ""].filter(Boolean).join(" · "); });
-        const b = r.querySelector<HTMLElement>(".mdl label.fld b, .sheet label.fld b");
-        if (b && !b.querySelector("input")) b.innerHTML = `<input data-mail type="email" autocomplete="email" value="${esc(mail)}" placeholder="name@mail.com" style="width:100%;background:transparent;font:inherit;color:inherit;border:0;outline:0">`;
-        r.querySelectorAll(".mdl .btn, .sheet .btn").forEach((x) => { const t = (x.textContent ?? "").trim(); if (t === "Davam et") act(x, "signin"); if (t === "Hesab yarat") act(x, "signup"); });
-        r.querySelectorAll(".scrim").forEach((x) => act(x, "closegate"));
-      }
-      if (step === "done") {
-        const ttl = r.querySelector<HTMLElement>(".d1, .ttl"); const lead = ttl?.nextElementSibling;
-        if (ttl && pending) ttl.textContent = "Sorğunuz göndərildi";
-        if (lead && svc) lead.innerHTML = pending ? "Salon təsdiqləyən kimi xəbər verəcəyik" : `${esc(names)} · ${esc(p.name)}<br>${esc(formatWith(`${date}T${time}`, locale, { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }))}`;
-        // Lines of the visit: a combo under its own name, its steps listed below it.
-        const groupedLines = sel.map((s) => [s.name, ...(s.combo ? stepLines(s) : [])].join(" · ")).map((x) => esc(x)).join("<br>");
-        const card = r.querySelector(".card"); const ln = card?.querySelector(".row.gap12"); if (ln && svc) ln.innerHTML = `<img class="av" src="${esc(logo ?? "")}" alt="" style="width:40px;height:40px"><div><b>${esc(p.name)}</b><div class="xs t-m b7">${groupedLines} · ${esc(total)}, salonda</div></div>`;
-        r.querySelectorAll(".btn").forEach((b) => { const t = (b.textContent ?? "").trim(); if (t === "Rezervlərimə bax") act(b, "go:/bookings"); if (t === "Kəşfə qayıt") act(b, "go:/"); });
-        r.querySelectorAll<HTMLElement>(".xs.b7").forEach((x) => { const t = (x.textContent ?? "").trim(); const c = x.previousElementSibling?.parentElement; if (!c) return; if (t === "Təqvimə əlavə et") act(c, "ics"); if (t === "Yol tarifi") act(c, "route"); if (t === "Dosta göndər") act(c, "share"); });
-        r.querySelectorAll<HTMLElement>(".tg").forEach((x) => act(x, "tg"));
-      }
+  // ---- view data (these values used to be painted into the frame) ----
+  const cur = !p.currency || p.currency === "AZN" ? "₼" : p.currency;
+  const logo = realCover(assetUrl(p.logoUrl)) ?? realCover(p.coverImageUrl);
+  const priceFmt = (v?: number | null, from = false) => (v == null ? "" : `${money(v, locale)} ${cur}${from ? "-dan" : ""}`);
+  const sel = (step === "service" ? picks.map((i) => p.services.find((s) => String(s.id) === i)) : slotOrder(svcs)).filter((s): s is PublicService => !!s);
+  const adSel = step === "addons" ? (addons ?? []).filter((a) => adPick.includes(String(a.id))) : chosenAdd;
+  const sumMin = sel.reduce((a, s) => a + (s.durationMinutes ?? 0), 0) + adSel.reduce((a, x) => a + (x.duration || 0), 0);
+  // This service with the master it is booked with: the slot item's own price, else that master's price, else the list price.
+  const itemOf = (sid: string) => (basket[time ?? ""] ?? []).find((i) => String(i.serviceId) === String(sid)) ?? null;
+  const stepName = (sid: string, s?: PublicService) => p.services.find((x) => String(x.id) === String(sid))?.name ?? s?.steps?.find((x) => String(x.serviceId) === String(sid))?.name ?? "";
+  /** The steps of one combo: the slot items that carry its packageId. */
+  const stepsOf = (s: PublicService) => (basket[time ?? ""] ?? []).filter((i) => i.packageId != null && String(i.packageId) === String(s.id));
+  const stepLines = (s: PublicService) => stepsOf(s).map((i) => `${stepName(i.serviceId, s)}${i.staffName ? ` · ${i.staffName}` : ""}${i.startTime ? ` · ${i.startTime}${i.endTime ? `–${i.endTime}` : ""}` : ""}`);
+  // A combo is priced by its steps when the slot gives each one a price, else by its own list price.
+  const priceOf = (s: PublicService) => {
+    if (s.combo) { const st = stepsOf(s); return st.length && st.every((i) => i.price != null) ? st.reduce((a, i) => a + (i.price ?? 0), 0) : s.price ?? null; }
+    return multi ? linePrice(p.staff, s, itemOf(s.id)?.staffId, itemOf(s.id)) : linePrice(p.staff, s, staff?.id ?? null);
+  };
+  const sumPrice = sel.reduce((a, s) => a + (priceOf(s) ?? 0), 0) + adSel.reduce((a, x) => a + (x.price || 0), 0);
+  // FROM and RANGE prices: a total over them uses the minimums and ends with "-dan".
+  const anyFrom = sel.some((s) => s.priceFrom || s.priceType === "FROM" || s.priceType === "RANGE");
+  const lineP = (s: PublicService) => fmtPrice(priceOf(s), cur, s.priceType, s.priceMax);
+  const total = sel.length ? fmtPrice(sumPrice, cur, null, null, anyFrom) : "";
+  const names = sel.map((s) => s.name).join(" + ");
+  const itemStaff = Array.from(new Set((basket[time ?? ""] ?? []).map((i) => i.staffName).filter(Boolean))).join(", ");
+  const when = date && time ? shortDay(date) : "";
+  const staffName = multi ? itemStaff : staff?.name;
+  const activeCatName = cats.length ? activeCat : null;
+  const serviceCats = cats.length ? cats : ["Hamısı"];
+  const groups: [string, string[]][] = slots ? [["Səhər", slots.filter((s) => s < "12:00")], ["Gündüz", slots.filter((s) => s >= "12:00" && s < "17:00")], ["Axşam", slots.filter((s) => s >= "17:00")]] : [];
+  const [remind, setRemind] = useState(true);
+  const salonHref = `/salon/${p.slug ?? p.id}`;
+  const isGate = gate && step === "review";
+  const isFail = failed && step === "review";
+  const screen: "service" | "addons" | "time" | "review" | "gate" | "fail" | "done" = isFail ? "fail" : isGate ? "gate" : step;
+
+  const setAns = (sid: string, q: string, v: string) => {
+    setAnswers((a) => ({ ...a, [sid]: { ...(a[sid] ?? {}), [q]: v } }));
+    setMissing((m) => (m[`${sid}|${q}`] ? { ...m, [`${sid}|${q}`]: false } : m));
+  };
+
+  /** Every tap in the flow: the same moves the frame's buttons made. */
+  const act = (a: string, v = "") => {
+    switch (a) {
+      case "cat": setCatSel(v); break;
+      case "svc": setPicks((x) => (x.includes(v) ? x.filter((i) => i !== v) : [...x, v])); break;
+      case "ad": setAdPick((x) => (x.includes(v) ? x.filter((i) => i !== v) : [...x, v])); break;
+      case "toTime": if (picks.length) set({ service: picks.join(","), staff: null, date: null, time: null, ad: null }); break;
+      case "toTime2": set({ ad: adPick.join(",") || "-" }); break;
+      case "skipAd": setAdPick([]); set({ ad: "-" }); break;
+      case "staff": set({ staff: v, time: null }); setPickTime(null); break;
+      case "day": set({ date: v, time: null }); setPickTime(null); break;
+      case "slot": setPickTime(v); break;
+      case "toReview": if (pickTime) set({ date: day, time: pickTime }); break;
+      case "confirm": void confirm(); break;
+      case "back":
+        if (step === "review") set({ time: null });
+        else if (step === "time") { if (!multi && addons?.length) set({ ad: null, staff: null, date: null, time: null }); else set({ service: null, ad: null, staff: null, date: null, time: null }); }
+        else if (step === "addons") set({ service: null, ad: null });
+        else router.push(salonHref);
+        break;
+      case "closegate": setGate(false); break;
+      case "retry": setFailed(false); void confirm(); break;
+      case "signin": case "signup":
+        router.push(`/signin?next=${encodeURIComponent(here)}${a === "signup" ? "&mode=up" : ""}${mail ? `&email=${encodeURIComponent(mail)}` : ""}`);
+        break;
+      case "ics": if (token && done && !multi && !svc?.combo) void accountApi.downloadIcs(token, done).catch(() => undefined); else router.push("/bookings"); break;
+      case "route": window.open(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${p.name} ${(p as { address?: string | null }).address ?? ""}`.trim())}`, "_blank", "noopener"); break;
+      case "share": { const u = `${location.origin}/salon/${p.slug ?? p.id}`; if (navigator.share) void navigator.share({ url: u, title: p.name }).catch(() => undefined); else void navigator.clipboard?.writeText(u); break; }
+      default: break;
     }
-  });
+  };
 
-  useEffect(() => {
-    const click = (e: Event) => {
-      const el = (e.target as Element | null)?.closest<HTMLElement>("[data-act]");
-      if (!el) return;
-      const [a, v] = [el.dataset.act!.split(":")[0], el.dataset.act!.slice(el.dataset.act!.indexOf(":") + 1)];
-      if (a === "cat") setCatSel(v);
-      else if (a === "svc") setPicks((x) => (x.includes(v) ? x.filter((i) => i !== v) : [...x, v]));
-      else if (a === "ad") setAdPick((x) => (x.includes(v) ? x.filter((i) => i !== v) : [...x, v]));
-      else if (a === "toTime") { if (picks.length) set({ service: picks.join(","), staff: null, date: null, time: null, ad: null }); }
-      else if (a === "toTime2") set({ ad: adPick.join(",") || "-" });
-      else if (a === "skipAd") { setAdPick([]); set({ ad: "-" }); }
-      else if (a === "staff") { set({ staff: v, time: null }); setPickTime(null); }
-      else if (a === "day") { set({ date: v, time: null }); setPickTime(null); }
-      else if (a === "slot") setPickTime(v);
-      else if (a === "toReview") { if (pickTime) set({ date: day, time: pickTime }); }
-      else if (a === "confirm") void confirm();
-      else if (a === "back") { if (step === "review") set({ time: null }); else if (step === "time") { if (!multi && addons?.length) set({ ad: null, staff: null, date: null, time: null }); else set({ service: null, ad: null, staff: null, date: null, time: null }); } else if (step === "addons") set({ service: null, ad: null }); else router.push(`/salon/${p.slug ?? p.id}`); }
-      else if (a === "close") router.push(`/salon/${p.slug ?? p.id}`);
-      else if (a === "closegate") setGate(false);
-      else if (a === "retry") { setFailed(false); void confirm(); }
-      else if (a === "call") window.location.href = `tel:${v}`;
-      else if (a === "signin" || a === "signup") { const m = (document.querySelector("[data-mail]") as HTMLInputElement | null)?.value ?? mail; router.push(`/signin?next=${encodeURIComponent(here)}${a === "signup" ? "&mode=up" : ""}${m ? `&email=${encodeURIComponent(m)}` : ""}`); }
-      else if (a === "go") router.push(v);
-      else if (a === "ics") { if (token && done && !multi && !svc?.combo) void accountApi.downloadIcs(token, done).catch(() => undefined); else router.push("/bookings"); }
-      else if (a === "route") window.open(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${p.name} ${(p as { address?: string | null }).address ?? ""}`.trim())}`, "_blank", "noopener");
-      else if (a === "share") { const u = `${location.origin}/salon/${p.slug ?? p.id}`; if (navigator.share) void navigator.share({ url: u, title: p.name }).catch(() => undefined); else void navigator.clipboard?.writeText(u); }
-      else if (a === "tg") { const el = e.target as Element; const t = el.closest(".tg"); t?.classList.toggle("off"); }
-    };
-    const input = (e: Event) => {
-      const t = e.target as HTMLInputElement;
-      if (t.matches?.("[data-note]")) setNote(t.value);
-      if (t.matches?.("[data-mail]")) setMail(t.value);
-      if (t.matches?.("[data-ans]")) {
-        const sid = t.dataset.sid ?? "", q = t.dataset.q ?? "";
-        setAnswers((a) => ({ ...a, [sid]: { ...(a[sid] ?? {}), [q]: t.value } }));
-        setMissing((m) => (m[`${sid}|${q}`] ? { ...m, [`${sid}|${q}`]: false } : m));
-      }
-    };
-    document.addEventListener("click", click); document.addEventListener("input", input);
-    return () => { document.removeEventListener("click", click); document.removeEventListener("input", input); };
-  }, [failed, picks, adPick, multi, addons, pickTime, day, step, set, confirm, router, p.slug, p.id, here, mail, svc]);
+  const busyLabel = busy ? "…" : "Rezervi təsdiqlə";
+  /** The one primary action of the step (bar on phone, card on desktop). */
+  const primary: { label: string; disabled: boolean; onClick: () => void } | null =
+    screen === "service" ? { label: "Davam et", disabled: sel.length === 0, onClick: () => act("toTime") }
+    : screen === "addons" ? { label: "Davam et", disabled: false, onClick: () => act("toTime2") }
+    : screen === "time" ? { label: "Davam et", disabled: !pickTime, onClick: () => act("toReview") }
+    : screen === "review" ? { label: busyLabel, disabled: busy, onClick: () => act("confirm") }
+    : null;
 
-  return <SpecPage plain key={`${fid}`} id={fid} desktop={fd} mobile={fm} />;
+  const timeLine = screen === "time" && pickTime ? `${staff?.name ?? "İstənilən usta"} · ${when} · ${pickTime}` : dur(sumMin);
+  const summaryCard = (
+    <Block className="overflow-hidden shadow-card">
+      <div className="flex items-center gap-3 bg-ink p-4 text-canvas">
+        <Ring src={logo} name={p.name} size={44} />
+        <div className="min-w-0">
+          <p className="truncate font-extrabold leading-tight">{p.name}</p>
+          <p className="truncate text-[12.5px] opacity-75">{p.city ?? p.businessAddress ?? ""}</p>
+        </div>
+      </div>
+      <div className="space-y-2.5 p-5">
+        {sel.length === 0 && adSel.length === 0 && <p className="text-[14px] text-muted">Xidmət seçin</p>}
+        {sel.map((s) => (
+          <div key={s.id} className="flex justify-between gap-3 text-[14px]">
+            <div className="min-w-0"><p className="font-bold leading-snug">{s.name}</p><p className="text-[12.5px] text-muted">{dur(s.durationMinutes)}</p></div>
+            <b className="shrink-0">{lineP(s)}</b>
+          </div>
+        ))}
+        {adSel.map((a) => (
+          <div key={a.id} className="flex justify-between gap-3 text-[14px]"><span>{a.name} <span className="text-muted">+{a.duration} dəq</span></span><b className="shrink-0">{priceFmt(a.price)}</b></div>
+        ))}
+        {screen !== "service" && screen !== "addons" && when && time && (
+          <div className="flex justify-between gap-3 border-t border-line pt-2.5 text-[13.5px]"><span className="text-muted">{`${staff?.name ?? "İstənilən usta"} · ${when}`}</span><b>{time}</b></div>
+        )}
+      </div>
+      <div className="flex items-end justify-between border-t border-line p-5">
+        <div><p className="text-[12.5px] text-muted">{sel.length + adSel.length} xidmət · {dur(sumMin)}</p><p className="text-[22px] font-extrabold">{total || "—"}</p></div>
+      </div>
+      {primary && (
+        <div className="px-5 pb-5">
+          <Cta onClick={primary.onClick} disabled={primary.disabled} className="w-full">{primary.label}</Cta>
+        </div>
+      )}
+    </Block>
+  );
+
+  const bar = primary && (screen === "service" ? sel.length > 0 : true);
+  const barDark = screen === "service";
+
+  // ---- content of each screen ----
+  const serviceScreen = (
+    <>
+      <BookNav title="Xidmətlər" sub={p.name} onBack={() => act("back")} />
+      <StepBar done={1} />
+      <p className="-mt-2 text-[14px] leading-relaxed text-muted">Bir və ya bir neçə xidmət seçin, sonra usta və vaxta keçin.</p>
+      {sp.has("look") && (
+        <div className="flex items-center gap-3 rounded-[20px] bg-vsoft p-3">
+          {sp.get("lp") && <img src={sp.get("lp") ?? ""} alt="" className="h-12 w-[42px] rounded-[12px] object-cover" />}
+          <div className="min-w-0 flex-1">
+            <p className="text-[14.5px] font-bold">Görünüşdən gəldiniz</p>
+            <p className="text-[13px] leading-snug text-muted">{sp.get("lt") ? `«${sp.get("lt")}» üçün xidmət və usta seçildi` : "Xidmət və usta seçildi"}</p>
+          </div>
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-surface text-violet"><Icon n="check" s={16} /></span>
+        </div>
+      )}
+      <div className="no-bar -mx-4 flex gap-2 overflow-x-auto px-4 md:mx-0 md:px-0">
+        {serviceCats.map((c) => <Pill key={c} on={(activeCatName ?? "Hamısı") === c} onClick={() => act("cat", c)}>{c}</Pill>)}
+      </div>
+      <ul className="space-y-2.5">
+        {p.services.filter((s) => !activeCat || s.category === activeCat).map((s) => {
+          const on = picks.includes(String(s.id));
+          return (
+            <li key={s.id}>
+              <button type="button" onClick={() => act("svc", String(s.id))} aria-pressed={on}
+                className={`flex w-full items-center gap-3 rounded-[20px] border bg-surface p-3 text-left transition ${on ? "border-violet ring-1 ring-violet" : "border-line hover:bg-fill"}`}>
+                {s.photoUrl && <img src={s.photoUrl} alt="" loading="lazy" className="h-[52px] w-[52px] shrink-0 rounded-[14px] object-cover" />}
+                <span className="min-w-0 flex-1">
+                  <span className="block font-extrabold leading-tight">{s.name}</span>
+                  <span className="mt-0.5 block text-[13px] text-muted">{dur(s.durationMinutes)}{s.description ? ` · ${s.description}` : ""}</span>
+                </span>
+                <span className="shrink-0 text-right text-[15px] font-extrabold">{fmtPrice(s.price, cur, s.priceType, s.priceMax)}</span>
+                <span aria-hidden className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${on ? "bg-violet text-white" : "border border-line text-ink"}`}><Icon n={on ? "check" : "plus"} s={16} /></span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </>
+  );
+
+  const addonsScreen = (
+    <>
+      <BookNav title="Əlavələr" sub={p.name} onBack={() => act("back")} />
+      <StepBar done={1} />
+      <p className="-mt-2 text-[14px] leading-relaxed text-muted">{`Yalnız ${p.name} salonunun təklif etdiyi əlavələr. İstəmirsinizsə, keçin.`}</p>
+      <p className="text-[13px] font-bold text-muted">{`${svc?.name ?? ""} ilə`}</p>
+      <ul className="space-y-2.5">
+        {(addons ?? []).map((a) => {
+          const on = adPick.includes(String(a.id));
+          return (
+            <li key={a.id}>
+              <button type="button" onClick={() => act("ad", String(a.id))} aria-pressed={on}
+                className={`flex w-full items-center gap-3 rounded-[20px] border bg-surface p-3.5 text-left transition ${on ? "border-violet ring-1 ring-violet" : "border-line hover:bg-fill"}`}>
+                <span className="min-w-0 flex-1">
+                  <span className="block font-extrabold leading-tight">{a.name}</span>
+                  <span className="mt-0.5 block text-[13px] text-muted">{a.duration ? `+${a.duration} dəq` : ""}{a.description ? `${a.duration ? " · " : ""}${a.description}` : ""}</span>
+                </span>
+                <span className="shrink-0 text-[15px] font-extrabold">{priceFmt(a.price)}</span>
+                <span aria-hidden className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${on ? "bg-violet text-white" : "border border-line text-ink"}`}><Icon n={on ? "check" : "plus"} s={16} /></span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      <button type="button" onClick={() => act("skipAd")} className="h-11 w-full rounded-full border border-line bg-surface text-[15px] font-bold text-ink">Əlavəsiz davam et</button>
+    </>
+  );
+
+  const staffChoices = [
+    { id: "any", name: "İstənilən", sub: "ən tez", src: null as string | null, on: staffId === "any" },
+    ...staffList.map((m) => ({ id: String(m.id), name: m.name, sub: m.rating != null ? `★ ${rate(m.rating)}${m.reviewCount ? ` (${m.reviewCount})` : ""}` : (m.role ?? ""), src: m.avatarUrl ? assetUrl(m.avatarUrl) : null, on: staffId === String(m.id) })),
+  ];
+  const timeScreen = (
+    <>
+      <BookNav title="Usta və vaxt" onBack={() => act("back")} />
+      <StepBar done={2} />
+      <p className="-mt-2 text-[14px] leading-relaxed text-muted">{`${names} · ${dur(sumMin)}. Yalnız həqiqətən boş olan saatlar görünür.`}</p>
+      {!(multi || svc?.combo) && (
+        <>
+          <SectionHead title="Kim?" />
+          <div className="no-bar -mx-4 flex gap-4 overflow-x-auto px-4 md:mx-0 md:px-0">
+            {staffChoices.map((x) => (
+              <button key={x.id} type="button" onClick={() => act("staff", x.id)} aria-pressed={x.on} className="w-[78px] shrink-0 text-center">
+                <span className="relative inline-block">
+                  {x.id === "any" ? <span className="flex h-[70px] w-[70px] items-center justify-center rounded-full bg-vsoft text-violet"><Icon n="spark" s={24} /></span> : <Ring src={x.src} name={x.name} size={70} seen={!x.on} />}
+                  {x.on && <span className="absolute -bottom-0.5 -right-0.5 flex h-6 w-6 items-center justify-center rounded-full border-2 border-canvas bg-violet text-white"><Icon n="check" s={12} /></span>}
+                </span>
+                <span className="mt-2 block truncate text-[13.5px] font-bold">{x.name}</span>
+                <span className="block truncate text-[12px] text-muted">{x.sub}</span>
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+      {svc?.combo && <p className="flex items-center gap-2 rounded-[16px] bg-vsoft p-3 text-[13.5px] font-bold text-ink"><Icon n="spark" s={18} className="text-violet" />Ustanı sistem seçir</p>}
+
+      <SectionHead title="Hansı gün?" />
+      <div className="flex gap-1.5">
+        {days.map((d) => {
+          const on = iso(d) === day;
+          return (
+            <button key={iso(d)} type="button" onClick={() => act("day", iso(d))} aria-pressed={on}
+              className={`flex flex-1 flex-col items-center rounded-[16px] py-2.5 ${on ? "bg-ink text-canvas" : "border border-line bg-surface"}`}>
+              <span className={`text-[11px] font-bold ${on ? "opacity-80" : "text-muted"}`}>{WD_SHORT[d.getDay()]}</span>
+              <span className="text-[17px] font-extrabold">{d.getDate()}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {slots === null ? (
+        <div className="mt-4 grid grid-cols-4 gap-2">{Array.from({ length: 8 }, (_, i) => <span key={i} className="h-11 animate-pulse rounded-[14px] bg-fill" />)}</div>
+      ) : slots.length === 0 ? (
+        <p className="mt-4 text-[14px] text-muted">Bu gün üçün boş vaxt yoxdur. Başqa gün seçin.</p>
+      ) : groups.filter(([, l]) => l.length).map(([label, list]) => (
+        <div key={label} className="mt-4">
+          <p className="mb-2 text-[13px] font-bold text-muted">{label}</p>
+          <div className="grid grid-cols-4 gap-2">
+            {list.map((x) => (
+              <button key={x} type="button" onClick={() => act("slot", x)} aria-pressed={x === pickTime}
+                className={`h-11 rounded-[14px] text-[15px] font-bold transition ${x === pickTime ? "bg-violet text-white shadow-cta" : "border border-line bg-surface text-ink hover:bg-fill"}`}>{x}</button>
+            ))}
+          </div>
+        </div>
+      ))}
+    </>
+  );
+
+  const reviewScreen = (
+    <>
+      <BookNav title="Son addım" sub={p.name} onBack={() => act("back")} />
+      <StepBar done={3} />
+      <Block className="overflow-hidden">
+        <div className="flex items-center gap-3 p-4">
+          <Ring src={logo} name={p.name} size={46} />
+          <div className="min-w-0">
+            <p className="truncate font-extrabold">{p.name}</p>
+            <p className="truncate text-[12.5px] text-muted">{[p.city, p.businessAddress].filter(Boolean).join(" · ")}</p>
+          </div>
+        </div>
+        <div className="grid grid-cols-2 gap-3 border-t border-line p-4 text-[14px]">
+          <div><p className="text-[11.5px] font-bold uppercase tracking-wider text-muted">Gün</p><p className="font-bold">{when}</p></div>
+          <div><p className="text-[11.5px] font-bold uppercase tracking-wider text-muted">Saat</p><p className="font-bold">{time}</p></div>
+          <div className="col-span-2 flex items-center gap-3">
+            <Ring src={null} name={staffName || "İstənilən usta"} size={40} />
+            <div><p className="font-bold">{staffName || "İstənilən usta"}</p><p className="text-[12.5px] text-muted">Usta</p></div>
+          </div>
+        </div>
+        <div className="space-y-2 border-t border-line p-4 text-[14px]">
+          {reorder[time ?? ""] && <p className="text-[12.5px] text-muted">Xidmətlərin ardıcıllığı boş vaxta görə dəyişdirildi</p>}
+          {sel.map((s) => (
+            <div key={s.id}>
+              <div className="flex justify-between gap-3"><span className="font-semibold">{s.name}</span><b className="shrink-0">{lineP(s)}</b></div>
+              {s.combo && stepLines(s).map((x, i) => <p key={i} className="pl-3 text-[12.5px] text-muted">{x}</p>)}
+            </div>
+          ))}
+          {adSel.map((a) => <div key={a.id} className="flex justify-between gap-3"><span className="font-semibold">{a.name}</span><b className="shrink-0">{priceFmt(a.price)}</b></div>)}
+          <div className="flex justify-between border-t border-line pt-3 text-[17px]"><b>Cəmi</b><b>{total}</b></div>
+        </div>
+        <div className="space-y-1 bg-oksoft p-4 text-[13px] font-semibold text-ok">
+          <p>Ödəniş salonda, xidmətdən sonra.</p>
+          <p className="font-medium">Saytda heç nə ödəmirsiniz.</p>
+          {cancelWindowText(p.cancellationWindowHours) && <p className="pt-1 font-bold">{cancelWindowText(p.cancellationWindowHours)}</p>}
+        </div>
+      </Block>
+
+      {sel.filter((s) => s.questions?.length).map((s) => (
+        <Block key={s.id} className="space-y-4 p-4">
+          <p className="font-extrabold leading-snug">{s.name}</p>
+          {(s.questions ?? []).map((q) => {
+            const bad = !!missing[`${s.id}|${q.text}`];
+            return (
+              <label key={q.text} className="block space-y-1.5">
+                <span className="block text-[13.5px] leading-snug">{q.text}{q.required ? <span className="text-gink"> *</span> : <span className="text-muted"> (istəyə görə)</span>}</span>
+                <textarea value={answers[s.id]?.[q.text] ?? ""} onChange={(e) => setAns(String(s.id), q.text, e.target.value)} rows={2} maxLength={1000}
+                  className={`w-full resize-y rounded-[14px] border bg-canvas px-3.5 py-2.5 text-[14px] outline-none ${bad ? "border-gink" : "border-line"}`} />
+                {bad && <span role="alert" className="block text-[12.5px] font-bold text-gink">Bu sual məcburidir.</span>}
+              </label>
+            );
+          })}
+        </Block>
+      ))}
+
+      <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} placeholder="Salona qeyd (istəyə görə)" aria-label="Salona qeyd"
+        className="w-full rounded-[16px] border border-line bg-surface px-4 py-3.5 text-[14px] outline-none" />
+      <div className="rounded-[16px] bg-surface px-4 py-3 text-[14px]">
+        {token ? (
+          <><p className="font-bold">{name || email || ""}</p>{name && email && <p className="text-[12.5px] text-muted">{email}</p>}</>
+        ) : (
+          <><p className="font-bold">Daxil olmamısınız</p><p className="text-[12.5px] text-muted">Rezervi təsdiqləmək üçün daxil olun</p></>
+        )}
+      </div>
+      {err && <p role="alert" className="text-[13.5px] font-bold text-gink">{err}</p>}
+    </>
+  );
+
+  const gateScreen = (
+    <>
+      <BookNav title="Təsdiq" sub={p.name} onBack={() => act("back")} />
+      <Block className="relative flex items-center gap-3 p-3">
+        <Ring src={logo} name={staffName || p.name} size={52} />
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-[14px] font-bold">{`${names} · ${total}`}</p>
+          <p className="text-[12px] leading-snug text-muted">{`${staffName || "İstənilən usta"} · ${when}${time ? `, ${time}` : ""}`}</p>
+        </div>
+        <span className="absolute -top-2.5 right-3 flex h-6 items-center gap-1 rounded-full bg-[#1f9d5c] px-2.5 text-[11.5px] font-bold text-white"><Icon n="check" s={12} />Yadda saxlandı</span>
+      </Block>
+      <h2 className="text-[24px] font-extrabold leading-snug tracking-tight">Rezervi tamamlamaq üçün hesabınıza daxil olun</h2>
+      <p className="text-[14px] leading-relaxed text-muted">Seçiminiz yadda qalır: daxil olduqdan və ya hesab yaratdıqdan sonra elə bu addıma qayıdırsınız.</p>
+      <label className="block space-y-1.5">
+        <span className="text-[13px] font-bold text-muted">E-poçt</span>
+        <input type="email" autoComplete="email" value={mail} onChange={(e) => setMail(e.target.value)} placeholder="name@mail.com"
+          className="h-12 w-full rounded-[16px] border border-line bg-surface px-4 text-[15px] outline-none" />
+      </label>
+      <Cta onClick={() => act("signin")} className="w-full">Davam et</Cta>
+      <button type="button" onClick={() => act("signup")} className="h-12 w-full rounded-full border border-line bg-surface text-[15px] font-bold text-ink">Hesab yarat</button>
+      <p className="text-center text-[12.5px] leading-relaxed text-muted">Davam etməklə <Link href="/legal" className="font-bold text-vtext">İstifadə şərtləri</Link> və <Link href="/legal" className="font-bold text-vtext">Məxfilik siyasəti</Link> ilə razılaşırsınız.</p>
+    </>
+  );
+
+  const failScreen = (
+    <>
+      <BookNav title="Təsdiq" sub={p.name} onBack={() => act("back")} />
+      <div className="pt-2 text-center">
+        <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-gsoft text-gink"><Icon n="plus" s={36} className="rotate-45" /></div>
+        <h2 className="mt-4 text-[26px] font-extrabold tracking-tight">Rezerv göndərilmədi</h2>
+        <p className="mx-auto mt-2 max-w-sm text-[14.5px] leading-relaxed text-muted">Bağlantı yarımçıq kəsildi. Seçimləriniz itməyib — eyni saat hələ sizin üçün seçilidir.</p>
+      </div>
+      <Block className="flex items-center gap-3 p-4">
+        <Ring src={logo} name={staffName || p.name} size={46} />
+        <div className="min-w-0"><p className="truncate font-bold">{`${names} · ${total}`}</p><p className="text-[12.5px] text-muted">{`${staffName || "İstənilən usta"} · ${when}, ${time}`}</p></div>
+      </Block>
+      <Cta onClick={() => act("retry")} className="w-full">Yenidən cəhd et</Cta>
+      {p.phone && <a href={`tel:${p.phone}`} className="flex h-12 w-full items-center justify-center rounded-full border border-line bg-surface text-[15px] font-bold text-ink">Salona zəng et</a>}
+    </>
+  );
+
+  const groupedLines = sel.map((s) => [s.name, ...(s.combo ? stepLines(s) : [])].join(" · ")).join(" · ");
+  const doneScreen = (
+    <>
+      <div className="pt-4 text-center md:pt-8">
+        <div className={`mx-auto flex h-20 w-20 items-center justify-center rounded-full ${pending ? "bg-vsoft text-vtext" : "bg-oksoft text-ok"}`}><Icon n={pending ? "clock" : "check"} s={36} /></div>
+        <h1 className="mt-4 text-[30px] font-extrabold tracking-tight">{pending ? "Sorğunuz göndərildi" : "Yazıldınız!"}</h1>
+        <p className="mx-auto mt-2 max-w-sm text-[15px] leading-relaxed text-muted">
+          {pending ? "Salon təsdiqləyən kimi xəbər verəcəyik" : <>{names} · {p.name}<br />{time && date ? `${longDay(date)}, ${time}` : ""}</>}
+        </p>
+      </div>
+      <Block className="flex items-center gap-3 p-4">
+        <Ring src={logo} name={p.name} size={44} />
+        <div className="min-w-0"><p className="font-bold">{p.name}</p><p className="text-[12.5px] text-muted">{`${groupedLines} · ${total}, salonda`}</p></div>
+      </Block>
+      <div className="grid grid-cols-3 gap-2">
+        {[{ l: "Təqvimə əlavə et", i: "clock", a: "ics" }, { l: "Yol tarifi", i: "route", a: "route" }, { l: "Dosta göndər", i: "share", a: "share" }].map((x) => (
+          <button key={x.a} type="button" onClick={() => act(x.a)} className="flex flex-col items-center gap-2 rounded-[18px] border border-line bg-surface p-3 text-center text-[12.5px] font-bold">
+            <span className="flex h-10 w-10 items-center justify-center rounded-full bg-vsoft text-vtext"><Icon n={x.i} s={18} /></span>{x.l}
+          </button>
+        ))}
+      </div>
+      <Block className="flex items-center justify-between gap-3 p-4">
+        <div><p className="font-bold">Xatırlatma göndərək?</p><p className="text-[12.5px] text-muted">Görüşdən əvvəl e-poçtla xəbər edəcəyik.</p></div>
+        <button type="button" role="switch" aria-checked={remind} onClick={() => setRemind((v) => !v)} className={`relative h-7 w-12 shrink-0 rounded-full transition ${remind ? "bg-violet" : "bg-fill2"}`}>
+          <span className={`absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition ${remind ? "left-[22px]" : "left-0.5"}`} />
+        </button>
+      </Block>
+      <Link href="/bookings" className="flex h-[52px] w-full items-center justify-center rounded-full bg-violet text-[16px] font-bold text-white shadow-cta">Rezervlərimə bax</Link>
+      <Link href="/" className="flex h-12 w-full items-center justify-center text-[15px] font-bold text-vtext">Kəşfə qayıt</Link>
+    </>
+  );
+
+  const screenBody = screen === "service" ? serviceScreen : screen === "addons" ? addonsScreen : screen === "time" ? timeScreen : screen === "review" ? reviewScreen : screen === "gate" ? gateScreen : screen === "fail" ? failScreen : doneScreen;
+  const showSummary = screen !== "fail" && screen !== "done" && screen !== "gate";
+
+  return (
+    <div className={`pb-44 lg:pb-16 ${screen === "done" ? "" : ""}`}>
+      <div className={`wrap pt-4 md:pt-8 ${showSummary ? "lg:grid lg:grid-cols-[1fr_380px] lg:items-start lg:gap-10 xl:gap-14" : "mx-auto max-w-2xl"}`}>
+        <div className="min-w-0 space-y-5">{screenBody}</div>
+        {showSummary && <aside className="hidden lg:block"><div className="sticky top-24">{summaryCard}</div></aside>}
+      </div>
+
+      {/* Phone bar: the app's dark pill on the services step, the white bar with the price on the others. */}
+      {bar && primary && barDark && (
+        <div className="fixed inset-x-3 bottom-[max(12px,env(safe-area-inset-bottom))] z-30 flex h-[70px] items-center gap-3 rounded-[24px] bg-ink pl-4 pr-2 text-canvas shadow-photo lg:hidden">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-vsoft text-[15px] font-extrabold text-ink">{sel.length + adSel.length}</div>
+          <div className="min-w-0 flex-1">
+            <p className="text-[12.5px] font-semibold text-[#cfc7e6]">{dur(sumMin)}</p>
+            <p className="truncate text-[17px] font-extrabold text-white">{total}</p>
+          </div>
+          <Cta onClick={primary.onClick} disabled={primary.disabled} className="h-[52px] px-5">{primary.label}</Cta>
+        </div>
+      )}
+      {bar && primary && !barDark && screen !== "gate" && (
+        <div className="fixed inset-x-0 bottom-0 z-30 flex items-start gap-3 border-t border-line bg-surface px-4 pb-[max(12px,env(safe-area-inset-bottom))] pt-3 shadow-photo lg:hidden">
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-[15px] font-bold">{screen === "time" && time ? `${when}, ${time}` : when || `${sel.length} xidmət`}</p>
+            <p className="mt-0.5 truncate text-[12.5px] text-muted">{timeLine} · {total}</p>
+          </div>
+          <Cta onClick={primary.onClick} disabled={primary.disabled} className="h-[52px] shrink-0 px-6">{primary.label}</Cta>
+        </div>
+      )}
+    </div>
+  );
 }
