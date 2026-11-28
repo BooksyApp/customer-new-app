@@ -10,7 +10,7 @@ import { api, ApiError, assetUrl, type BasketSlotItem, type PublicSalonProfile, 
 import { bookingSource } from "@/lib/bookingSource";
 import { formatWith } from "@/lib/dates";
 import { money, realCover } from "@/lib/format";
-import { fmtPrice, linePrice } from "@/lib/booking-pricing";
+import { cancelWindowText, fmtPrice, linePrice } from "@/lib/booking-pricing";
 import { useSession } from "@/lib/session";
 import { esc, ic } from "@/lib/spec/h";
 import { SpecPage } from "./SpecPage";
@@ -302,6 +302,13 @@ export function BookingFlow({ profile: p }: { profile: PublicSalonProfile }) {
             e.style.display = bad ? "block" : "none";
             const ta = e.parentElement?.querySelector<HTMLTextAreaElement>("textarea"); if (ta) ta.style.borderColor = bad ? "#e83e63" : "var(--line)";
           });
+        }
+        // The free-cancel rule of the salon, next to the summary (absent when the salon has none).
+        if (fid === "W10" && tk) {
+          const cw = cancelWindowText(p.cancellationWindowHours);
+          const cwEl = r.querySelector<HTMLElement>("[data-cwin]");
+          if (cw && !cwEl) tk.insertAdjacentHTML("afterend", `<div data-cwin class="sm" style="margin-top:10px;font-weight:700">${esc(cw)}</div>`);
+          if (!cw) cwEl?.remove();
         }
         const you = r.querySelector(".card .row.gap12 > div:last-child"); if (you && !token) you.innerHTML = `<b>Daxil olmamısınız</b><div class="sm t-m">Rezervi təsdiqləmək üçün daxil olun</div>`; else if (you && (name || email)) you.innerHTML = `<b>${esc(name || email || "")}</b>${name ? `<div class="sm t-m">${esc(email ?? "")}</div>` : ""}`;
         if (err) { const c = r.querySelector(".btn-v.w"); if (c && !r.querySelector("[data-err]")) c.insertAdjacentHTML("afterend", `<div data-err class="xs" style="color:#e83e63;margin-top:8px;font-weight:700">${esc(err)}</div>`); }
