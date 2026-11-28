@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Linking, View } from 'react-native';
+import { Linking, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import Constants from 'expo-constants';
 import { Pressable } from '@/components/Pressable';
@@ -17,8 +17,14 @@ import { openAppSettings } from '@/lib/permissions';
 import { shareText } from '@/lib/share';
 
 const SITE = 'https://getbooqi.tech';
-const KEYS: [A.NotifKey, string, string][] = [['BOOKING_REMINDER', 'acNBookingReminder', 'stNBookingReminderS'], ['BOOKING_CHANGE', 'acNBookingChange', 'stNBookingChangeS'], ['SALON_NEWS', 'acNSalonNews', 'stNSalonNewsS'], ['LOOKS_STORIES', 'acNLooks', 'stNLooksS'], ['MESSAGES', 'acNMessages', 'stNMessagesS'], ['SUPPORT_REPLY', 'acNSupport', 'stNSupportS']];
-const CH: [keyof A.NotifChannels, string][] = [['push', 'acChPush'], ['email', 'acChEmail'], ['sms', 'acChSms']];
+/** key, title, one-line explanation, tile icon. */
+type NK = [A.NotifKey, string, string, string];
+const GROUPS: [string, NK[]][] = [
+  ['stGrpBookings', [['BOOKING_REMINDER', 'acNBookingReminder', 'stNBookingReminderS', 'clock'], ['BOOKING_CHANGE', 'acNBookingChange', 'stNBookingChangeS', 'cal']]],
+  ['stGrpMessages', [['MESSAGES', 'acNMessages', 'stNMessagesS', 'chat'], ['SUPPORT_REPLY', 'acNSupport', 'stNSupportS', 'help']]],
+  ['stGrpNews', [['SALON_NEWS', 'acNSalonNews', 'stNSalonNewsS', 'store'], ['LOOKS_STORIES', 'acNLooks', 'stNLooksS', 'img']]],
+];
+const CH: [keyof A.NotifChannels, string, string][] = [['email', 'acChEmail', 'mail'], ['sms', 'acChSms', 'phone']];
 const open = (path: string) => { Linking.openURL(`${SITE}${path}`).catch(() => {}); };
 
 /** Mini screen drawn inside a theme preview card. */
@@ -27,6 +33,29 @@ function Mini({ bg, card, l1, l2, flex }: { bg: string; card: string; l1: string
     <View style={{ flex: flex ? 1 : undefined, width: flex ? undefined : '100%', height: '100%', backgroundColor: bg, padding: 8, gap: 5 }}>
       <View style={{ height: 34, borderRadius: 8, backgroundColor: card }} />
       <View style={{ height: 8, borderRadius: 4, width: '70%', backgroundColor: l1 }} /><View style={{ height: 8, borderRadius: 4, width: '45%', backgroundColor: l2 }} />
+    </View>
+  );
+}
+
+/** iOS-style grouped card: 16px side padding, hairline dividers, 12px gaps inside rows. */
+function NCard({ children }: { children: React.ReactNode }) {
+  const { t } = useTheme();
+  return <View style={{ backgroundColor: t.surface, borderRadius: 16, borderWidth: StyleSheet.hairlineWidth, borderColor: t.line, marginTop: 8, overflow: 'hidden' }}>{children}</View>;
+}
+/** Tinted icon tile, title + one-line muted explanation, one control on the right, optional compact chips below the text. */
+function NRow({ icon, title, sub, right, extra, last }: { icon: string; title: string; sub?: string; right: React.ReactNode; extra?: React.ReactNode; last?: boolean }) {
+  const { t } = useTheme();
+  return (
+    <View style={{ paddingHorizontal: 16, paddingVertical: 14, borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth, borderBottomColor: t.line }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <View style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: t.vsoft, alignItems: 'center', justifyContent: 'center' }}><Icon name={icon} size={20} color={t.vtext} /></View>
+        <View style={{ flex: 1 }}>
+          <Text style={{ fontFamily: font.s, fontSize: 15, color: t.ink }}>{title}</Text>
+          {sub ? <Text style={{ fontFamily: font.m, fontSize: 12.5, lineHeight: 17, color: t.muted, marginTop: 2 }}>{sub}</Text> : null}
+        </View>
+        {right}
+      </View>
+      {extra ? <View style={{ flexDirection: 'row', gap: 8, marginTop: 10, marginLeft: 48 }}>{extra}</View> : null}
     </View>
   );
 }
@@ -41,11 +70,11 @@ export default function Settings() {
   const tk = s?.token; const push = usePushPerm(s?.email);
   const red = t.dark ? '#ff8a80' : '#b42318';
   const fail = (reload: () => void) => () => { setSaveErr(true); reload(); };
-  const setCh = async (k: A.NotifKey, ch: keyof A.NotifChannels, v: boolean) => {
+  const setCh = (k: A.NotifKey, ch: keyof A.NotifChannels, v: boolean) => {
     if (!tk || !prefs.d) return;
-    setSaveErr(false);
-    prefs.setD({ ...prefs.d, [k]: { ...prefs.d[k], [ch]: v } });
-    A.setNotifPrefs(tk, { [k]: { [ch]: v } }).then(prefs.setD).catch(fail(prefs.reload));
+    const prev = prefs.d; setSaveErr(false);
+    prefs.setD({ ...prev, [k]: { ...prev[k], [ch]: v } });
+    A.setNotifPrefs(tk, { [k]: { [ch]: v } }).then(prefs.setD).catch(() => { setSaveErr(true); prefs.setD(prev); });
   };
   const setCons = (b: Partial<A.Consent>) => { if (!tk || !cons.d) return; setSaveErr(false); cons.setD({ ...cons.d, ...b }); A.setConsent(tk, b).then(cons.setD).catch(fail(cons.reload)); };
   const doDelete = async () => { setDelErr(false); try { await A.deleteAccount(tk!, pw); setSheet(null); await signOut(); } catch { setDelErr(true); } };
@@ -79,32 +108,32 @@ export default function Settings() {
           <GLbl>{tr('acNotifs')}</GLbl>
           {saveErr ? <Text accessibilityRole="alert" style={{ fontFamily: font.s, fontSize: 12.5, color: red, marginTop: 8, marginHorizontal: 4 }}>{tr('stSaveFail')}</Text> : null}
           {push.perm !== 'unavailable' && push.perm !== 'checking' ? (
-            <Group>
-              <Row icon="bell" label={tr('stPushRow')} sub={pushSub}
+            <NCard>
+              <NRow icon="bell" title={tr('stPushRow')} sub={pushSub} last
                 right={<Toggle on={push.perm === 'granted'} label={tr('stPushRow')} onChange={() => { if (push.perm === 'granted') openAppSettings(); else void push.enable(); }} />} />
-            </Group>) : null}
-          <Group>
-            {KEYS.map(([k, lbl, sub]) => (
-              <View key={k} style={{ paddingVertical: 12, gap: 8 }}>
-                <View>
-                  <Text style={{ fontFamily: font.s, fontSize: 14.5, color: t.ink }}>{tr(lbl)}</Text>
-                  <Text style={{ fontFamily: font.m, fontSize: 12, color: t.muted, marginTop: 1 }}>{tr(sub)}</Text>
-                </View>
-                <View style={{ flexDirection: 'row', gap: 8 }}>
-                  {CH.map(([ch, cl]) => { const on = !!prefs.d?.[k]?.[ch]; return (
-                    <Pressable key={ch} disabled={!prefs.d} onPress={() => setCh(k, ch, !on)} accessibilityRole="switch" accessibilityState={{ checked: on }} accessibilityLabel={`${tr(lbl)} ${tr(cl)}`} noScale
-                      style={{ height: 32, paddingHorizontal: 14, borderRadius: 16, backgroundColor: on ? t.vsoft : t.fill, borderWidth: 1, borderColor: on ? t.violet : t.line, justifyContent: 'center', opacity: prefs.d ? 1 : 0.5 }}>
-                      <Text style={{ fontFamily: font.b, fontSize: 12.5, color: on ? t.vtext : t.muted }}>{tr(cl)}</Text>
-                    </Pressable>); })}
-                </View>
-              </View>))}
-          </Group>
+            </NCard>) : null}
+          {GROUPS.map(([g, keys]) => (
+            <View key={g}>
+              <Text style={{ fontFamily: font.b, fontSize: 12.5, letterSpacing: 0.3, color: t.muted, marginTop: 20, marginLeft: 4 }}>{tr(g).toUpperCase()}</Text>
+              <NCard>
+                {keys.map(([k, lbl, sub, ic], i) => (
+                  <NRow key={k} icon={ic} title={tr(lbl)} sub={tr(sub)} last={i === keys.length - 1}
+                    right={<Toggle on={!!prefs.d?.[k]?.push} disabled={!prefs.d} label={tr(lbl)} onChange={(v) => setCh(k, 'push', v)} />}
+                    extra={CH.map(([ch, cl, ci]) => { const on = !!prefs.d?.[k]?.[ch]; return (
+                      <Pressable key={ch} disabled={!prefs.d} onPress={() => setCh(k, ch, !on)} accessibilityRole="switch" accessibilityState={{ checked: on }} accessibilityLabel={`${tr(lbl)} ${tr(cl)}`} noScale
+                        style={{ height: 28, paddingHorizontal: 10, borderRadius: 14, flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: on ? t.vsoft : t.fill, borderWidth: 1, borderColor: on ? t.violet : t.line, opacity: prefs.d ? 1 : 0.5 }}>
+                        <Icon name={ci} size={13} color={on ? t.vtext : t.muted} />
+                        <Text style={{ fontFamily: font.b, fontSize: 12, color: on ? t.vtext : t.muted }}>{tr(cl)}</Text>
+                      </Pressable>); })} />
+                ))}
+              </NCard>
+            </View>))}
           {note(tr('stNotifHint'))}
-          <GLbl>{tr('stOffers')}</GLbl>
-          <Group>
-            <Row icon="mail" label={tr('acMarketingMail')} sub={tr('acMarketingMailS')} right={<Toggle on={!!cons.d?.allowMarketingEmails} disabled={!cons.d} label={tr('acMarketingMail')} onChange={(v) => setCons({ allowMarketingEmails: v })} />} />
-            <Row icon="phone" label={tr('acMarketingSms')} right={<Toggle on={!!cons.d?.allowSmsNotifications} disabled={!cons.d} label={tr('acMarketingSms')} onChange={(v) => setCons({ allowSmsNotifications: v })} />} />
-          </Group>
+          <Text style={{ fontFamily: font.b, fontSize: 12.5, letterSpacing: 0.3, color: t.muted, marginTop: 20, marginLeft: 4 }}>{tr('stOffers').toUpperCase()}</Text>
+          <NCard>
+            <NRow icon="mail" title={tr('acMarketingMail')} sub={tr('acMarketingMailS')} right={<Toggle on={!!cons.d?.allowMarketingEmails} disabled={!cons.d} label={tr('acMarketingMail')} onChange={(v) => setCons({ allowMarketingEmails: v })} />} />
+            <NRow icon="phone" title={tr('acMarketingSms')} last right={<Toggle on={!!cons.d?.allowSmsNotifications} disabled={!cons.d} label={tr('acMarketingSms')} onChange={(v) => setCons({ allowSmsNotifications: v })} />} />
+          </NCard>
         </>
       ) : null}
 
