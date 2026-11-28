@@ -8,6 +8,7 @@ import { Sprite } from "@/components/Sprite";
 import { ImgSrcset } from "@/components/ImgSrcset";
 import { cspNonce } from "@/lib/nonce";
 import { StoryHost } from "@/components/StoryViewer";
+import { BookingSourceTracker } from "@/components/BookingSourceTracker";
 import "./globals.css";
 import "@/styles/spec.css";
 import "@/styles/glue.css";
@@ -39,6 +40,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <MobileChrome />
           <StoryHost />
           <ImgSrcset />
+          <BookingSourceTracker />
         </NextIntlClientProvider>
       </body>
     </html>
