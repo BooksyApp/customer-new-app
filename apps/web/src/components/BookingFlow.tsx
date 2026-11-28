@@ -10,6 +10,7 @@ import { api, ApiError, assetUrl, type BasketSlotItem, type PublicSalonProfile, 
 import { bookingSource } from "@/lib/bookingSource";
 import { formatWith } from "@/lib/dates";
 import { money, realCover } from "@/lib/format";
+import { linePrice } from "@/lib/booking-pricing";
 import { useSession } from "@/lib/session";
 import { esc, ic } from "@/lib/spec/h";
 import { SpecPage } from "./SpecPage";
@@ -148,9 +149,12 @@ export function BookingFlow({ profile: p }: { profile: PublicSalonProfile }) {
     const sel = (step === "service" ? picks.map((i) => p.services.find((s) => String(s.id) === i)) : svcs).filter((s): s is PublicService => !!s);
     const adSel = step === "addons" ? (addons ?? []).filter((a) => adPick.includes(String(a.id))) : chosenAdd;
     const sumMin = sel.reduce((a, s) => a + (s.durationMinutes ?? 0), 0) + adSel.reduce((a, x) => a + (x.duration || 0), 0);
-    const sumPrice = sel.reduce((a, s) => a + (s.price ?? 0), 0) + adSel.reduce((a, x) => a + (x.price || 0), 0);
+    // This service with the master it is booked with: the slot item's own price, else that master's price, else the list price.
+    const itemOf = (sid: string) => (basket[time ?? ""] ?? []).find((i) => String(i.serviceId) === String(sid)) ?? null;
+    const priceOf = (s: PublicService) => (multi ? linePrice(p.staff, s, itemOf(s.id)?.staffId, itemOf(s.id)) : linePrice(p.staff, s, staff?.id ?? null));
+    const sumPrice = sel.reduce((a, s) => a + (priceOf(s) ?? 0), 0) + adSel.reduce((a, x) => a + (x.price || 0), 0);
     const anyFrom = sel.some((s) => s.priceFrom || s.priceType === "FROM");
-    const lineP = (s: PublicService) => price(s.price, s.priceFrom || s.priceType === "FROM");
+    const lineP = (s: PublicService) => price(priceOf(s), s.priceFrom || s.priceType === "FROM");
     const chosen = sel[0] ?? null;
     const names = sel.map((s) => s.name).join(" + ");
     const itemStaff = Array.from(new Set((basket[time ?? ""] ?? []).map((i) => i.staffName).filter(Boolean))).join(", ");
