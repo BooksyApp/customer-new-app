@@ -1002,6 +1002,8 @@ export function mergeVisits(rows: CustomerBooking[]): CustomerBooking[] {
   for (const b of rows) if (b.visitId) byVisit.set(b.visitId, [...(byVisit.get(b.visitId) ?? []), b]);
   const out: CustomerBooking[] = [];
   const done = new Set<string>();
+  // The worst live state of the visit wins (pending before confirmed), as in the mobile app.
+  const STATUS_ORDER = ["PENDING", "CONFIRMED", "COMPLETED", "NO_SHOW"];
   for (const b of rows) {
     const group = b.visitId ? byVisit.get(b.visitId) : undefined;
     if (!group || group.length < 2) {
@@ -1010,26 +1012,33 @@ export function mergeVisits(rows: CustomerBooking[]): CustomerBooking[] {
     }
     if (done.has(b.visitId as string)) continue;
     done.add(b.visitId as string);
-    const items = [...group].sort((x, y) => x.startAt.localeCompare(y.startAt));
-    const live = items.filter((i) => i.status !== "CANCELLED");
+    // Running order: the salon's visit index, then the start time.
+    const items = [...group].sort((x, y) => (x.visitIndex ?? 99) - (y.visitIndex ?? 99) || x.startAt.localeCompare(y.startAt));
+    const open = items.filter((i) => !/CANCEL|DECLIN|REJECT/i.test(i.status));
     // What still stands drives the card: times, names and money leave out a cancelled
     // service (it stays on visitItems, struck through on the detail page).
-    const basis = live.length > 0 ? live : items;
+    const basis = open.length > 0 ? open : items;
     const lead = basis[0];
     const sum = (f: (i: CustomerBooking) => number | null | undefined) => basis.reduce((n, i) => n + Number(f(i) ?? 0), 0);
+    const status = STATUS_ORDER.find((s) => items.some((i) => i.status.toUpperCase() === s)) ?? lead.status;
+    const pkg = items[0].packageId;
     out.push({
       ...basis[0],
       id: items[0].id,
       serviceName: basis.map((i) => i.serviceName).filter(Boolean).join(" + ") || basis[0].serviceName,
       visitServices: basis.map((i) => i.serviceName).filter((n): n is string => !!n),
       visitItems: items,
+      // One combo: every row carries its id. Else no single name for the card.
+      packageId: pkg && items.every((i) => i.packageId === pkg) ? pkg : null,
       startAt: basis[0].startAt,
       endAt: basis.reduce((m, i) => (i.endAt > m ? i.endAt : m), basis[0].endAt),
-      status: lead.status,
-      cancelledBy: live.length > 0 ? null : lead.cancelledBy,
+      status,
+      cancelledBy: open.length > 0 ? null : lead.cancelledBy,
       cancellationNote: items.find((i) => i.cancellationNote)?.cancellationNote ?? null,
+      cancellationReason: items.find((i) => i.cancellationReason)?.cancellationReason ?? null,
+      reviewed: items.some((i) => i.reviewed),
       // Some service of a visit that goes ahead was cancelled by the salon.
-      updatedBySalon: live.length > 0 && items.some((i) => i.status === "CANCELLED" && i.cancelledBy === "SALON"),
+      updatedBySalon: open.length > 0 && items.some((i) => i.status === "CANCELLED" && i.cancelledBy === "SALON"),
       price: sum((i) => i.price),
       priceAfterDiscount: basis.some((i) => i.priceAfterDiscount != null) ? sum((i) => i.priceAfterDiscount ?? i.price) : basis[0].priceAfterDiscount,
       prepaidAmount: sum((i) => i.prepaidAmount),
