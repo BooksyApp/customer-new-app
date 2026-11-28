@@ -12,7 +12,7 @@ import { money, realCover } from "@/lib/format";
 import { cancelWindowText, fmtPrice, linePrice } from "@/lib/booking-pricing";
 import { bookingErrorText } from "@/lib/booking-errors";
 import { useSession } from "@/lib/session";
-import { Block, BookNav, Cta, Pill, Ring, SectionHead, StepBar } from "./blocks";
+import { Block, BookNav, Cta, Ring, SectionHead, StepBar } from "./blocks";
 import { Icon } from "./Icon";
 
 type Step = "service" | "addons" | "time" | "review" | "done";
@@ -227,14 +227,13 @@ export function BookingFlow({ profile: p }: { profile: PublicSalonProfile }) {
     : screen === "review" ? { label: busyLabel, disabled: busy, onClick: () => act("confirm") }
     : null;
 
-  const timeLine = screen === "time" && pickTime ? `${staff?.name ?? "İstənilən usta"} · ${when} · ${pickTime}` : dur(sumMin);
   const summaryCard = (
     <Block className="overflow-hidden shadow-card">
-      <div className="flex items-center gap-3 bg-ink p-4 text-canvas">
+      <div className="flex items-center gap-3 border-b border-line p-5 pb-4">
         <Ring src={logo} name={p.name} size={44} />
         <div className="min-w-0">
           <p className="truncate font-extrabold leading-tight">{p.name}</p>
-          <p className="truncate text-[12.5px] opacity-75">{p.city ?? p.businessAddress ?? ""}</p>
+          <p className="truncate text-[12.5px] text-muted">{p.city ?? p.businessAddress ?? ""}</p>
         </div>
       </div>
       <div className="space-y-2.5 p-5">
@@ -283,7 +282,10 @@ export function BookingFlow({ profile: p }: { profile: PublicSalonProfile }) {
         </div>
       )}
       <div className="no-bar -mx-4 flex gap-2 overflow-x-auto px-4 md:mx-0 md:px-0">
-        {serviceCats.map((c) => <Pill key={c} on={(activeCatName ?? "Hamısı") === c} onClick={() => act("cat", c)}>{c}</Pill>)}
+        {serviceCats.map((c) => { const on = (activeCatName ?? "Hamısı") === c; return (
+          <button key={c} type="button" onClick={() => act("cat", c)} aria-pressed={on}
+            className={`inline-flex h-11 shrink-0 items-center rounded-full px-4 text-[13.5px] font-bold transition ${on ? "bg-violet text-white" : "border border-line bg-surface text-ink hover:bg-fill"}`}>{c}</button>
+        ); })}
       </div>
       <ul className="space-y-2.5">
         {p.services.filter((s) => !activeCat || s.category === activeCat).map((s) => {
@@ -343,7 +345,7 @@ export function BookingFlow({ profile: p }: { profile: PublicSalonProfile }) {
     <>
       <BookNav title="Usta və vaxt" onBack={() => act("back")} />
       <StepBar done={2} />
-      <p className="-mt-2 text-[14px] leading-relaxed text-muted">{`${names} · ${dur(sumMin)}. Yalnız həqiqətən boş olan saatlar görünür.`}</p>
+      <p className="-mt-2 text-[14px] leading-relaxed text-muted">Yalnız həqiqətən boş olan saatlar görünür.</p>
       {!(multi || svc?.combo) && (
         <>
           <SectionHead title="Kim?" />
@@ -369,14 +371,15 @@ export function BookingFlow({ profile: p }: { profile: PublicSalonProfile }) {
           const on = iso(d) === day;
           return (
             <button key={iso(d)} type="button" onClick={() => act("day", iso(d))} aria-pressed={on}
-              className={`flex flex-1 flex-col items-center rounded-[16px] py-2.5 ${on ? "bg-ink text-canvas" : "border border-line bg-surface"}`}>
-              <span className={`text-[11px] font-bold ${on ? "opacity-80" : "text-muted"}`}>{WD_SHORT[d.getDay()]}</span>
+              className={`flex flex-1 flex-col items-center rounded-[16px] py-2.5 ${on ? "bg-violet text-white shadow-cta" : "border border-line bg-surface"}`}>
+              <span className={`text-[11px] font-bold ${on ? "text-white/80" : "text-muted"}`}>{WD_SHORT[d.getDay()]}</span>
               <span className="text-[17px] font-extrabold">{d.getDate()}</span>
             </button>
           );
         })}
       </div>
 
+      <SectionHead title="Hansı saat?" />
       {slots === null ? (
         <div className="mt-4 grid grid-cols-4 gap-2">{Array.from({ length: 8 }, (_, i) => <span key={i} className="h-11 animate-pulse rounded-[14px] bg-fill" />)}</div>
       ) : slots.length === 0 ? (
@@ -459,6 +462,7 @@ export function BookingFlow({ profile: p }: { profile: PublicSalonProfile }) {
           <><p className="font-bold">Daxil olmamısınız</p><p className="text-[12.5px] text-muted">Rezervi təsdiqləmək üçün daxil olun</p></>
         )}
       </div>
+      {primary && <div className="hidden lg:block"><Cta onClick={primary.onClick} disabled={primary.disabled} className="w-full">{primary.label}</Cta></div>}
       {err && <p role="alert" className="text-[13.5px] font-bold text-gink">{err}</p>}
     </>
   );
@@ -537,7 +541,7 @@ export function BookingFlow({ profile: p }: { profile: PublicSalonProfile }) {
   );
 
   const screenBody = screen === "service" ? serviceScreen : screen === "addons" ? addonsScreen : screen === "time" ? timeScreen : screen === "review" ? reviewScreen : screen === "gate" ? gateScreen : screen === "fail" ? failScreen : doneScreen;
-  const showSummary = screen !== "fail" && screen !== "done" && screen !== "gate";
+  const showSummary = screen !== "fail" && screen !== "done" && screen !== "gate" && screen !== "review";
 
   return (
     <div className={`pb-44 lg:pb-16 ${screen === "done" ? "" : ""}`}>
@@ -561,7 +565,7 @@ export function BookingFlow({ profile: p }: { profile: PublicSalonProfile }) {
         <div className="fixed inset-x-0 bottom-0 z-30 flex items-start gap-3 border-t border-line bg-surface px-4 pb-[max(12px,env(safe-area-inset-bottom))] pt-3 shadow-photo lg:hidden">
           <div className="min-w-0 flex-1">
             <p className="truncate text-[15px] font-bold">{screen === "time" && time ? `${when}, ${time}` : when || `${sel.length} xidmət`}</p>
-            <p className="mt-0.5 truncate text-[12.5px] text-muted">{timeLine} · {total}</p>
+            <p className="mt-0.5 truncate text-[12.5px] text-muted">{total} · {dur(sumMin)}</p>
           </div>
           <Cta onClick={primary.onClick} disabled={primary.disabled} className="h-[52px] shrink-0 px-6">{primary.label}</Cta>
         </div>
