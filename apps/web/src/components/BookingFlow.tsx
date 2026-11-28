@@ -259,7 +259,7 @@ export function BookingFlow({ profile: p }: { profile: PublicSalonProfile }) {
           if (kim) kim.style.display = "none";
           if (row) (row as HTMLElement).style.display = "none";
           // A combo has no master to pick: the system assigns every step.
-          if (svc?.combo && kim && !r.querySelector("[data-sys]")) kim.insertAdjacentHTML("afterend", '<div data-sys class="sm t-m b7" style="margin:0 0 8px">Ustanı sistem seçir</div>');
+          if (svc?.combo && kim && !r.querySelector("[data-sys]")) kim.insertAdjacentHTML("beforebegin", '<div data-sys class="sm t-m b7" style="margin:0 0 8px">Ustanı sistem seçir</div>');
         }
         if (row) row.innerHTML = sc("any", "İstənilən", "ən tez", null, staffId === "any") + staffList.map((m) => sc(String(m.id), m.name, m.rating != null ? `★ ${m.rating.toFixed(1).replace(".", ",")}${m.reviewCount ? ` (${m.reviewCount})` : ""}` : (m.role ?? ""), m.avatarUrl ? assetUrl(m.avatarUrl) : null, staffId === String(m.id))).join("");
         const gun = byText(r, "b, .h3", "Hansı gün?");
