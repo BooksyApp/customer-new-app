@@ -36,8 +36,29 @@ export function SalonView({ profile: p, portfolio, hours }: { profile: PublicSal
   const price = (s: PublicService) => fmtPrice(s.price ?? null, cur, s.priceType ?? (s.priceFrom ? "FROM" : null), s.priceMax);
   const [tab, setTab] = useState<Tab>("services");
   const ordered = useMemo(() => [...p.services.filter((s) => !s.combo), ...p.services.filter((s) => s.combo)], [p.services]);
-  const [svcId, setSvcId] = useState<string | null>(ordered[0] ? String(ordered[0].id) : null);
-  const svc = ordered.find((s) => String(s.id) === svcId) ?? null;
+  /** Selected services (+ toggles): several plain services or a combo; the order of ticking is kept. */
+  const [svcIds, setSvcIds] = useState<string[]>(ordered[0] ? [String(ordered[0].id)] : []);
+  const chosen = svcIds.map((i) => ordered.find((s) => String(s.id) === i)).filter((s): s is PublicService => !!s);
+  const svc = chosen[0] ?? null;
+  const multiSel = chosen.length > 1;
+  const selKey = `booqi:sel:${p.id}`;
+  // Coming back with the browser Back button keeps the selection (session only, read after hydration).
+  useEffect(() => {
+    try {
+      const raw = sessionStorage.getItem(selKey);
+      if (raw) { const ids = (JSON.parse(raw) as string[]).filter((i) => ordered.some((s) => String(s.id) === i)); if (ids.length) setSvcIds(ids); }
+    } catch { /* storage blocked */ }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selKey]);
+  const toggle = (id: string) => setSvcIds((cur) => {
+    const next = cur.includes(id) ? cur.filter((i) => i !== id) : [...cur, id];
+    try { sessionStorage.setItem(selKey, JSON.stringify(next)); } catch { /* storage blocked */ }
+    return next;
+  });
+  const sumMin = chosen.reduce((a, s) => a + (s.durationMinutes ?? 0), 0);
+  const sumPrice = chosen.reduce((a, s) => a + (s.price ?? 0), 0);
+  const anyFrom = chosen.some((s) => s.priceFrom || s.priceType === "FROM" || s.priceType === "RANGE");
+  const totalPrice = fmtPrice(sumPrice, cur, null, null, anyFrom);
   const [cat, setCat] = useState<string>("");
   const [slots, setSlots] = useState<string[] | null>(null);
   const [gallery, setGallery] = useState(false);
@@ -55,16 +76,17 @@ export function SalonView({ profile: p, portfolio, hours }: { profile: PublicSal
   const cats = useMemo(() => Array.from(new Set(ordered.map((s) => s.category).filter((c): c is string => !!c))), [ordered]);
   const firstCombo = ordered.findIndex((s) => s.combo);
   const list = ordered.filter((s) => !cat || s.category === cat);
-  const bookHref = `/booking/${p.id}${svc ? `?service=${svc.id}` : ""}`;
+  const bookHref = `/booking/${p.id}${chosen.length ? `?service=${chosen.map((s) => s.id).join(",")}` : ""}`;
 
   useEffect(() => {
     setSlots(null);
     if (!svc || !p.onlineBookingEnabled) return;
     let live = true;
-    api.slots(null, p.id, svc.id, todayIso()).then((r) => live && setSlots(r)).catch(() => live && setSlots([]));
+    if (multiSel) api.basketSlots(p.id, { date: todayIso(), items: chosen.map((s) => ({ serviceId: s.id, staffId: null })) }).then((r) => live && setSlots(r.issues.length ? [] : r.slots.map((x) => x.startTime))).catch(() => live && setSlots([]));
+    else api.slots(null, p.id, svc.id, todayIso()).then((r) => live && setSlots(r)).catch(() => live && setSlots([]));
     return () => { live = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [svcId, p.id, p.onlineBookingEnabled]);
+  }, [svcIds.join(","), p.id, p.onlineBookingEnabled]);
 
   // Salon map: one photo pin at the salon, the same live map component as the rest of the site.
   const mapRef = useRef<HTMLDivElement>(null);
@@ -102,7 +124,7 @@ export function SalonView({ profile: p, portfolio, hours }: { profile: PublicSal
 
   const todayLine = !p.onlineBookingEnabled ? null : (
     <div className="mt-4">
-      <p className="text-[13px] font-bold">{svc ? `${svc.name} üçün bu gün boş` : "Bu gün boş vaxt"}</p>
+      <p className="text-[13px] font-bold">{svc ? `${multiSel ? `${chosen.length} xidmət` : svc.name} üçün bu gün boş` : "Bu gün boş vaxt"}</p>
       <div className="mt-2 flex flex-wrap gap-2">
         {slots === null ? <span className="h-11 w-40 animate-pulse rounded-full bg-fill" /> : slots.length === 0 ? <span className="text-[13px] text-muted">Bu gün boş vaxt yoxdur</span> :
           slots.slice(0, 3).map((s) => <Link key={s} href={`${bookHref}&time=${s}&date=${todayIso()}`} className="inline-flex h-11 items-center rounded-full bg-vsoft px-4 text-[14px] font-bold text-vtext hover:brightness-95">{s}</Link>)}
@@ -116,10 +138,13 @@ export function SalonView({ profile: p, portfolio, hours }: { profile: PublicSal
       <p className="text-[12px] font-extrabold uppercase tracking-wider text-muted">Rezerviniz</p>
       {svc ? (
         <>
-          <div className="mt-2 flex items-start justify-between gap-3">
-            <div className="min-w-0"><p className="font-extrabold leading-tight">{svc.name}</p><p className="text-[13px] text-muted">{dur(svc.durationMinutes)}</p></div>
-            <p className="shrink-0 font-extrabold">{price(svc)}</p>
-          </div>
+          {chosen.map((c) => (
+            <div key={c.id} className="mt-2 flex items-start justify-between gap-3">
+              <div className="min-w-0"><p className="font-extrabold leading-tight">{c.name}</p><p className="text-[13px] text-muted">{dur(c.durationMinutes)}</p></div>
+              <p className="shrink-0 font-extrabold">{price(c)}</p>
+            </div>
+          ))}
+          {multiSel && <div className="mt-3 flex items-center justify-between border-t border-line pt-3 text-[14px]"><span className="text-muted">{chosen.length} xidmət · {dur(sumMin)}</span><b>{totalPrice}</b></div>}
           {todayLine}
         </>
       ) : <p className="mt-2 text-[14px] text-muted">Xidmət seçin</p>}
@@ -193,12 +218,12 @@ export function SalonView({ profile: p, portfolio, hours }: { profile: PublicSal
             )}
             <ul className="space-y-2.5">
               {list.map((s) => {
-                const on = svc?.id === s.id;
+                const on = svcIds.includes(String(s.id));
                 const idx = ordered.indexOf(s);
                 return (
                   <li key={s.id}>
                     {idx === firstCombo && <p className="mb-2 mt-4 text-[13px] font-bold text-muted">Dəstlər</p>}
-                    <button type="button" onClick={() => setSvcId(String(s.id))} aria-pressed={on}
+                    <button type="button" onClick={() => toggle(String(s.id))} aria-pressed={on}
                       className={`flex w-full items-center gap-3 rounded-[20px] border bg-surface p-3 text-left transition ${on ? "border-violet ring-1 ring-violet" : "border-line hover:bg-fill"}`}>
                       <img src={s.photoUrl || brandFallback(s.name, true, s.category)} alt="" loading="lazy" className="h-[52px] w-[52px] shrink-0 rounded-[14px] object-cover" />
                       <span className="min-w-0 flex-1">
@@ -295,7 +320,8 @@ export function SalonView({ profile: p, portfolio, hours }: { profile: PublicSal
       <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/95 px-4 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] shadow-photo backdrop-blur md:hidden">
         <div className="mx-auto flex max-w-lg items-center gap-3">
           <div className="min-w-0 flex-1">
-            {svc ? <><p className="truncate text-[13px] font-semibold text-muted">{dur(svc.durationMinutes)} · {svc.name}</p><p className="text-[19px] font-extrabold">{price(svc)}</p></>
+            {svc && multiSel ? <><p className="truncate text-[13px] font-semibold text-muted">{chosen.length} xidmət · {dur(sumMin)}</p><p className="text-[19px] font-extrabold">{totalPrice}</p></>
+              : svc ? <><p className="truncate text-[13px] font-semibold text-muted">{dur(svc.durationMinutes)} · {svc.name}</p><p className="text-[19px] font-extrabold">{price(svc)}</p></>
               : <><p className="truncate text-[13px] font-semibold text-muted">{p.name}</p><p className="text-[15px] font-bold">Xidmət seçin</p></>}
           </div>
           <button type="button" onClick={openChat} disabled={msgBusy} aria-label="Salona yaz" className="flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-full border border-line bg-surface text-vtext"><Icon n="chat" s={22} /></button>

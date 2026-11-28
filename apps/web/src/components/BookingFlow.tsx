@@ -46,6 +46,11 @@ export function BookingFlow({ profile: p }: { profile: PublicSalonProfile }) {
   const cats = Array.from(new Set(p.services.map((s) => s.category).filter((c): c is string => !!c)));
   const activeCat = cats.length ? (catSel ?? svc?.category ?? cats[0]) : null;
   const multi = svcs.length > 1;
+  /** Several services: the master per service lives in `st=serviceId:staffId,...` ("any" = missing). */
+  const stMap = Object.fromEntries((sp.get("st") ?? "").split(",").filter(Boolean).map((x) => { const k = x.indexOf(":"); return [x.slice(0, k), x.slice(k + 1)]; })) as Record<string, string>;
+  const staffOf = (sid: string | number) => (multi ? stMap[String(sid)] ?? "any" : staffId);
+  const itemsFor = () => svcs.map((s) => { const v = s.combo ? "any" : staffOf(s.id); return { serviceId: s.id, staffId: v === "any" ? null : v }; });
+  const stKey = multi ? svcs.map((s) => `${s.id}:${staffOf(s.id)}`).join(",") : "";
   const [picks, setPicks] = useState<string[]>(svcIds);
   /** W07 add-ons of the salon (single service only: the cart API has no add-ons). `ad` in the URL = the step is done ("-" = none). */
   const [addons, setAddons] = useState<SalonAddon[] | null>(null);
@@ -99,13 +104,13 @@ export function BookingFlow({ profile: p }: { profile: PublicSalonProfile }) {
   const staff = staffList.find((m) => String(m.id) === staffId) ?? null;
   const here = `${path}?${sp.toString()}`;
 
-  const availKey = `${svcIds.join(",")}|${staffId}`;
+  const availKey = `${svcIds.join(",")}|${staffId}|${stKey}`;
   useEffect(() => {
     if (step !== "time" || !svc) return;
     let live = true;
     setAvail(null);
     const one = !multi && !svc.combo && staffId !== "any" ? staffId : null;
-    api.basketSlotsRange(p.id, { from: iso(days[0]), days: days.length, items: svcs.map((s) => ({ serviceId: s.id, staffId: one })) },
+    api.basketSlotsRange(p.id, { from: iso(days[0]), days: days.length, items: multi ? itemsFor() : svcs.map((s) => ({ serviceId: s.id, staffId: one })) },
       !multi && !svc.combo ? (d) => api.slots(token, p.id, svc.id, d, one ?? undefined, chosenAdd.reduce((a, x) => a + (x.duration || 0), 0) || undefined).then((r) => r.length > 0) : undefined)
       .then((r) => { if (!live) return; setAvail(r); setAutoDay(!date && r[iso(days[0])] === false ? (days.map(iso).find((d) => r[d]) ?? null) : null); })
       .catch(() => { if (live) { setAvail({}); setAutoDay(null); } });
@@ -116,18 +121,20 @@ export function BookingFlow({ profile: p }: { profile: PublicSalonProfile }) {
   const noWeek = !date && !!avail && Object.keys(avail).length > 0 && days.every((d) => avail[iso(d)] === false);
 
   useEffect(() => {
-    if ((step !== "time" && !gate) || !svc) return;
+    // The review step of a basket also needs the slot's per-item masters (deep link with ?time).
+    const needBasket = step === "review" && (multi || !!svc?.combo) && !basket[time ?? ""];
+    if ((step !== "time" && !gate && !needBasket) || !svc) return;
     let live = true;
     setSlots(null);
     if (multi || svc.combo) {
-      api.basketSlots(p.id, { date: day, items: svcs.map((s) => ({ serviceId: s.id, staffId: null })) }).then((r) => { if (!live) return; setBasket(Object.fromEntries(r.slots.map((x) => [x.startTime, x.items]))); setReorder(Object.fromEntries(r.slots.map((x) => [x.startTime, x.reordered]))); setSlots(r.issues.length ? [] : r.slots.map((x) => x.startTime)); }).catch(() => live && setSlots([]));
+      api.basketSlots(p.id, { date: day, items: itemsFor() }).then((r) => { if (!live) return; setBasket(Object.fromEntries(r.slots.map((x) => [x.startTime, x.items]))); setReorder(Object.fromEntries(r.slots.map((x) => [x.startTime, x.reordered]))); setSlots(r.issues.length ? [] : r.slots.map((x) => x.startTime)); }).catch(() => live && setSlots([]));
     } else {
       const extra = chosenAdd.reduce((a, x) => a + (x.duration || 0), 0);
       api.slots(token, p.id, svc.id, day, staffId !== "any" ? staffId : undefined, extra || undefined).then((r) => live && setSlots(r)).catch(() => live && setSlots([]));
     }
     return () => { live = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [step, gate, svcIds.join(","), day, staffId, p.id, token, adIds.join(",")]);
+  }, [step, gate, svcIds.join(","), day, staffId, stKey, p.id, token, adIds.join(",")]);
 
   const confirm = useCallback(async () => {
     if (!token) { setGate(true); return; }
@@ -145,7 +152,7 @@ export function BookingFlow({ profile: p }: { profile: PublicSalonProfile }) {
         const r = await api.createCartBooking(token, { businessId: p.id, appointmentDate: date, startTime: time, items: slotOrder(svcs).map((s) => {
           if (s.combo) return { serviceId: s.id, answers: answerList(s) };
           const it = its.find((i) => String(i.serviceId) === String(s.id));
-          return { serviceId: s.id, staffId: it?.staffId ?? undefined, staffAutoAssigned: !!it?.staffId, answers: answerList(s) };
+          return { serviceId: s.id, staffId: it?.staffId ?? undefined, staffAutoAssigned: !!it?.staffId && staffOf(s.id) === "any", answers: answerList(s) };
         }), notes: note.trim() || undefined, paymentPreference: "SALON", locale, source: bookingSource() });
         // PENDING = the salon still has to confirm. Read it from the answer, else from the list right after.
         const rows = r.items ?? [];
@@ -162,7 +169,7 @@ export function BookingFlow({ profile: p }: { profile: PublicSalonProfile }) {
       }
     } catch (e) { if (e instanceof ApiError && e.status < 500) setErr(bookingErrorText(e, "Rezerv edilmədi. Yenidən cəhd edin.")); else setFailed(true); } finally { setBusy(false); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [token, svc, svcs, multi, basket, adIds, date, time, staffId, p.id, note, locale, answers]);
+  }, [token, svc, svcs, multi, basket, adIds, date, time, staffId, stKey, p.id, note, locale, answers]);
 
 
   // ---- view data (these values used to be painted into the frame) ----
@@ -212,17 +219,23 @@ export function BookingFlow({ profile: p }: { profile: PublicSalonProfile }) {
       case "cat": setCatSel(v); break;
       case "svc": setPicks((x) => (x.includes(v) ? x.filter((i) => i !== v) : [...x, v])); break;
       case "ad": setAdPick((x) => (x.includes(v) ? x.filter((i) => i !== v) : [...x, v])); break;
-      case "toTime": if (picks.length) set({ service: picks.join(","), staff: null, date: null, time: null, ad: null }); break;
+      case "toTime": if (picks.length) set({ service: picks.join(","), staff: null, st: null, date: null, time: null, ad: null }); break;
       case "toTime2": set({ ad: adPick.join(",") || "-" }); break;
       case "skipAd": setAdPick([]); set({ ad: "-" }); break;
       case "staff": set({ staff: v, time: null }); setPickTime(null); break;
+      case "staffSvc": { // v = "serviceId:staffId|any"
+        const k = v.indexOf(":"), sid = v.slice(0, k), who = v.slice(k + 1);
+        const next = { ...stMap, [sid]: who };
+        const enc = svcs.filter((s) => !s.combo && next[String(s.id)] && next[String(s.id)] !== "any").map((s) => `${s.id}:${next[String(s.id)]}`).join(",");
+        set({ st: enc || null, time: null }); setPickTime(null); break;
+      }
       case "day": set({ date: v, time: null }); setPickTime(null); break;
       case "slot": setPickTime(v); break;
       case "toReview": if (pickTime) set({ date: day, time: pickTime }); break;
       case "confirm": void confirm(); break;
       case "back":
         if (step === "review") set({ time: null });
-        else if (step === "time") { if (!multi && addons?.length) set({ ad: null, staff: null, date: null, time: null }); else set({ service: null, ad: null, staff: null, date: null, time: null }); }
+        else if (step === "time") { if (!multi && addons?.length) set({ ad: null, staff: null, st: null, date: null, time: null }); else set({ service: null, ad: null, staff: null, st: null, date: null, time: null }); }
         else if (step === "addons") set({ service: null, ad: null });
         else router.push(salonHref);
         break;
@@ -268,7 +281,7 @@ export function BookingFlow({ profile: p }: { profile: PublicSalonProfile }) {
           <div key={a.id} className="flex justify-between gap-3 text-[14px]"><span>{a.name} <span className="text-muted">+{a.duration} dəq</span></span><b className="shrink-0">{priceFmt(a.price)}</b></div>
         ))}
         {screen !== "service" && screen !== "addons" && when && time && (
-          <div className="flex justify-between gap-3 border-t border-line pt-2.5 text-[13.5px]"><span className="text-muted">{`${staff?.name ?? "İstənilən usta"} · ${when}`}</span><b>{time}</b></div>
+          <div className="flex justify-between gap-3 border-t border-line pt-2.5 text-[13.5px]"><span className="text-muted">{`${staffName || "İstənilən usta"} · ${when}`}</span><b>{time}</b></div>
         )}
       </div>
       <div className="flex items-end justify-between border-t border-line p-5">
@@ -366,6 +379,35 @@ export function BookingFlow({ profile: p }: { profile: PublicSalonProfile }) {
       <BookNav title="Usta və vaxt" onBack={() => act("back")} />
       <StepBar done={2} />
       <p className="-mt-2 text-[14px] leading-relaxed text-muted">Yalnız həqiqətən boş olan saatlar görünür.</p>
+      {multi && (
+        <>
+          <SectionHead title="Kim?" />
+          {svcs.map((s) => {
+            if (s.combo) return <div key={s.id} className="mt-3"><p className="mb-1.5 text-[13px] font-bold text-muted">{s.name}</p><p className="flex items-center gap-2 rounded-[16px] bg-vsoft p-3 text-[13.5px] font-bold text-ink"><Icon n="spark" s={18} className="text-violet" />Ustanı sistem seçir</p></div>;
+            const who = staffOf(s.id);
+            const list = p.staff.filter((m) => !m.serviceIds || m.serviceIds.map(String).includes(String(s.id)));
+            return (
+              <div key={s.id} className="mt-3" data-testid={`staff-row-${s.id}`}>
+                <p className="mb-1.5 text-[13px] font-bold text-muted">{`${s.name}${s.durationMinutes ? ` · ${dur(s.durationMinutes)}` : ""}`}</p>
+                <div className="no-bar -mx-4 flex gap-3 overflow-x-auto px-4 md:mx-0 md:px-0">
+                  {[{ id: "any", name: "İstənilən", src: null as string | null }, ...list.map((m) => ({ id: String(m.id), name: m.name, src: m.avatarUrl ? assetUrl(m.avatarUrl) : null }))].map((x) => {
+                    const on = who === x.id;
+                    return (
+                      <button key={x.id} type="button" onClick={() => act("staffSvc", `${s.id}:${x.id}`)} aria-pressed={on} aria-label={`${s.name}: ${x.name}`} className="w-[66px] shrink-0 text-center">
+                        <span className="relative inline-block">
+                          {x.id === "any" ? <span className="flex h-[52px] w-[52px] items-center justify-center rounded-full bg-vsoft text-violet"><Icon n="spark" s={20} /></span> : <Ring src={x.src} name={x.name} size={52} seen={!on} />}
+                          {on && <span className="absolute -bottom-0.5 -right-0.5 flex h-5 w-5 items-center justify-center rounded-full border-2 border-canvas bg-violet text-white"><Icon n="check" s={10} /></span>}
+                        </span>
+                        <span className="mt-1.5 block truncate text-[12.5px] font-bold">{x.id === "any" ? x.name : x.name.split(" ")[0]}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })}
+        </>
+      )}
       {!(multi || svc?.combo) && (
         <>
           <SectionHead title="Kim?" />
@@ -444,6 +486,7 @@ export function BookingFlow({ profile: p }: { profile: PublicSalonProfile }) {
             <div key={s.id}>
               <div className="flex justify-between gap-3"><span className="font-semibold">{s.name}</span><b className="shrink-0">{lineP(s)}</b></div>
               {s.combo && stepLines(s).map((x, i) => <p key={i} className="pl-3 text-[12.5px] text-muted">{x}</p>)}
+              {!s.combo && multi && (() => { const it = itemOf(s.id); return it ? <p className="pl-3 text-[12.5px] text-muted">{`${it.staffName ?? "İstənilən usta"}${it.startTime ? ` · ${it.startTime}${it.endTime ? `–${it.endTime}` : ""}` : ""}`}</p> : null; })()}
             </div>
           ))}
           {adSel.map((a) => <div key={a.id} className="flex justify-between gap-3"><span className="font-semibold">{a.name}</span><b className="shrink-0">{priceFmt(a.price)}</b></div>)}
