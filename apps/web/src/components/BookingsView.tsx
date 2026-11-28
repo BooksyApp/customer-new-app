@@ -6,37 +6,12 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { type CustomerBooking as B } from "@/lib/api";
 import { downloadBookingIcs } from "@/lib/api-booking";
-import { canCancel, isClosedStatus, statusLabel } from "@/lib/booking-status";
-import { fmtPrice } from "@/lib/booking-pricing";
-import { brandFallback } from "@/lib/brandFallback";
+import { canCancel, isClosedStatus } from "@/lib/booking-status";
 import { dayDiff, loadComboNames, loadVisits, pastOf, upcomingOf, visitTitle } from "@/lib/bookings-view";
-import { realCover } from "@/lib/format";
 import { rebookHref } from "@/lib/rebook";
 import { useSession } from "@/lib/session";
 import { Icon } from "./Icon";
-
-const MONTHS = ["yanvar", "fevral", "mart", "aprel", "may", "iyun", "iyul", "avqust", "sentyabr", "oktyabr", "noyabr", "dekabr"];
-const WEEKDAYS = ["Bazar", "Bazar ertəsi", "Çərşənbə axşamı", "Çərşənbə", "Cümə axşamı", "Cümə", "Şənbə"];
-const hm = (s: string) => s.slice(11, 16);
-const dayShort = (s: string) => { const d = new Date(s); return `${d.getDate()} ${MONTHS[d.getMonth()]}`; };
-const dayLong = (s: string) => `${WEEKDAYS[new Date(s).getDay()]}, ${dayShort(s)}`;
-const cover = (b: B) => realCover(b.coverImageUrl) ?? brandFallback(b.companyName, true);
-const money = (b: B) => { const v = b.priceAfterDiscount ?? b.price; return v != null ? fmtPrice(v, b.currency) : ""; };
-const timeRange = (b: B) => (b.endAt && b.endAt !== b.startAt ? `${hm(b.startAt)}–${hm(b.endAt)}` : hm(b.startAt));
-const mapsHref = (b: B) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(b.addressFull ?? b.companyName)}`;
-
-/** Status pill, calm tones: a request still waiting for the salon must not look confirmed. */
-function StatusPill({ b }: { b: B }) {
-  const s = b.status.toUpperCase();
-  const label = statusLabel(b.status);
-  if (!label || s === "CONFIRMED") return s === "CONFIRMED" ? <span className="inline-flex h-6 items-center rounded-full bg-oksoft px-2.5 text-[11.5px] font-bold text-ok">{label}</span> : null;
-  const tone = s === "PENDING" ? "bg-[#fef3c7] text-[#b45309]" : /CANCEL|DECLIN|REJECT/.test(s) ? "bg-[#fee2e2] text-[#b91c1c]" : "bg-fill2 text-muted";
-  return <span className={`inline-flex h-6 items-center rounded-full px-2.5 text-[11.5px] font-bold ${tone}`}>{label}</span>;
-}
-
-const btnBase = "inline-flex h-11 items-center justify-center gap-1.5 rounded-full px-5 text-[14px] font-bold transition";
-const btnPrimary = `${btnBase} bg-violet text-white shadow-cta hover:brightness-95`;
-const btnOutline = `${btnBase} border border-line bg-surface text-ink hover:bg-fill`;
+import { btnOutline, btnPrimary, cover, dayLong, dayShort, directionsHref, hm, money, StatusPill, timeRange, useVisitGeo, VisitMap } from "./bookings-ui";
 
 function Hero({ b, title, token }: { b: B; title: string; token: string }) {
   const d = dayDiff(b.startAt);
@@ -67,12 +42,35 @@ function Hero({ b, title, token }: { b: B; title: string; token: string }) {
           {money(b) && <span className="font-extrabold text-ink">{money(b)}</span>}
         </p>
         <div className="flex flex-wrap gap-2 pt-2">
-          <button type="button" className={btnPrimary} onClick={() => window.open(mapsHref(b), "_blank", "noopener")}><Icon n="route" s={16} />Marşrut</button>
+          <button type="button" className={btnPrimary} onClick={() => window.open(directionsHref(b, b.latitude != null && b.longitude != null ? { lat: b.latitude, lng: b.longitude } : null), "_blank", "noopener")}><Icon n="route" s={16} />Marşrut</button>
           <button type="button" className={btnOutline} onClick={() => void downloadBookingIcs(token, b.id)}><Icon n="cal" s={16} />Təqvim</button>
           {late && <Link href={`/bookings/${b.id}?late=1`} className={btnOutline}><Icon n="timer" s={16} />Gecikirəm</Link>}
         </div>
       </div>
     </section>
+  );
+}
+
+/** Desktop side card: the next visit's salon on a real map, its address, Marşrut and a Gecikirəm shortcut on the day. */
+function MapCard({ b }: { b: B }) {
+  const geo = useVisitGeo(b);
+  const late = dayDiff(b.startAt) === 0 && canCancel(b);
+  return (
+    <aside className="sticky top-24" aria-label="Salonun xəritəsi">
+      <div className="overflow-hidden rounded-[28px] border border-line bg-surface shadow-card">
+        {geo && <VisitMap b={b} geo={geo} className="h-[300px]" />}
+        <div className="space-y-3 p-5">
+          <div>
+            <p className="truncate text-[16px] font-extrabold text-ink">{b.companyName}</p>
+            {b.addressFull && <p className="mt-1 flex items-start gap-1.5 text-[13.5px] font-medium leading-snug text-muted"><Icon n="pin" s={15} className="mt-0.5 shrink-0" />{b.addressFull}</p>}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className={`${btnPrimary} flex-1`} onClick={() => window.open(directionsHref(b, geo), "_blank", "noopener")}><Icon n="route" s={16} />Marşrut</button>
+            {late && <Link href={`/bookings/${b.id}?late=1`} className={`${btnOutline} flex-1`}><Icon n="timer" s={16} />Gecikirəm</Link>}
+          </div>
+        </div>
+      </div>
+    </aside>
   );
 }
 
@@ -156,8 +154,10 @@ export function BookingsView() {
   const has = (rows?.length ?? 0) > 0;
 
   return (
-    <div className="mx-auto w-full max-w-[760px] px-4 pb-28 pt-5 md:px-6 md:pb-24 md:pt-12">
+    <div className="mx-auto w-full max-w-[760px] px-4 pb-28 pt-5 md:px-6 md:pb-24 md:pt-12 lg:max-w-[1100px]">
       <h1 className="text-[30px] font-extrabold leading-tight tracking-tight text-ink md:text-[38px]">Rezervlərim</h1>
+      <div className={tab === "upcoming" && next ? "lg:grid lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-8" : ""}>
+      <div className="min-w-0">
       <div role="tablist" className="mt-4 flex rounded-full bg-fill2 p-1 md:mt-6">
         {(["upcoming", "past"] as const).map((k) => (
           <button key={k} role="tab" aria-selected={tab === k} type="button" onClick={() => setTab(k)}
@@ -192,6 +192,9 @@ export function BookingsView() {
       ) : (
         <ul className="mt-6 space-y-3 md:mt-8">{past.map((b) => <li key={b.id}><VisitCard b={b} title={title(b)} past /></li>)}</ul>
       )}
+      </div>
+      {tab === "upcoming" && next && !failed && rows !== null && <div className="hidden lg:block lg:pt-[104px]"><MapCard b={next} /></div>}
+      </div>
     </div>
   );
 }
