@@ -45,7 +45,8 @@ export const PROOF_MIN = 10;
 /** Street address plus city, without repeating the city when the address already names it. */
 export function addressLine(address: string | null | undefined, city: string | null | undefined): string {
   const a = (address ?? '').trim(); const c = (city ?? '').trim();
-  if (!a) return c;
-  if (!c || a.toLocaleLowerCase('az').includes(c.toLocaleLowerCase('az'))) return a;
-  return `${a}, ${c}`;
+  const az = (x: string) => x.replace(/,\s*azerbaijan\s*$/i, ', Azərbaycan');
+  if (!a) return az(c);
+  if (!c || a.toLocaleLowerCase('az').includes(c.toLocaleLowerCase('az'))) return az(a);
+  return az(`${a}, ${c}`);
 }
