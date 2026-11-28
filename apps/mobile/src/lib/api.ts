@@ -81,7 +81,7 @@ export const api = {
   /** Curated real customer reviews for the home (web: featured-reviews). [] when none. */
   featuredReviews: (limit = 3) => request<any[]>(`/api/public/salons/featured-reviews?limit=${limit}`).then((rows) => (Array.isArray(rows) ? rows : []).map((r) => ({ id: String(r.id ?? ''), rating: Number(r.rating ?? 5), comment: str(r.comment) ?? '', author: str(r.authorName) ?? '', salonName: str(r.salonName) ?? '' })).filter((r) => r.comment)).catch(() => [] as FeaturedReview[]),
   trending: (limit = 8) => request<unknown[]>(`/api/public/salons/trending?limit=${limit}`).then(salons).catch(() => [] as Salon[]),
-  weeklyTopLook: () => request<any>('/api/public/looks/weekly-top').then(normLook).catch(() => null),
+  weeklyTopLook: () => request<any>('/api/public/looks/weekly-top').then((r) => (r && typeof r === 'object' && r.id != null ? normLook(r) : null)).catch(() => null),
   looks: (mode = 'forYou', limit = 24, strict = false) => request<any>(`/api/public/looks?mode=${mode}&limit=${limit}`).then((p) => (Array.isArray(p?.items) ? p.items.filter((x: any) => x?.photoUrl).map(normLook) : []) as Look[]).catch((e) => { if (strict) throw e; return [] as Look[]; }),
   stories: (token?: string | null) =>
     request<any[]>(token ? '/api/customer/stories/v2?limit=20' : '/api/public/salons/stories?limit=20', 'GET', undefined, token ?? undefined)
