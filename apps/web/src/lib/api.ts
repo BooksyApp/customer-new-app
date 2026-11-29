@@ -1099,7 +1099,7 @@ const normLook = (r: Record<string, unknown>): Look => ({
   tags: Array.isArray(r.tags) ? (r.tags as unknown[]).map(String) : [], category: str(r.category), weeklyBookings: num(r.weeklyBookings) ?? 0, saveCount: num(r.saveCount) ?? 0, likeCount: num(r.likeCount) ?? 0,
   createdAt: str(r.createdAt), distanceKm: num(r.distanceKm), savedByMe: r.savedByMe === true,
 });
-const lookPage = (p: unknown) => {
+export const lookPage = (p: unknown) => {
   const o = (p ?? {}) as { items?: Record<string, unknown>[]; nextCursor?: string | number | null };
   return { items: (Array.isArray(o.items) ? o.items : []).filter((x) => x && x.photoUrl).map(normLook), nextCursor: o.nextCursor == null ? null : String(o.nextCursor) };
 };

@@ -1,8 +1,6 @@
-import { SpecPageS as SpecPage } from "@/components/SpecPageServer";
-import desktop from "@/spec-html/W03.desktop.html";
-import mobile from "@/spec-html/W03.mobile.html";
+import { LooksExplore } from "@/components/LooksExplore";
 
 export const metadata = { title: "Görünüş" };
-export default function Page() {
-  return <SpecPage id="W03" desktop={desktop} mobile={mobile} />;
+export default async function Page({ params }: { params: Promise<{ id: string }> }) {
+  return <LooksExplore initialId={decodeURIComponent((await params).id)} />;
 }

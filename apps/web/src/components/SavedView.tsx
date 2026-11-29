@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import { api, type Look, type PublicSalon, type SavedSalon } from "@/lib/api";
 import { useSession } from "@/lib/session";
 import { AccountShell } from "./account/AccountShell";
+import { SavedLooksGrid } from "./LooksExplore";
 import { SalonCard } from "./SalonCard";
 import { Tabs } from "./Tabs";
 import { Sk, SalonCardSkeleton } from "./Skeletons";
@@ -61,14 +62,7 @@ export function SavedView() {
       {tab === "looks" && (
         looks === null ? <div className="grid grid-cols-2 gap-4 md:grid-cols-3">{[0, 1, 2].map((i) => <Sk key={i} className="aspect-[3/4] w-full !rounded-card" />)}</div>
         : looks.length === 0 ? <Empty title="Hələ görünüş saxlamamısınız" body="Ilham verən görünüşləri saxlayın, sonra bir toxunuşla rezerv edin." href="/looks" cta="Görünüşlərə bax" />
-        : <div className="grid grid-cols-2 gap-4 md:grid-cols-3">{looks.map((l) => (
-            <Link key={l.id} href={`/salon/${l.salonSlug ?? l.salonId}`} className="group relative block aspect-[3/4] overflow-hidden rounded-card bg-fill shadow-photo">
-              <img src={l.photoUrl} alt={l.title ?? l.salonName} loading="lazy" className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.04]" />
-              <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 via-black/30 to-transparent p-3.5 pt-12 text-white">
-                {l.title && <p className="line-clamp-2 text-[14.5px] font-extrabold leading-tight">{l.title}</p>}
-                <p className="mt-0.5 truncate text-[12px] opacity-90">{l.salonName}</p>
-              </div>
-            </Link>))}</div>
+        : <SavedLooksGrid items={looks} />
       )}
     </AccountShell>
   );

@@ -13,6 +13,7 @@ import { fmtPrice } from "@/lib/booking-pricing";
 import { PROOF_MIN, realCover } from "@/lib/format";
 import { Block, CircleBtn, Cta, Pill, Ring, SectionHead } from "./blocks";
 import { Icon } from "./Icon";
+import { SalonLooks } from "./LooksExplore";
 import { Sheet } from "./Sheet";
 import { Sk } from "./Skeletons";
 
@@ -300,6 +301,7 @@ export function SalonView({ profile: p, portfolio, hours }: { profile: PublicSal
           </section>
 
           <section id="s-works" className={`${sect("works")} scroll-mt-32 pt-8`}>
+            <SalonLooks salonId={String(p.id)} />
             <SectionHead title="İşlər" meta={photos.length > 1 ? `${photos.length} foto` : undefined} />
             {photos.length === 0 ? <p className="text-muted">Hələ foto yoxdur.</p> : (
               <>

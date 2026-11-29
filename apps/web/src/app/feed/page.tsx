@@ -1,6 +1,6 @@
-import { FeedView } from "@/components/FeedView";
+import { redirect } from "next/navigation";
 
-export const metadata = { title: "Görünüşlər · lent" };
+/** The old "Lent" view is gone: one Instagram-style Looks page. */
 export default function Page() {
-  return <FeedView />;
+  redirect("/looks");
 }
