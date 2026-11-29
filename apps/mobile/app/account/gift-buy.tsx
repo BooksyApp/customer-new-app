@@ -19,8 +19,12 @@ export default function GiftBuy() {
   const [sales, setSales] = useState<A.OnlineSales | null | 'off'>(null);
   const [amount, setAmount] = useState<number | null>(null); const [custom, setCustom] = useState('');
   const [to, setTo] = useState(''); const [mail, setMail] = useState(''); const [note, setNote] = useState(''); const [err, setErr] = useState(false); const [busy, setBusy] = useState(false);
+  const [pay, setPay] = useState<boolean | null>(null);
+  useEffect(() => { A.onlinePaymentsOn().then(setPay); }, []);
   useEffect(() => { if (!salon) return; setSales(null); setAmount(null); A.onlineSales(salon.id).then(setSales).catch(() => setSales('off')); }, [salon]);
   if (!s) return <SignedOut title={tr('acGiftBuy')} />;
+  if (pay === null) return <Page title={tr('acGiftBuy')}><View /></Page>;
+  if (!pay) return <Page title={tr('acGiftBuy')}><Empty icon="gift" title={tr('acGiftSoon')} text={tr('acGiftSoonS')} cta={tr('acGiftClose')} onCta={() => router.back()} /></Page>;
   const on = sales && sales !== 'off' && sales.enabled && sales.giftCards.enabled ? sales : null;
   const presets = on?.giftCards.presets?.length ? on.giftCards.presets : [30, 50, 100];
   const value = amount ?? (Number(custom) || 0);

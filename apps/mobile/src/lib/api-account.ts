@@ -56,6 +56,8 @@ export const cards = (tk: string) => get<SavedCard[]>('/api/customer/payment-met
 export const removeCard = (tk: string, id: string) => request<void>(`/api/customer/payment-methods/${encodeURIComponent(id)}`, 'DELETE', undefined, tk);
 export const makeCardDefault = (tk: string, id: string) => request<void>(`/api/customer/payment-methods/${encodeURIComponent(id)}/default`, 'PUT', undefined, tk);
 export type OnlineSales = { enabled: boolean; currency: string; giftCards: { enabled: boolean; min?: number; max?: number; presets?: number[] }; wallet: { enabled: boolean } };
+/** Platform-wide online payment switch (/api/public/platform onlinePayments). Missing or failing = off. */
+export const onlinePaymentsOn = () => request<{ onlinePayments?: boolean }>('/api/public/platform').then((p) => p?.onlinePayments === true).catch(() => false);
 export const onlineSales = (salonId: Id) => request<OnlineSales>(`/api/public/salons/${encodeURIComponent(salonId)}/online-sales`);
 
 export type WalletGift = { code: string; balance: number; initialAmount: number; status: string | null; expiresAt: string | null; businessName: string | null; businessId: string | null; currency: string | null };
