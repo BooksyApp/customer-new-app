@@ -16,7 +16,8 @@ import { EmptyState } from '@/components/EmptyState';
 import { useI18n } from '@/i18n';
 import { api, Look, Salon, StoryRing, thumb } from '@/lib/api';
 import { getSession } from '@/lib/session';
-import { moderate, useBlocks } from '@/lib/moderation';
+import { blockedNow, moderate, useBlocks } from '@/lib/moderation';
+import { onInvalidate } from '@/lib/live';
 import { font } from '@/theme/tokens';
 
 const MODES = ['forYou', 'nearby', 'trend'] as const;
@@ -214,7 +215,7 @@ export default function Looks() {
   const toTop = useCallback(() => { list.current?.scrollToOffset?.({ offset: 0, animated: false }); sy.value = 0; activeRef.current = 0; setActive(0); }, [sy]);
 
   /** kind: init (first paint), switch (segment crossfade, no flash), refresh (pull-to-refresh). Stale responses are dropped. */
-  const fetchFresh = useCallback((m: number, kind: 'init' | 'switch' | 'refresh') => {
+  const fetchFresh = useCallback((m: number, kind: 'init' | 'switch' | 'refresh' | 'quiet') => {
     const id = ++req.current;
     if (kind === 'switch') fade.value = withTiming(0, { duration: 120 });
     if (kind === 'refresh') setRefreshing(true);
@@ -224,13 +225,20 @@ export default function Looks() {
     Promise.all([api.looks(MODES[m], PAGE, true), wait]).then(([r]) => {
       if (id !== req.current) return;
       setRows(r); rowsRef.current = r; merge(r); setErr(false); more.current.can = r.length >= PAGE;
-      if (kind !== 'refresh') toTop();
+      if (kind !== 'refresh' && kind !== 'quiet') toTop();
       fade.value = withTiming(1, { duration: 180 });
     }).catch(() => { if (id === req.current) { setErr(true); fade.value = withTiming(1, { duration: 180 }); } })
       .finally(() => { if (id === req.current) { setLoaded(true); setRefreshing(false); } });
   }, [fade, merge, toTop]);
 
   useEffect(() => { fetchFresh(0, 'init'); api.stories(getSession()?.token).then((r) => setStories(r.filter((x) => x.items.length))).catch(() => {}); }, [fetchFresh]);
+  // After a block or unblock (from any screen) has reached the server, its filtered feed replaces the local one, so an unblocked
+  // salon's looks and stories come back without a restart. Quiet: no spinner, no jump to the top.
+  useEffect(() => onInvalidate((t) => {
+    if (!t.has('blocks')) return;
+    fetchFresh(modeRef.current, 'quiet');
+    api.stories(getSession()?.token).then((r) => setStories(r.filter((x) => x.items.length && !blockedNow().salons.has(x.salonId)))).catch(() => {});
+  }), [fetchFresh]);
   const pick = useCallback((i: number) => {
     if (i === modeRef.current) { list.current?.scrollToOffset?.({ offset: 0, animated: true }); return; }
     modeRef.current = i; setMode(i); fetchFresh(i, 'switch');

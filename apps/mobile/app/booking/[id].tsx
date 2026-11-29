@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useLive } from '@/lib/live';
 import { Linking, ScrollView, Share, Switch, TextInput, View } from 'react-native';
 import { Pressable } from '@/components/Pressable';
 import { Text } from '@/components/Text';
@@ -52,6 +53,15 @@ export default function BookingDetail() {
     }).catch(() => { if (live && !hit) setB('error'); });
     return () => { live = false; };
   }, [id, sess?.token, attempt]);
+  // Quiet refresh (no cache flash): after a change made anywhere, a push, app foreground, and every 45 s while this screen is open,
+  // so the salon confirming or moving the visit shows here without leaving the screen.
+  useLive(['bookings'], () => {
+    const tk = sess?.token; if (!tk) return;
+    return listBookings(tk).then((rows) => {
+      const me = rows.find((r) => r.id === id); if (!me) return;
+      setB(me); setSibs(me.visitId ? rows.filter((r) => r.visitId === me.visitId && r.id !== me.id) : []);
+    }).catch(() => {});
+  }, { poll: 45_000 });
 
   if (!sess) {
     return (

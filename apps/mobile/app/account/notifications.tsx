@@ -14,6 +14,7 @@ import { useI18n } from '@/i18n';
 import { font } from '@/theme/tokens';
 import * as A from '@/lib/api-account';
 import { setNavBadges } from '@/lib/nav-badges';
+import { useLive } from '@/lib/live';
 
 /** Relative time from an ISO instant, in the device's local zone: indi, N dəq/saat əvvəl, dünən, else a date. */
 function ago(iso: string | null, tr: (k: string) => string): string {
@@ -48,6 +49,8 @@ export default function Notifications() {
   const { t } = useTheme(); const { t: tr } = useI18n(); const s = useSession(); const ins = useSafeAreaInsets();
   const L = useLoad((tk) => A.inbox(tk));
   const [refreshing, setRefreshing] = useState(false);
+  // New items (a booking confirmed, a message) arrive by push; the list and the badge follow without a pull.
+  useLive(['notifications'], () => { const tk = L.token; if (!tk) return; return A.inbox(tk).then((r) => { L.setD(r); setNavBadges({ notif: r.unread }); }).catch(() => {}); });
   if (!s) return <SignedOut title={tr('acNotifs')} icon="bell" />;
   const items = L.d?.items ?? [];
   const unread = items.filter((n) => !n.read).length;

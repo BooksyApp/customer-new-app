@@ -14,6 +14,7 @@ import * as A from '@/lib/api-account';
 import { Pressable } from '@/components/Pressable';
 import { Icon } from '@/components/Icon';
 import { moderate, onBlocks } from '@/lib/moderation';
+import { useLive } from '@/lib/live';
 
 const hm = (iso: string) => { const d = new Date(iso); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 
@@ -35,6 +36,8 @@ export default function Chat() {
   useEffect(() => { load(); const i = setInterval(load, 12000); return () => clearInterval(i); }, [load]);
   // Block / unblock from this screen's menu: reload so canSend and the notice follow at once.
   useEffect(() => onBlocks(() => { load(); }), [load]);
+  // A salon message push or the app returning to the foreground: show it now instead of waiting for the next 12 s tick.
+  useLive(['chat'], load);
   if (!s) return <SignedOut title={tr('acMessages')} next={id ? `/account/chat?c=${encodeURIComponent(id)}` : salon ? `/account/chat?salon=${encodeURIComponent(salon)}` : undefined} />;
   if (!id && !salon) return <Empty icon="chat" title={tr('acMsgEmpty')} text={tr('acMsgEmptyS')} cta={tr('acBrowse')} onCta={() => router.replace('/(tabs)/search' as any)} />;
   const send = async (body: string, tmp?: string) => {

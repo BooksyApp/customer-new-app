@@ -8,7 +8,7 @@ import { Empty, Group, Page, SignedOut, useLoad, useSession } from '@/components
 import { useTheme } from '@/theme/ThemeContext';
 import { useI18n } from '@/i18n';
 import { font } from '@/theme/tokens';
-import { modApi, syncBlocks, unblock, type Block } from '@/lib/moderation';
+import { modApi, unblock, type Block } from '@/lib/moderation';
 
 /** Ayarlar → Bloklananlar: salons the customer blocked and review authors they hid, each with "Bloku aç" (Guideline 1.2). */
 export default function Blocked() {
@@ -20,8 +20,11 @@ export default function Blocked() {
   const rows = list.d ?? [];
   const undo = async (b: Block) => {
     setBusy(b.id); setErr(false);
-    try { await unblock(s.token, b); list.setD((c) => (c ?? []).filter((x) => x.id !== b.id)); syncBlocks(true).catch(() => {}); }
-    catch { setErr(true); }
+    // Optimistic: the row goes at once and every screen shows the content again; a failure puts the row back.
+    const before = list.d;
+    list.setD((c) => (c ?? []).filter((x) => x.id !== b.id));
+    try { await unblock(s.token, b); }
+    catch { list.setD(before); setErr(true); }
     finally { setBusy(null); }
   };
   return (

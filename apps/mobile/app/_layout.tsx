@@ -13,6 +13,7 @@ import { PermissionIntro } from '@/components/PermissionIntro';
 import { ModerationHost } from '@/components/ModerationSheet';
 import { Opening } from '@/components/Opening';
 import { useRefLinks } from '@/lib/ref-links';
+import { invalidate, topicsOfPush } from '@/lib/live';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -22,10 +23,13 @@ function usePush() {
     if (!N) return;
     try { N.setNotificationHandler({ handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: false }) }); } catch { return; }
     type Resp = { notification: { request: { content: { data?: unknown } } } } | null;
-    const go = (r: Resp) => { if (r) router.push(routeOf(r.notification.request.content.data) as never); };
+    const go = (r: Resp) => { if (r) { const d = r.notification.request.content.data; invalidate(...topicsOfPush(d)); router.push(routeOf(d) as never); } };
     // Cold start from a tap: give the navigator a moment to mount.
     const cold = setTimeout(() => { try { go(N.getLastNotificationResponse()); } catch { /* ignore */ } }, 400);
     const sub = N.addNotificationResponseReceivedListener(go);
+    // A push while the app is open (the salon confirmed, moved or cancelled a visit; a new message): the screens showing it reload now.
+    let got: { remove: () => void } | null = null;
+    try { got = N.addNotificationReceivedListener((n: { request: { content: { data?: unknown } } }) => invalidate(...topicsOfPush(n.request.content.data))); } catch { got = null; }
     // Signed-in app start registers silently when allowed; a fresh sign-in (guest -> user in this run) asks once, after the auth screen closes.
     let first = true; let prev: string | null = null; let askTimer: ReturnType<typeof setTimeout> | undefined;
     const off = onSession((s) => {
@@ -36,7 +40,7 @@ function usePush() {
       }
       prev = key; first = false;
     });
-    return () => { clearTimeout(cold); clearTimeout(askTimer); sub.remove(); off(); };
+    return () => { clearTimeout(cold); clearTimeout(askTimer); sub.remove(); got?.remove(); off(); };
   }, []);
 }
 

@@ -15,7 +15,8 @@ import { Button, Photo, Ring, Skeleton } from '@/components/ui';
 import { ServicesTab } from '@/components/salon/ServicesTab';
 import { TeamTab } from '@/components/salon/TeamTab';
 import { ReviewsTab } from '@/components/salon/ReviewsTab';
-import { moderate, useBlocks } from '@/lib/moderation';
+import { moderate } from '@/lib/moderation';
+import { useLive } from '@/lib/live';
 import { AboutTab } from '@/components/salon/AboutTab';
 import { GalleryTab } from '@/components/salon/GalleryTab';
 import { getSalon, getHours, getHighlights, getGallery, type SalonDetail, type HoursDay, type Highlight, type GalleryItem } from '@/lib/api-salon';
@@ -87,13 +88,16 @@ export default function SalonPage() {
     return () => { alive = false; };
   }, [id, attempt]);
   // Hiding a review author: the card goes at once (ReviewsTab), then the server's filtered list replaces it (their other reviews too).
-  const { reviews: hiddenReviews } = useBlocks();
+  // Any block change that reached the server (hide or unhide a review author, block or unblock a salon), and app foreground: reload,
+  // so unhidden reviews come back too. The card itself goes at once through useBlocks() in ReviewsTab.
+  const [blockRev, setBlockRev] = useState(0);
+  useLive(['feed'], () => setBlockRev((n) => n + 1));
   useEffect(() => {
-    if (!hiddenReviews.size) return;
+    if (!blockRev) return;
     let alive = true;
     getSalon(id).then((s) => { if (alive) setSalon(s); }).catch(() => {});
     return () => { alive = false; };
-  }, [hiddenReviews]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [blockRev]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (salon === undefined) {
     return (

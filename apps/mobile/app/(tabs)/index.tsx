@@ -20,6 +20,8 @@ import { inboxUnread } from '@/lib/api-account';
 import { setNavBadges, useNavBadges } from '@/lib/nav-badges';
 import { circShadow, font, photoShadow } from '@/theme/tokens';
 import { PROOF_MIN } from '@/lib/format';
+import { useLive } from '@/lib/live';
+import { useBlocks } from '@/lib/moderation';
 
 const CATS = [
   { k: 'Saç', c: ['#ece6ff', '#272040'], img: require('../../assets/img/p7755225.jpg'), q: 'hair' },
@@ -53,23 +55,31 @@ export default function Home() {
     sess?.token ? inboxUnread(sess.token).then((n) => setNavBadges({ notif: n })) : Promise.resolve(setNavBadges({ notif: 0 })),
   ]), [sess?.token]);
   useEffect(() => { loadAll(); }, [loadAll]);
+  // Upcoming visit + inbox badge follow bookings made, cancelled or confirmed anywhere; a block/unblock reloads the content blocks.
+  useLive(['bookings', 'notifications'], () => {
+    const tk = getSession()?.token; if (!tk) return;
+    return Promise.allSettled([listBookings(tk).then(setBooks), inboxUnread(tk).then((n) => setNavBadges({ notif: n }))]);
+  });
+  useLive(['feed'], loadAll);
+  const blocked = useBlocks().salons;
   const onRefresh = useCallback(() => { setRefreshing(true); loadAll().finally(() => setRefreshing(false)); }, [loadAll]);
   const goSearch = useCallback((q?: string, extra?: Record<string, string>) => router.navigate({ pathname: '/search', params: { ...(q ? { q } : {}), ...extra, k: String(Date.now()) } } as any), []);
   // Derived like the web home: one showcase list feeds open-now, rated, new and trending; the campaign endpoints feed the rest.
-  const all = show ?? [];
+  const all = React.useMemo(() => (show ?? []).filter((x) => !blocked.has(x.id)), [show, blocked]);
   const hasPhoto = (x: Salon) => !!(x.photos[0] ?? x.coverImageUrl);
   const openNow = React.useMemo(() => (show === null ? null : all.filter((x) => x.openNow === true && hasPhoto(x)).slice(0, 8)), [show]); // eslint-disable-line react-hooks/exhaustive-deps
   const rated = React.useMemo(() => (show === null ? null : all.filter((x) => x.ratingAverage != null).sort((a, b) => (b.ratingScore ?? b.ratingAverage ?? 0) - (a.ratingScore ?? a.ratingAverage ?? 0) || b.reviewCount - a.reviewCount).slice(0, 5)), [show]); // eslint-disable-line react-hooks/exhaustive-deps
   const fresh = React.useMemo(() => (show === null ? null : [...all].filter(hasPhoto).sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? '')).slice(0, 6)), [show]); // eslint-disable-line react-hooks/exhaustive-deps
   const trending = React.useMemo(() => (show === null ? null : [...all].filter((x) => x.weeklyBookings > 0).sort((a, b) => b.weeklyBookings - a.weeklyBookings).slice(0, 4)), [show]); // eslint-disable-line react-hooks/exhaustive-deps
-  const disc = camp === null || show === null ? null : camp.length ? camp : all.filter((x) => x.discountPercent);
-  const sponsored = spon === null || show === null ? null : spon.length ? spon : all.filter((x) => x.featured);
-  const picks = rec === null || top === null ? null : rec.length ? rec : (top ?? []).filter((x) => x.weeklyBookings > 0).slice(0, 6);
+  const keep = (l: Salon[]) => (blocked.size ? l.filter((x) => !blocked.has(x.id)) : l);
+  const disc = camp === null || show === null ? null : camp.length ? keep(camp) : all.filter((x) => x.discountPercent);
+  const sponsored = spon === null || show === null ? null : spon.length ? keep(spon) : all.filter((x) => x.featured);
+  const picks = rec === null || top === null ? null : rec.length ? keep(rec) : keep(top ?? []).filter((x) => x.weeklyBookings > 0).slice(0, 6);
   const today = new Date().toISOString().slice(0, 10);
   const upcoming = (books ?? []).filter((b) => !['CANCELLED', 'COMPLETED', 'NO_SHOW'].includes(b.status) && b.date >= today).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time))[0];
   const rebook = (() => { const seen = new Set<string>(); return (books ?? []).filter((b) => b.status === 'COMPLETED' && !seen.has(b.salonId) && seen.add(b.salonId)).slice(0, 3); })();
   // Story rings: real stories when they exist, otherwise the salons' own cover photos so the rail is never a single ring.
-  const rings: StoryRing[] = (stories && stories.length ? stories : all.filter((x) => x.coverImageUrl ?? x.photos[0]).map((x) => ({ salonId: x.id, name: x.name, coverUrl: x.coverImageUrl ?? x.photos[0], seenByMe: false, items: [] })));
+  const rings: StoryRing[] = (stories && stories.length ? stories.filter((x) => !blocked.has(x.salonId)) : all.filter((x) => x.coverImageUrl ?? x.photos[0]).map((x) => ({ salonId: x.id, name: x.name, coverUrl: x.coverImageUrl ?? x.photos[0], seenByMe: false, items: [] })));
   const first = sess?.name?.split(' ')[0];
   return (
     <ScrollView refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={t.violet} colors={[t.violet]} progressViewOffset={ins.top} />} overScrollMode="never" style={{ flex: 1, backgroundColor: t.canvas }} contentContainerStyle={{ paddingTop: ins.top, paddingHorizontal: 16, paddingBottom: dockPad }} showsVerticalScrollIndicator={false}>
@@ -139,7 +149,7 @@ export default function Home() {
       <Block title={tr('topRated')} more={tr('all')} onMore={() => goSearch(undefined, { rated: '1' })} rows={rated} h={248}>
         <RankedList rows={rated ?? []} line={(x) => [x.city, `${x.reviewCount}`].filter(Boolean).join(' · ')} /></Block>
       <Block title={tr('hNew')} more={tr('all')} onMore={() => goSearch()} rows={fresh}><SalonRail rows={fresh ?? []} /></Block>
-      <Ilk100 rows={ilk} />
+      <Ilk100 rows={ilk && keep(ilk)} />
       <Block title={tr('hTrending')} rows={trending} h={200}><RankedList rows={trending ?? []} line={(x) => (x.weeklyBookings >= PROOF_MIN ? `+${x.weeklyBookings} ${tr('hWeekly')}` : '')} /></Block>
       <Reviews rows={revs} />
       <HomeEnd onAll={() => goSearch()} />

@@ -1,5 +1,6 @@
 import { useDockInset } from '@/lib/dock';
 import { setNavBadges } from '@/lib/nav-badges';
+import { useLive } from '@/lib/live';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Linking, RefreshControl, ScrollView, View } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
@@ -46,6 +47,8 @@ export default function Bookings() {
   };
   const pull = () => { setPulling(true); void load().finally(() => setPulling(false)); };
   useEffect(() => { setRows(null); void load(); }, [sess?.token]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Book / cancel / reschedule anywhere, a push, the salon confirming: the list follows without a pull (light poll only while open).
+  useLive(['bookings'], load, { poll: 45_000 });
 
   const today = useMemo(() => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; }, []);
   const todayIso = isoDate(today);

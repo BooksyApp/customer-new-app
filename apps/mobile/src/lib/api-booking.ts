@@ -1,8 +1,14 @@
 import { ApiError, assetUrl, num, request, str } from './api';
+import { invalidate } from './live';
 import { mockBookings, mockCreate, mockEta, mockSalon, mockSlots } from './mocks-booking';
 
 export { ApiError };
 const MOCK = process.env.EXPO_PUBLIC_USE_MOCKS === '1';
+
+/** After a booking mutation succeeds: every screen showing bookings, the home 'upcoming' card and the inbox reload (src/lib/live.ts); free slots changed too. */
+function changed<T>(p: Promise<T>, slots = true): Promise<T> {
+  return p.then((r) => { if (slots) clearSlotCache(); invalidate('bookings', 'notifications'); return r; });
+}
 
 export type BookQuestion = { text: string; required: boolean };
 export type BookService = { id: string; name: string; price: number | null; durationMinutes: number; category: string | null; photoUrl: string | null; priceType?: string | null; priceMax?: number | null; questions?: BookQuestion[];
@@ -182,11 +188,11 @@ export function prefetchSlots(salonId: string, serviceIds: string[]) {
  */
 export async function createBooking(token: string, p: { salonId: string; date: string; time: string; items: { serviceId: string; staffId: string | null; auto?: boolean; answers?: { question: string; answer: string }[] }[]; notes?: string }) {
   if (MOCK) { mockCreate(p.time); return { visitId: 'mock' } as { visitId: string; startTime?: string; endTime?: string; status?: string; items?: { status?: string }[] }; }
-  return request<{ visitId: string; startTime?: string; endTime?: string; status?: string; items?: { status?: string }[] }>('/api/customer/bookings/cart', 'POST', {
+  return changed(request<{ visitId: string; startTime?: string; endTime?: string; status?: string; items?: { status?: string }[] }>('/api/customer/bookings/cart', 'POST', {
     businessId: p.salonId, appointmentDate: p.date, startTime: p.time, paymentPreference: 'SALON',
     items: p.items.map((i) => ({ serviceId: i.serviceId, ...(i.staffId ? { staffId: i.staffId, ...(i.auto ? { staffAutoAssigned: true } : {}) } : {}), ...(i.answers?.length ? { answers: i.answers } : {}) })),
     ...(p.notes ? { notes: p.notes } : {}),
-  }, token);
+  }, token));
 }
 
 /** One thing the customer books: an ordinary service, or a combo with its steps (slot items sharing a packageId). */
@@ -301,15 +307,15 @@ export const isClosedStatus = (status: string) => /CANCEL|DECLIN|REJECT|NO_SHOW/
 
 /** Contract section 6: own booking, same day only. */
 export const lateBooking = (token: string, id: string, minutes: number) =>
-  MOCK ? Promise.resolve({ id, lateMinutes: minutes }) : request<{ id: string; lateMinutes: number }>(`/api/customer/bookings/${encodeURIComponent(id)}/late`, 'POST', { minutes }, token);
+  changed(MOCK ? Promise.resolve({ id, lateMinutes: minutes }) : request<{ id: string; lateMinutes: number }>(`/api/customer/bookings/${encodeURIComponent(id)}/late`, 'POST', { minutes }, token), false);
 
 /** Moves one booking to another offered time (same service, same person). 409 when the time is gone. */
 export const rescheduleBooking = (token: string, id: string, date: string, time: string) =>
-  MOCK ? Promise.resolve({}) : request<unknown>(`/api/customer/bookings/${encodeURIComponent(id)}`, 'PUT', { appointmentDate: date, startTime: time }, token);
+  changed(MOCK ? Promise.resolve({}) : request<unknown>(`/api/customer/bookings/${encodeURIComponent(id)}`, 'PUT', { appointmentDate: date, startTime: time }, token));
 
 /** Moves the whole multi-service visit (every part keeps its master where possible). 409 when the time no longer fits the chain. */
 export const rescheduleVisit = (token: string, visitId: string, date: string, time: string) =>
-  MOCK ? Promise.resolve({}) : request<unknown>(`/api/customer/bookings/visit/${encodeURIComponent(visitId)}/reschedule`, 'POST', { appointmentDate: date, startTime: time }, token);
+  changed(MOCK ? Promise.resolve({}) : request<unknown>(`/api/customer/bookings/visit/${encodeURIComponent(visitId)}/reschedule`, 'POST', { appointmentDate: date, startTime: time }, token));
 
 /**
  * A readable reason for a failed booking call: specific Azerbaijani text for the known server messages, the server's own sentence when it
@@ -330,10 +336,10 @@ export function bookingErrorText(e: unknown, fallback: string): string {
 }
 
 export const cancelBooking = (token: string, id: string, reason?: string) =>
-  MOCK ? Promise.resolve() : request<void>(`/api/customer/bookings/${encodeURIComponent(id)}/cancel`, 'POST', reason ? { reason } : undefined, token);
+  changed(MOCK ? Promise.resolve() : request<void>(`/api/customer/bookings/${encodeURIComponent(id)}/cancel`, 'POST', reason ? { reason } : undefined, token));
 /** Cancels every part of a multi-service visit at once. */
 export const cancelVisit = (token: string, visitId: string, reason?: string) =>
-  MOCK ? Promise.resolve({}) : request<unknown>(`/api/customer/bookings/visit/${encodeURIComponent(visitId)}/cancel`, 'POST', reason ? { reason } : undefined, token);
+  changed(MOCK ? Promise.resolve({}) : request<unknown>(`/api/customer/bookings/visit/${encodeURIComponent(visitId)}/cancel`, 'POST', reason ? { reason } : undefined, token));
 
 /** Leave time hint. Null when the server has none or on failure; lat/lng optional. */
 export type BookingEta = { minutesUntilStart: number; leaveBy: string | null; travelMinutes: number | null; distanceKm: number | null };
@@ -342,4 +348,4 @@ export const bookingEta = (token: string, id: string, pos?: { lat: number; lng: 
 
 /** Review of a finished visit: businessId is the salon, appointmentId the booking. */
 export const submitReview = (token: string, p: { salonId: string; appointmentId: string; rating: number; comment?: string }) =>
-  MOCK ? Promise.resolve({}) : request<unknown>('/api/reviews', 'POST', { businessId: p.salonId, appointmentId: p.appointmentId, rating: p.rating, ...(p.comment ? { comment: p.comment } : {}) }, token);
+  changed(MOCK ? Promise.resolve({}) : request<unknown>('/api/reviews', 'POST', { businessId: p.salonId, appointmentId: p.appointmentId, rating: p.rating, ...(p.comment ? { comment: p.comment } : {}) }, token), false);

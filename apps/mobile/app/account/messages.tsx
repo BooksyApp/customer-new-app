@@ -1,4 +1,5 @@
 import React, { useCallback, useState } from 'react';
+import { useLive } from '@/lib/live';
 import { FlatList, RefreshControl, TextInput, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -29,6 +30,8 @@ export default function Messages() {
   const [rows, setRows] = useState<A.Conversation[] | null | 'err'>(null); const [q, setQ] = useState(''); const [ref, setRef] = useState(false);
   const load = useCallback(() => { if (!s?.token) return Promise.resolve(); return A.msg.list(s.token).then(setRows).catch(() => setRows('err')); }, [s?.token]);
   useFocusEffect(useCallback(() => { load(); }, [load]));
+  // New message push, app foreground, or a salon blocked/unblocked: the inbox follows while it is open.
+  useLive(['chat', 'feed'], load);
   const none = Array.isArray(rows) && rows.length === 0;
   const salons = useShowcase(6, none);
   if (!s) return <SignedOut kind="chat" title={tr('acMsgTitle')} icon="chat" h={tr('acSoMsgH')} p={tr('acSoMsgS')} />;

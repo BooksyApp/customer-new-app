@@ -1,4 +1,5 @@
 import { useDockInset } from '@/lib/dock';
+import { useBlocks } from '@/lib/moderation';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ScrollView, Switch, TextInput, View } from 'react-native';
 import { Pressable } from '@/components/Pressable';
@@ -88,13 +89,14 @@ export default function Search() {
 
   const distTo = (s: SearchSalon, p: Pos | null) => (p && s.latitude != null && s.longitude != null ? distanceKm(p.latitude, p.longitude, s.latitude, s.longitude) : null);
 
+  const blocked = useBlocks().salons;
   const rows = useMemo(() => {
-    let r = salons ?? [];
+    let r = (salons ?? []).filter((s) => !blocked.has(String(s.id)));
     if (rated) r = r.filter((s) => (s.ratingAverage ?? 0) >= 4.5);
     if (near && pos) r = [...r].sort((a, b) => (distTo(a, pos) ?? 1e9) - (distTo(b, pos) ?? 1e9));
     else if (byPrice) r = [...r].sort((a, b) => (a.minPrice ?? 1e9) - (b.minPrice ?? 1e9));
     return r;
-  }, [salons, rated, near, byPrice, pos]);
+  }, [salons, rated, near, byPrice, pos, blocked]);
 
   const [tk, setTk] = useState<string | null>(getSession()?.token ?? null);
   useEffect(() => onSession((s) => setTk(s?.token ?? null)), []);

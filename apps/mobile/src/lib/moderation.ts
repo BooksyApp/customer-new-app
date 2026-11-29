@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { request, str } from './api';
 import { getSession, onSession } from './session';
+import { invalidate, onInvalidate } from './live';
 
 /**
  * Report + block for content made by others (App Store Guideline 1.2).
@@ -49,7 +50,8 @@ export function useBlocks(): State {
 }
 
 let loadedFor: string | null = null;
-/** Loads the signed-in customer's salon blocks once per session (hidden reviews are filtered by the server already). */
+const same = (a: Set<string>, b: Set<string>) => a.size === b.size && [...a].every((x) => b.has(x));
+/** Loads the signed-in customer's salon blocks (once per session, or again with force). Emits only when the set really changed. */
 export async function syncBlocks(force = false) {
   const tk = getSession()?.token;
   if (!tk) { if (state.salons.size || state.reviews.size) { state = { salons: new Set(), reviews: new Set() }; emit(); } loadedFor = null; return [] as Block[]; }
@@ -57,32 +59,38 @@ export async function syncBlocks(force = false) {
   loadedFor = tk;
   try {
     const rows = await modApi.blocks(tk);
-    state.salons = new Set(rows.filter((b) => b.targetType === 'SALON' && b.salonId).map((b) => b.salonId!));
-    emit();
+    const salons = new Set(rows.filter((b) => b.targetType === 'SALON' && b.salonId).map((b) => b.salonId!));
+    if (!same(salons, state.salons)) { state.salons = salons; emit(); }
     return rows;
   } catch { loadedFor = null; return null; }
 }
 onSession(() => { syncBlocks().catch(() => {}); });
+// Back from the background (or any full refresh): pick up blocks made on another device.
+onInvalidate((t) => { if (t.has('feed') && getSession()?.token) syncBlocks(true).catch(() => {}); });
 
-export async function blockSalon(tk: string, salonId: string) {
-  const b = await modApi.block(tk, 'SALON', salonId);
-  state.salons.add(String(salonId)); emit();
-  return b;
+/**
+ * Every block / unblock: the local mirror changes first (all lists filter through useBlocks() at once), the server call follows and
+ * is rolled back on failure, then every screen that shows salon content reloads from the server (src/lib/live.ts topic 'feed'),
+ * so unblocked content comes back without a restart.
+ */
+async function optimistic<T>(apply: () => void, call: () => Promise<T>): Promise<T> {
+  const before: State = { salons: new Set(state.salons), reviews: new Set(state.reviews) };
+  apply(); emit();
+  try {
+    const r = await call();
+    invalidate('feed', 'chat', 'blocks');
+    return r;
+  } catch (e) { state = before; emit(); throw e; }
 }
-export async function hideReviewAuthor(tk: string, reviewId: string) {
-  const b = await modApi.block(tk, 'USER', reviewId);
-  state.reviews.add(String(reviewId)); emit();
-  return b;
-}
-export async function unblock(tk: string, b: Block) {
-  await modApi.unblock(tk, b.id);
-  if (b.salonId) state.salons.delete(b.salonId);
-  emit();
-}
-export async function unblockSalon(tk: string, salonId: string) {
-  await modApi.unblockSalon(tk, salonId);
-  state.salons.delete(String(salonId)); emit();
-}
+export const blockSalon = (tk: string, salonId: string) =>
+  optimistic(() => { state.salons.add(String(salonId)); }, () => modApi.block(tk, 'SALON', salonId));
+export const hideReviewAuthor = (tk: string, reviewId: string) =>
+  optimistic(() => { state.reviews.add(String(reviewId)); }, () => modApi.block(tk, 'USER', reviewId));
+/** A hidden review author is stored by user on the server, by review here: an unblock drops the local review mask; the reload re-filters the rest. */
+export const unblock = (tk: string, b: Block) =>
+  optimistic(() => { if (b.salonId) state.salons.delete(b.salonId); if (b.targetType === 'USER') state.reviews.clear(); }, () => modApi.unblock(tk, b.id));
+export const unblockSalon = (tk: string, salonId: string) =>
+  optimistic(() => { state.salons.delete(String(salonId)); }, () => modApi.unblockSalon(tk, salonId));
 
 // ---------- the one sheet for the whole app ----------
 let openSheet: ((t: ModTarget) => void) | null = null;
