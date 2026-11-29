@@ -36,7 +36,6 @@ export function DesktopHeader() {
       <div className="rt">
         <Link href="/for-business" style={on(p, "/for-business") ? { color: "var(--vtext)", fontWeight: 700, whiteSpace: "nowrap" } : { whiteSpace: "nowrap" }}>{t("forBusiness")}</Link>
         {ready && token && <BellButton token={token} />}
-        <ThemeButton />
         {ready && token ? <Link href="/me" className="me"><div className="ring"><span style={{ width: 34, height: 34 }}>{(name || "?").charAt(0).toUpperCase()}</span></div><b style={{ fontSize: 14.5 }}>{name.split(" ")[0]}</b></Link>
           : ready ? <Link href="/signin" className="btn btn-ol s">{t("signIn")}</Link> : null}
       </div>
@@ -93,12 +92,6 @@ export function BellBadges() {
   return null;
 }
 
-function ThemeButton() {
-  const [dk, setDk] = useState(false);
-  useEffect(() => setDk(document.body.classList.contains("dk")), []);
-  return <button type="button" className="circ" style={{ width: 40, height: 40 }} aria-label="theme" onClick={() => { const n = !dk; document.body.classList.toggle("dk", n); try { localStorage.setItem("booqi.theme", n ? "dark" : "light"); } catch {} setDk(n); }}><Ic n={dk ? "sun" : "moon"} /></button>;
-}
-
 /** mhd() + tabs() of the spec for < 900px. */
 export function MobileChrome() {
   const t = useTranslations("n.nav");
@@ -118,7 +111,7 @@ export function MobileHead() {
   const t = useTranslations("n.nav");
   return (
     <div className="mhd"><Link href="/"><img src="/img/booqi-wordmark.svg" alt="booqi" /></Link>
-      <span style={{ display: "flex", gap: 8, alignItems: "center" }}><ThemeButton />{ready && !token && <Link href="/signin" className="btn btn-ol s">{t("signIn")}</Link>}</span></div>
+      <span style={{ display: "flex", gap: 8, alignItems: "center" }}>{ready && !token && <Link href="/signin" className="btn btn-ol s">{t("signIn")}</Link>}</span></div>
   );
 }
 
