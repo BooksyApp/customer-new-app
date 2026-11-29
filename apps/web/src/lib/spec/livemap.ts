@@ -3,6 +3,7 @@
  * (light and dark). The spec's own rating pin is the HTML marker; the spec's mini card is filled with the selected salon.
  * maplibre is loaded lazily (dynamic import) so it never touches first paint.
  */
+import { getUserPos, requestPos } from "../user-location";
 import type { Map as MLMap, Marker, LngLatBounds } from "maplibre-gl";
 
 export type GeoSalon = { id: string; lat: number; lng: number; label: string; cover?: string | null };
@@ -14,6 +15,9 @@ export type MapCtl = {
   getBounds: () => LngLatBounds | null;
   px: (id: string) => { x: number; y: number } | null;
   destroy: () => void;
+  /** Blue "you are here" dot; null removes it. */
+  setMe: (p: { lat: number; lng: number } | null) => void;
+  flyTo: (lat: number, lng: number, zoom?: number) => void;
 };
 type Opts = {
   points: GeoSalon[];
@@ -130,6 +134,12 @@ export async function mountMap(host: HTMLElement, o: Opts): Promise<MapCtl> {
     getBounds: () => map.getBounds(),
     px: (id) => { const p = pts.find((x) => x.id === id); if (!p) return null; const q = map.project([p.lng, p.lat]); return { x: q.x, y: q.y }; },
     destroy: () => { map.remove(); cv.remove(); },
+    setMe: (p) => {
+      me?.remove(); me = null; if (!p) return;
+      const d = document.createElement("div"); const dot = document.createElement("span"); dot.className = "me-dot"; dot.setAttribute("aria-label", "Sizin yeriniz"); dot.style.cssText = "position:relative;left:auto;top:auto;display:block"; d.appendChild(dot);
+      me = new ml.Marker({ element: d }).setLngLat([p.lng, p.lat]).addTo(map);
+    },
+    flyTo: (lat, lng, zoom = 13) => { programmatic = true; map.flyTo({ center: [lng, lat], zoom, duration: 600 }); },
   };
   map.on("styledata", () => { /* tune once per style load */ });
   map.once("load", () => { tune(map, !!o.dark); host.setAttribute("data-map-ready", "1"); });
@@ -145,12 +155,7 @@ export async function mountMap(host: HTMLElement, o: Opts): Promise<MapCtl> {
     circ.forEach((c, i) => { c.setAttribute("role", "button"); c.setAttribute("tabindex", "0"); c.setAttribute("aria-label", lab[i] ?? ""); c.style.cursor = "pointer";
       const run = () => {
         if (i === 0) map.zoomIn(); else if (i === 1) map.zoomOut();
-        else if (i === 2 && navigator.geolocation) navigator.geolocation.getCurrentPosition((g) => {
-          const pos = { lat: g.coords.latitude, lng: g.coords.longitude };
-          const d = document.createElement("div"); const dot = document.createElement("span"); dot.className = "me-dot"; dot.style.cssText = "position:relative;left:auto;top:auto;display:block"; d.appendChild(dot);
-          me?.remove(); me = new ml.Marker({ element: d }).setLngLat([pos.lng, pos.lat]).addTo(map);
-          programmatic = true; map.flyTo({ center: [pos.lng, pos.lat], zoom: 14 }); o.onLocate?.(pos);
-        }, () => { /* permission denied: nothing moves */ }, { timeout: 8000 });
+        else if (i === 2) void (getUserPos() ? Promise.resolve(getUserPos()) : requestPos()).then((pos) => { if (!pos) return; api.setMe(pos); api.flyTo(pos.lat, pos.lng, 14); o.onLocate?.(pos); });
       };
       c.addEventListener("click", (e) => { e.stopPropagation(); run(); }); c.addEventListener("keydown", (e) => { if ((e as KeyboardEvent).key === "Enter") run(); });
     });

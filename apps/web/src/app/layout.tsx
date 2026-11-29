@@ -9,6 +9,7 @@ import { ImgSrcset } from "@/components/ImgSrcset";
 import { cspNonce } from "@/lib/nonce";
 import { StoryHost } from "@/components/StoryViewer";
 import { BookingSourceTracker } from "@/components/BookingSourceTracker";
+import { LocationPrompt } from "@/components/LocationPrompt";
 import { RouteProgress } from "@/components/RouteProgress";
 import "./globals.css";
 import "@/styles/spec.css";
@@ -45,6 +46,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <StoryHost />
           <ImgSrcset />
           <BookingSourceTracker />
+          <LocationPrompt />
         </NextIntlClientProvider>
       </body>
     </html>
