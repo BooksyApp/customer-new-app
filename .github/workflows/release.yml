@@ -16,6 +16,7 @@ on:
       abi: { description: "Android ABI", type: choice, options: [both, x86_64, arm64-v8a], default: both }
       distribute: { description: "Android: upload to Firebase App Distribution (testers)", type: boolean, default: true }
       deploy: { description: "Web: deploy to the STAGING VPS (new-app.getbooqi.tech) after release", type: boolean, default: true }
+      aab: { description: "Android: also build a signed Play App Bundle (.aab) as a 7-day run artifact (skips the GitHub Release step)", type: boolean, default: false }
   push:
     tags: ["android-v*", "ios-v*", "web-v*"]
 concurrency: { group: release, cancel-in-progress: false }
@@ -33,6 +34,7 @@ jobs:
       abi: ${{ steps.m.outputs.abi }}
       distribute: ${{ steps.m.outputs.distribute }}
       deploy: ${{ steps.m.outputs.deploy }}
+      aab: ${{ steps.m.outputs.aab }}
     steps:
       - id: m
         env:
@@ -45,6 +47,7 @@ jobs:
           I_ABI: ${{ inputs.abi }}
           I_DIST: ${{ inputs.distribute }}
           I_DEPLOY: ${{ inputs.deploy }}
+          I_AAB: ${{ inputs.aab }}
         run: |
           if [ "$EVENT" = workflow_dispatch ]; then
             V="${I_VERSION#v}"; A=$I_ANDROID; I=$I_IOS; W=$I_WEB; ABI=$I_ABI; D=$I_DIST; DP=$I_DEPLOY
@@ -53,7 +56,8 @@ jobs:
             case "$P" in android) A=true;; ios) I=true;; web) W=true;; esac
           fi
           [[ "$V" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.]+)?$ ]] || { echo "bad version: $V" >&2; exit 1; }
-          { echo "version=$V"; echo "android=$A"; echo "ios=$I"; echo "web=$W"; echo "abi=$ABI"; echo "distribute=$D"; echo "deploy=$DP"; } >> "$GITHUB_OUTPUT"
+          [ "$EVENT" = workflow_dispatch ] && [ "$I_AAB" = true ] && AAB=true || AAB=false
+          { echo "version=$V"; echo "android=$A"; echo "ios=$I"; echo "web=$W"; echo "abi=$ABI"; echo "distribute=$D"; echo "deploy=$DP"; echo "aab=$AAB"; } >> "$GITHUB_OUTPUT"
           echo "### Release v$V: android=$A ios=$I web=$W" >> "$GITHUB_STEP_SUMMARY"
   android:
     name: Android → android-v${{ needs.meta.outputs.version }}
@@ -129,6 +133,23 @@ jobs:
           name: customer-new-app-staging-${{ env.V }}
           path: ${{ env.APK }}*
           retention-days: 14
+      - name: Bundle release (Play .aab, same signing)
+        if: needs.meta.outputs.aab == 'true'
+        working-directory: apps/mobile/android
+        env: { CMAKE_C_COMPILER_LAUNCHER: ccache, CMAKE_CXX_COMPILER_LAUNCHER: ccache }
+        run: |
+          ./gradlew bundleRelease --no-daemon -x lintVitalRelease -x lintVitalAnalyzeRelease -x lintVitalReportRelease
+          cd app/build/outputs/bundle/release
+          AAB="booqi-customer-${V}-vc$((2000 + GITHUB_RUN_NUMBER)).aab"; mv "$(ls *.aab | head -1)" "$AAB"
+          sha256sum "$AAB" | tee "$AAB.sha256"
+          echo "AAB=$PWD/$AAB" >> "$GITHUB_ENV"
+          echo "- Play bundle: $AAB (versionName $V, versionCode $((2000 + GITHUB_RUN_NUMBER)))" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: needs.meta.outputs.aab == 'true'
+        with:
+          name: customer-play-aab-${{ env.V }}
+          path: ${{ env.AAB }}*
+          retention-days: 7
       - name: Firebase App Distribution (testers; needs FIREBASE_SERVICE_ACCOUNT_JSON secret)
         if: needs.meta.outputs.distribute == 'true'
         env: { SA: "${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}" }
@@ -139,6 +160,7 @@ jobs:
             --app 1:209520070443:android:115a38c4ace2c2b9757f6e --groups testers --release-notes "customer-new-app $V staging (GitHub Actions)"
           rm -f "$RUNNER_TEMP/sa.json"; echo "FIREBASE=distributed to group testers" >> "$GITHUB_ENV"
       - name: GitHub Release android-v${{ env.V }}
+        if: needs.meta.outputs.aab != 'true'
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           PREV=$(git tag -l 'android-v*' --sort=-v:refname | grep -vx "android-v$V" | head -1 || true)
