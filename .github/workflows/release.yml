@@ -17,6 +17,7 @@ on:
       distribute: { description: "Android: upload to Firebase App Distribution (testers)", type: boolean, default: true }
       deploy: { description: "Web: deploy to the STAGING VPS (new-app.getbooqi.tech) after release", type: boolean, default: true }
       store_screenshots: { description: "App Store: upload store/ios screenshots to the EDITABLE version (az/primary, 6.9\" + 6.5\"); never submits", type: boolean, default: false }
+      screenshot_types: { description: "App Store screenshots: only these display types (comma list, e.g. APP_IPAD_PRO_3GEN_129); empty = all", type: string, default: "" }
   push:
     tags: ["android-v*", "ios-v*", "web-v*"]
 concurrency: { group: release, cancel-in-progress: false }
@@ -281,7 +282,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 20 }
       - name: Validate screenshots (dry run, no network)
-        env: { BUNDLE_ID: az.booqi.app }
+        env: { BUNDLE_ID: az.booqi.app, ONLY_TYPES: "${{ inputs.screenshot_types }}" }
         run: node apps/mobile/scripts/asc-screenshots.js --dry-run
       - name: Upload to App Store Connect
         env:
@@ -289,6 +290,7 @@ jobs:
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
           BUNDLE_ID: az.booqi.app
+          ONLY_TYPES: ${{ inputs.screenshot_types }}
         run: node apps/mobile/scripts/asc-screenshots.js
 
   web:

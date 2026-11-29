@@ -20,7 +20,10 @@ const die = (msg) => { console.log(`::error::screenshots: ${msg}`); summary(`- F
 const TYPES = [
   { dir: 'ios-6.9', type: 'APP_IPHONE_67', sizes: ['1320x2868', '1290x2796'] },
   { dir: 'ios-6.5', type: 'APP_IPHONE_65', sizes: ['1284x2778', '1242x2688'] },
+  { dir: 'ios-ipad-13', type: 'APP_IPAD_PRO_3GEN_129', sizes: ['2064x2752', '2048x2732'], optional: true }, // 13" iPad (supportsTablet)
 ];
+// ONLY_TYPES=APP_IPAD_PRO_3GEN_129 (comma list) limits the run to those display types; other sets are not touched.
+const ONLY = String(process.env.ONLY_TYPES || '').split(',').map((x) => x.trim()).filter(Boolean);
 // Versions whose screenshots may be edited. Everything else (WAITING_FOR_REVIEW, IN_REVIEW, PENDING_DEVELOPER_RELEASE,
 // READY_FOR_SALE / READY_FOR_DISTRIBUTION, PROCESSING_FOR_DISTRIBUTION, READY_FOR_REVIEW, ...) is left alone.
 const EDITABLE = ['PREPARE_FOR_SUBMISSION', 'DEVELOPER_REJECTED', 'REJECTED', 'METADATA_REJECTED', 'INVALID_BINARY'];
@@ -33,8 +36,9 @@ function pngInfo(buf) {
 function plan() {
   const out = [];
   for (const t of TYPES) {
+    if (ONLY.length && !ONLY.includes(t.type)) continue;
     const d = path.join(DIR, t.dir);
-    if (!fs.existsSync(d)) die(`missing folder ${d}`);
+    if (!fs.existsSync(d)) { if (t.optional) continue; die(`missing folder ${d}`); }
     const files = fs.readdirSync(d).filter((f) => /^\d{2}-.+\.png$/i.test(f)).sort((a, b) => parseInt(a, 10) - parseInt(b, 10));
     const stray = fs.readdirSync(d).filter((f) => !files.includes(f) && !f.startsWith('.'));
     if (stray.length) die(`${t.dir}: unexpected files (need NN-name.png): ${stray.join(', ')}`);
@@ -49,6 +53,7 @@ function plan() {
     });
     out.push({ ...t, shots });
   }
+  if (!out.length) die(`nothing to upload (ONLY_TYPES=${ONLY.join(',') || '-'})`);
   return out;
 }
 
