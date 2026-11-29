@@ -95,7 +95,7 @@ function Inner({ id }: { id: string }) {
       r.querySelectorAll(".mhd .circ").forEach((a) => { if (a.querySelector("use[href='#i-bell']")) go(a, "/me/notifications"); });
       r.querySelectorAll(".cat").forEach((a) => go(a, `/search?q=${encodeURIComponent(txt(a).replace(/\d+\s*salon.*$/, "").trim())}`));
       r.querySelectorAll(".look").forEach((a) => go(a, "/looks"));
-      r.querySelectorAll<HTMLElement>(".chips .chip").forEach((a) => { if (!a.getAttribute("data-go")) { const k = CHIPF.find(([re]) => re.test(txt(a)))?.[1]; go(a, `/search?${new URLSearchParams(k ? { ...(q ? { q } : {}), f: k } : { q: q || txt(a) })}`); }; });
+      r.querySelectorAll<HTMLElement>(".chips .chip").forEach((a) => { if (!a.getAttribute("data-go") && !a.closest("[data-fui]")) { const k = CHIPF.find(([re]) => re.test(txt(a)))?.[1]; go(a, `/search?${new URLSearchParams(k ? { ...(q ? { q } : {}), f: k } : { q: q || txt(a) })}`); }; });
       // search bars: the placeholder text becomes a real input, submit / magnifier go to /search?q=
       r.querySelectorAll<HTMLElement>(".srch").forEach((bar) => {
         if (!bar.querySelector("input")) {

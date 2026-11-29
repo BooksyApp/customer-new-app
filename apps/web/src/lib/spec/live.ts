@@ -12,6 +12,9 @@ import { USE_MOCKS } from "@/lib/mocks";
 import { purgeSamples, act, azDate, cur, emptyCard, fanEmpty, fillBox, fillCards, morph, fmt, go, hide, hideSec, km, own, section, txt } from "./dom";
 import { giftTile } from "./account";
 import { messagingApi } from "@/lib/api-messaging";
+import { createElement } from "react";
+import { ActiveFilters, FilterChips, mountInto } from "@/components/SearchFilters";
+import { buildSearch, parseSearch } from "@/lib/search-state";
 import { campCard, esc, ic, salonCard, searchCard, setMob, sponCard, topRow, type Card } from "./h";
 
 export type Ctx = {
@@ -274,7 +277,23 @@ function putCards(box: HTMLElement, cards: string[], empty: string): HTMLElement
 }
 
 // ---- search (W04) -------------------------------------------------------------------------------------------------
-const FKEY: [RegExp, string][] = [[/Bu gün/, "today"], [/4,5/, "rating"], [/Yaxında/, "near"], [/^Qiymət/, "price"], [/İndi açıq/, "open"], [/^Filtrlər/, "more"]];
+/** The frame's sample filter chips are replaced by the real, URL-driven filter bar; the active ones also show as removable chips under the bar. */
+function mountFilterUi(r: HTMLElement) {
+  const bar = r.querySelector<HTMLElement>(".chips"); if (!bar) return;
+  const src = { getAll: () => lastAll };
+  if (!bar.hasAttribute("data-fui")) {
+    bar.setAttribute("data-fui", "");
+    Object.assign(bar.style, { overflowX: "auto", overflowY: "hidden", scrollbarWidth: "none", minWidth: "0", flex: "1" });
+    const sb = r.querySelector<HTMLElement>(".srch"); if (sb && r.querySelector(".hd")) { sb.style.width = "340px"; sb.style.flex = "none"; }
+  }
+  mountInto(bar, createElement(FilterChips, { src }));
+  const cnt = Array.from(r.querySelectorAll<HTMLElement>("b, div, span")).find((e) => /^\d+ salon(,| ·|$)/.test(own(e)));
+  const rowEl = cnt && (cnt.parentElement?.matches(".row") ? cnt.parentElement : cnt);
+  if (rowEl && !r.querySelector("[data-fa]")) { const d = document.createElement("div"); d.setAttribute("data-fa", ""); rowEl.after(d); }
+  const fa = r.querySelector<HTMLElement>("[data-fa]"); if (fa) mountInto(fa, createElement(ActiveFilters, { src }));
+  // sample controls that did nothing useful now: the old "Filtrlər" pill and the sort chip (sorting lives in the bar)
+  r.querySelectorAll<HTMLElement>("span, div, .btn, .chip").forEach((e) => { if (e.children.length > 3 || e.closest(".map,[data-fui],[data-fa]")) return; const t = txt(e); if (/^Filtrlər(\s·\s\d+)?$/.test(t) || (/^Ən yaxın$/.test(t) && e.classList.contains("chip"))) hide(e); });
+}
 function searchLine(s: PublicSalon, d: number | null | undefined): string {
   const c = toCard(s, d);
   const top = s.topServices?.[0];
@@ -394,47 +413,6 @@ function hoverLink(r: HTMLElement) {
   r.addEventListener("mouseover", (e) => { const c = (e.target as HTMLElement).closest<HTMLElement>(".sc[data-sid]"); (r.querySelector<HTMLElement>(".map") as HostX | null)?._ctl?.hover(c?.getAttribute("data-sid") ?? null); void m; });
   r.addEventListener("mouseleave", () => (r.querySelector<HTMLElement>(".map") as HostX | null)?._ctl?.hover(null));
 }
-export const PRICE_MAX = 50;
-const SORTS: [string, string][] = [["", "Əlaqəli"], ["near", "Ən yaxın"], ["rating", "Ən yüksək reytinq"], ["price", "Ən ucuz"], ["popular", "Ən çox rezerv"]];
-const XP = ["cat", "pmax", "km", "sort", "rmin"];
-/** Filters panel (centered dialog on desktop, bottom sheet at 390). Every control writes to the URL query; it is built on demand, so it starts closed. */
-function openFilterPanel(ctx: Ctx) {
-  if (document.querySelector("[data-panel]")) return;
-  const sp = new URLSearchParams(ctx.here.split("?")[1] ?? "");
-  const f = new Set((sp.get("f") ?? "").split(",").filter(Boolean));
-  const cats = Array.from(lastAll.reduce((m, s) => (s.category ? m.set(s.category, (m.get(s.category) ?? 0) + 1) : m), new Map<string, number>()).entries()).sort((a, b) => b[1] - a[1]).slice(0, 10).map((x) => x[0]);
-  const st = { cat: sp.get("cat") ?? "", pmax: sp.get("pmax") ?? (f.has("price") ? String(PRICE_MAX) : ""), rmin: sp.get("rmin") ?? (f.has("rating") ? "4.5" : ""), km: sp.get("km") ?? "", sort: sp.get("sort") ?? "", open: f.has("open"), today: f.has("today") };
-  const el = document.createElement("div"); el.setAttribute("data-panel", "");
-  el.style.cssText = "position:fixed;inset:0;z-index:400;background:rgba(20,15,35,.5);display:flex;align-items:flex-end;justify-content:center";
-  const grp = (t: string, key: keyof typeof st, opts: [string, string][]) => `<div class="b8" style="font-size:15px;margin:16px 0 8px">${t}</div><div class="chips" style="flex-wrap:wrap;gap:8px">${opts.map(([v, l]) => `<span class="chip ${st[key] === v ? "on" : ""}" role="button" tabindex="0" data-g="${key}" data-v="${esc(v)}">${esc(l)}</span>`).join("")}</div>`;
-  const render = () => {
-    el.innerHTML = `<div role="dialog" aria-modal="true" aria-label="Filtrlər" class="card fpanel" style="width:100%;max-width:520px;max-height:88dvh;overflow:auto;padding:22px;border-radius:24px 24px 0 0;background:var(--surface,#fff)"><div class="row sp"><b style="font-size:22px">Filtrlər</b><span class="circ" role="button" tabindex="0" aria-label="Bağla" data-x style="width:36px;height:36px">${ic("x")}</span></div>
-${grp("Nə vaxt", "today", [["", "Hamısı"], ["1", "Bu gün boş vaxt"]])}${cats.length ? grp("Kateqoriya", "cat", [["", "Hamısı"], ...cats.map((c) => [c, c] as [string, string])]) : ""}
-${grp("Qiymət (maks.)", "pmax", [["", "Hamısı"], ["20", "20 ₼-dək"], ["30", "30 ₼-dək"], ["50", "50 ₼-dək"], ["100", "100 ₼-dək"]])}${grp("Reytinq", "rmin", [["", "Hamısı"], ["4", "4,0+"], ["4.5", "4,5+"]])}
-${grp("Məsafə", "km", [["", "Hamısı"], ["1", "1 km"], ["3", "3 km"], ["5", "5 km"], ["10", "10 km"]])}${grp("İndi", "open", [["", "Hamısı"], ["1", "İndi açıqdır"]])}${grp("Sıralama", "sort", SORTS)}
-<div class="row gap8" style="margin-top:22px"><span class="btn btn-ol" role="button" tabindex="0" data-fclear>Təmizlə</span><span class="btn btn-v" style="flex:1" role="button" tabindex="0" data-fok>Göstər</span></div></div>`;
-    if (matchMedia("(min-width:768px)").matches) { el.style.alignItems = "center"; (el.firstElementChild as HTMLElement).style.borderRadius = "24px"; }
-  };
-  render();
-  const close = () => { el.remove(); document.removeEventListener("keydown", kd); };
-  const kd = (e: KeyboardEvent) => { if (e.key === "Escape") close(); };
-  document.addEventListener("keydown", kd);
-  const press = (t: HTMLElement) => {
-    if (t === el || t.closest("[data-x]")) { close(); return; }
-    const c = t.closest<HTMLElement>("[data-g]");
-    if (c) { const k = c.dataset.g as keyof typeof st; const v = c.dataset.v ?? ""; if (k === "open" || k === "today") (st[k] as boolean) = v === "1"; else (st[k] as string) = v; render(); return; }
-    if (t.closest("[data-fclear]")) { Object.assign(st, { cat: "", pmax: "", rmin: "", km: "", sort: "", open: false, today: false }); render(); return; }
-    if (t.closest("[data-fok]")) {
-      const n = new URLSearchParams(); if (ctx.q) n.set("q", ctx.q);
-      const fl = [st.today ? "today" : "", st.open ? "open" : "", f.has("near") ? "near" : ""].filter(Boolean); if (fl.length) n.set("f", fl.join(","));
-      if (st.cat) n.set("cat", st.cat); if (st.pmax) n.set("pmax", st.pmax); if (st.rmin) n.set("rmin", st.rmin); if (st.km) n.set("km", st.km); if (st.sort) n.set("sort", st.sort);
-      close(); const q2 = n.toString(); ctx.router.push(`/search${q2 ? `?${q2}` : ""}`);
-    }
-  };
-  el.addEventListener("click", (e) => { e.stopPropagation(); press(e.target as HTMLElement); });
-  el.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); press(e.target as HTMLElement); } });
-  document.body.append(el); (el.querySelector("[data-fok]") as HTMLElement | null)?.focus();
-}
 let lastAll: PublicSalon[] = [];
 let searchRun = 0; // rapid chip/filter taps start overlapping runs: only the newest renders (each render rebuilds ~100 cards and the map pins)
 async function search(ctx: Ctx) {
@@ -443,40 +421,32 @@ async function search(ctx: Ctx) {
   if (my !== searchRun) return;
   if (ctx.token) savedIds = new Set((await api.savedSalons(ctx.token)).map(String));
   lastAll = all;
-  const f = new Set(ctx.f);
-  const xp = new URLSearchParams(ctx.here.split("?")[1] ?? "");
-  const cat = xp.get("cat") ?? "", pmax = Number(xp.get("pmax") ?? "") || (f.has("price") ? PRICE_MAX : 0), rmin = Number(xp.get("rmin") ?? "") || (f.has("rating") ? 4.5 : 0), kmMax = Number(xp.get("km") ?? "") || 0, sort = xp.get("sort") ?? "";
-  const nActive = f.size + XP.filter((k) => xp.get(k)).length - (f.has("price") && xp.get("pmax") ? 1 : 0);
+  const fs = parseSearch(ctx.here.split("?")[1] ?? "");
+  const { cat, pmin, pmax, rmin, sort } = fs;
   const q = ctx.q.toLowerCase();
   let list = q ? all.filter((s) => `${hay(s)} ${s.city ?? ""} ${s.businessAddress ?? ""}`.toLowerCase().includes(q) || (s.matchedService?.name ?? "").toLowerCase().includes(q)) : all.slice();
   let note = "";
-  if (f.has("today")) { const d = new Set((await api.salons({ date: iso(new Date()) }).catch(() => [])).map((s) => String(s.id))); list = list.filter((s) => d.has(String(s.id))); }
+  if (fs.date) { const d = new Set((await api.salons({ date: fs.date }).catch(() => [])).map((s) => String(s.id))); list = list.filter((s) => d.has(String(s.id))); }
   if (rmin) list = list.filter((s) => (s.ratingAverage ?? 0) >= rmin);
   if (cat) list = list.filter((s) => (s.category ?? "").toLowerCase() === cat.toLowerCase());
-  if (f.has("open")) list = list.filter((s) => s.openNow === true);
-  if (pmax) list = list.filter((s) => s.minPrice != null && s.minPrice <= pmax);
+  if (fs.open) list = list.filter((s) => s.openNow === true);
+  if (pmin || pmax) list = list.filter((s) => s.minPrice != null && s.minPrice >= pmin && (!pmax || s.minPrice <= pmax));
+  if (fs.area) { const a = fs.area.toLowerCase(); list = list.filter((s) => `${s.businessAddress ?? ""} ${s.city ?? ""}`.toLowerCase().includes(a)); }
   lastKey = ctx.here.split("?")[1] ?? "";
   if (area && area.key !== lastKey) area = null;
   if (area) { const A = area; list = list.filter((s) => !hasGeo(s) ? false : (s.latitude as number) >= A.s && (s.latitude as number) <= A.n && (s.longitude as number) >= A.w && (s.longitude as number) <= A.e); }
   const dmap = new Map<string, number | null>();
-  if (f.has("near") || kmMax || sort === "near") {
+  if (fs.near) {
     const p = await getPos();
     if (!p) note = "Yaxınlıq üçün brauzerdə məkan icazəsi verin";
-    else { list.forEach((s) => dmap.set(String(s.id), dist(p, s))); list = list.filter((s) => dmap.get(String(s.id)) != null).sort((a, b) => dmap.get(String(a.id))! - dmap.get(String(b.id))!); list = list.filter((s) => dmap.get(String(s.id))! <= (kmMax || 15)); }
+    else { list.forEach((s) => dmap.set(String(s.id), dist(p, s))); list = list.filter((s) => dmap.get(String(s.id)) != null).sort((a, b) => dmap.get(String(a.id))! - dmap.get(String(b.id))!); }
   }
   if (sort === "rating") list = list.slice().sort((a, b) => (b.ratingAverage ?? 0) - (a.ratingAverage ?? 0) || b.reviewCount - a.reviewCount);
   else if (sort === "price") list = list.slice().sort((a, b) => (a.minPrice ?? 1e9) - (b.minPrice ?? 1e9));
-  else if (sort === "popular") list = list.slice().sort((a, b) => ((b as { weeklyBookings?: number }).weeklyBookings ?? 0) - ((a as { weeklyBookings?: number }).weeklyBookings ?? 0) || b.reviewCount - a.reviewCount);
   if (my !== searchRun) return;
   lastList = list; // the phone has no inline map in its frame, but the full-screen sheet reads the list
   for (const r of ctx.roots) {
-    r.querySelectorAll<HTMLElement>(".chips .chip").forEach((c) => {
-      const k = FKEY.find(([re]) => re.test(txt(c)))?.[1]; if (!k) return;
-      const on = k === "more" ? nActive > 0 : k === "price" ? !!pmax : k === "rating" ? !!rmin : f.has(k);
-      c.classList.toggle("on", on && k !== "price"); if (k === "price") { c.classList.toggle("vo", on); c.lastChild && (c.lastChild.textContent = on ? `Qiymət · ${pmax} ₼-dək` : "Qiymət"); }
-      if (k === "more") { c.lastChild && (c.lastChild.textContent = nActive ? `Filtrlər · ${nActive}` : "Filtrlər"); }
-      act(c, k === "more" ? "filters" : `chip:${k}`);
-    });
+    mountFilterUi(r);
     r.querySelectorAll<HTMLElement>(".card").forEach((c) => { if (c.style.position === "absolute" && /^Qiymət/.test(txt(c))) hide(c); });
     // the results header and the mobile "Xəritə" pill both carry the count; "N salon göstər" (filter panel) is a different button
     Array.from(r.querySelectorAll<HTMLElement>("b, div, span")).filter((e) => /^\d+ salon(,| ·|$)/.test(own(e))).forEach((e) => { e.textContent = `${list.length} salon${ctx.q ? ` · «${ctx.q}»` : ""}${note ? ` · ${note}` : ""}`; });
@@ -484,6 +454,7 @@ async function search(ctx: Ctx) {
     r.querySelectorAll<HTMLElement>(".btn-ink").forEach((x) => { if (/^Xəritə/.test(txt(x))) act(x, "openmap"); });
     const first = r.querySelector<HTMLElement>(".sc"); const box = first?.parentElement;
     if (!box) continue;
+    window.dispatchEvent(new Event("booqi:search"));
     wireSalons(putCards(box, list.map((s) => noLink(searchLine(s, dmap.get(String(s.id))))), emptyCard("Nəticə tapılmadı", "Filtrləri azaldın və ya başqa söz yazın.", `<span class="btn btn-ol" data-act="clearf" style="cursor:pointer">Filtrləri təmizlə</span>`, false)), list);
   }
 }
@@ -677,15 +648,7 @@ export async function hydrateLive(ctx: Ctx) {
 
 /** Click actions of this module; returns true when handled. */
 export function liveAct(k: string, v: string, a: HTMLElement, ctx: Ctx): boolean {
-  const sp = new URLSearchParams(ctx.here.split("?")[1] ?? "");
-  const goF = (nf: string[]) => { if (nf.length) sp.set("f", nf.join(",")); else sp.delete("f"); const s = sp.toString(); ctx.router.replace(`/search${s ? `?${s}` : ""}`); };
-  if (k === "chip") {
-    if (v === "price" && sp.get("pmax")) { sp.delete("pmax"); goF(ctx.f.filter((x) => x !== "price")); return true; }
-    if (v === "rating" && sp.get("rmin")) { sp.delete("rmin"); goF(ctx.f.filter((x) => x !== "rating")); return true; }
-    goF(ctx.f.includes(v) ? ctx.f.filter((x) => x !== v) : [...ctx.f, v]); return true;
-  }
-  if (k === "clearf") { XP.forEach((x) => sp.delete(x)); goF([]); return true; }
-  if (k === "filters") { openFilterPanel(ctx); return true; }
+  if (k === "clearf") { ctx.router.replace(buildSearch({ q: ctx.q })); return true; }
   if (k === "openmap") { openMapSheet(ctx); return true; }
   const items = catOf(feed.items);
   if (k === "mode") { feed.mode = v as Feed["mode"]; feed.idx = 0; void loadFeed(ctx).then(() => renderLooks(ctx)); return true; }
