@@ -26,6 +26,8 @@ const CATS: { label: string; words: string[] }[] = [
 const lookText = (l: Look) => `${l.category ?? ""} ${l.tags.join(" ")} ${l.title ?? ""} ${l.serviceName ?? ""}`.toLowerCase();
 const inCat = (l: Look, label: string) => { const c = CATS.find((x) => x.label === label); return !!c && c.words.some((w) => lookText(l).includes(w)); };
 const ago = (iso: string | null) => { if (!iso) return ""; const h = Math.floor((Date.now() - new Date(iso).getTime()) / 36e5); return h < 1 ? "indi" : h < 24 ? `${h} saat əvvəl` : h < 48 ? "dünən" : `${Math.floor(h / 24)} gün əvvəl`; };
+const lookTitle = (l: Look) => l.title?.trim() || l.serviceName || l.salonName;
+const lookCaption = (l: Look) => l.title?.trim() || l.serviceName || "";
 const salonHref = (l: Look) => `/salon/${l.salonSlug || l.salonId}`;
 const priceLine = (l: Look) => (l.priceFrom != null ? `${l.priceFrom} ${!l.currency || l.currency === "AZN" ? "₼" : l.currency}-dan` : "");
 
@@ -63,7 +65,7 @@ function useReactions() {
   const say = (t: string) => { setToast(t); window.setTimeout(() => setToast(""), 1800); };
   const share = useCallback(async (l: Look) => {
     const url = `${location.origin}/looks/${l.id}`;
-    try { if (navigator.share) await navigator.share({ url, title: l.title ?? l.salonName }); else { await navigator.clipboard.writeText(url); say("Link kopyalandı"); } } catch { /* cancelled */ }
+    try { if (navigator.share) await navigator.share({ url, title: lookTitle(l) }); else { await navigator.clipboard.writeText(url); say("Link kopyalandı"); } } catch { /* cancelled */ }
   }, []);
   return { liked, saved, count: (l: Look) => l.likeCount + (delta[l.id] ?? 0), like, save, share, toast };
 }
@@ -75,8 +77,8 @@ export function LooksGrid({ items, onOpen, rx }: { items: Look[]; onOpen: (i: nu
   return (
     <div className="lx-grid">
       {items.map((l, i) => (
-        <button key={l.id} type="button" className="lx-tile" onClick={() => onOpen(i)} aria-label={[l.title, l.salonName].filter(Boolean).join(" · ")}>
-          <img src={l.photoUrl} alt={l.title ?? l.salonName} loading="lazy" />
+        <button key={l.id} type="button" className="lx-tile" onClick={() => onOpen(i)} aria-label={[lookTitle(l), l.salonName].filter((x, i, a) => x && a.indexOf(x) === i).join(" · ")}>
+          <img src={l.photoUrl} alt={lookTitle(l)} loading="lazy" />
           <span className="lx-ov"><span><Icon n="heart" s={20} fill />{rx.count(l)}</span></span>
         </button>
       ))}
@@ -128,8 +130,8 @@ function Modal({ items, index, setIndex, onClose, rx }: { items: Look[]; index: 
       <button type="button" className="lx-x" aria-label="Bağla" onClick={onClose}><Icon n="x" s={20} /></button>
       <button type="button" className="lx-nav p" aria-label="Əvvəlki" disabled={index === 0} onClick={() => go(-1)}><Icon n="left" s={20} /></button>
       <button type="button" className="lx-nav n" aria-label="Növbəti" disabled={index === items.length - 1} onClick={() => go(1)}><Icon n="right" s={20} /></button>
-      <div className="lx-modal" role="dialog" aria-modal="true" aria-label={l.title ?? l.salonName}>
-        <div className="lx-media" onWheel={onWheel}><img key={l.id} src={l.photoUrl} alt={l.title ?? l.salonName} /></div>
+      <div className="lx-modal" role="dialog" aria-modal="true" aria-label={lookTitle(l)}>
+        <div className="lx-media" onWheel={onWheel}><img key={l.id} src={l.photoUrl} alt={lookTitle(l)} /></div>
         <div className="lx-panel">
           <div className="lx-who">
             <Link href={salonHref(l)}><Avatar l={l} /></Link>
@@ -137,7 +139,7 @@ function Modal({ items, index, setIndex, onClose, rx }: { items: Look[]; index: 
           </div>
           <div className="lx-go"><Link href={salonHref(l)} className="lx-btn o">Salona bax</Link><Link href={lookBookUrl(l)} className="lx-btn v">Rezerv et</Link></div>
           <div className="lx-body">
-            {l.title && <p className="lx-cap"><b>{l.salonName}</b> {l.title}</p>}
+            {lookCaption(l) && <p className="lx-cap"><b>{l.salonName}</b> {lookCaption(l)}</p>}
             {tags.length > 0 && <div className="lx-tags">{tags.map((t) => <span key={t}>{t}</span>)}</div>}
             <ServiceChips l={l} />
             {l.weeklyBookings >= 3 && <p className="lx-proof">Bu həftə {l.weeklyBookings} nəfər rezerv edib</p>}
@@ -161,14 +163,14 @@ function PhoneFeed({ items, index, setIndex, onClose, rx }: { items: Look[]; ind
   return (
     <div className="lx-feed" ref={ref} onScroll={onScroll}>
       {items.map((l, i) => (
-        <section key={l.id} className="lx-slide" aria-label={l.title ?? l.salonName}>
-          {Math.abs(i - index) <= 2 && <img src={l.photoUrl} alt={l.title ?? l.salonName} />}
+        <section key={l.id} className="lx-slide" aria-label={lookTitle(l)}>
+          {Math.abs(i - index) <= 2 && <img src={l.photoUrl} alt={lookTitle(l)} />}
           <div className="top" /><div className="sh" />
           <button type="button" className="close" aria-label="Bağla" onClick={onClose}><Icon n="back" s={22} /></button>
           <div className="rail"><Actions l={l} rx={rx} big /></div>
           <div className="info">
             <Link href={salonHref(l)} className="sal"><Avatar l={l} cls="" />{l.salonName}</Link>
-            {l.title && <p className="ttl">{l.title}</p>}
+            {lookCaption(l) && <p className="ttl">{lookCaption(l)}</p>}
             <ServiceChips l={l} />
           </div>
           <div className="cta"><Link href={lookBookUrl(l)} className="lx-btn v">Rezerv et</Link><Link href={salonHref(l)} className="lx-btn g" aria-label="Salona bax"><Icon n="right" s={22} /></Link></div>
@@ -178,14 +180,36 @@ function PhoneFeed({ items, index, setIndex, onClose, rx }: { items: Look[]; ind
   );
 }
 
-export function LookViewer({ items, index, setIndex, onClose, rx, onEnd }: { items: Look[]; index: number; setIndex: (i: number) => void; onClose: () => void; rx: Rx; onEnd?: () => void }) {
+export function LookViewer({ items, index, setIndex, onClose, rx, onEnd, deepLink }: { items: Look[]; index: number; setIndex: (i: number) => void; onClose: () => void; rx: Rx; onEnd?: () => void; deepLink?: boolean }) {
   const phone = usePhone();
+  const router = useRouter();
+  const closed = useRef(false);
   useEffect(() => { const o = document.body.style.overflow; document.body.style.overflow = "hidden"; return () => { document.body.style.overflow = o; }; }, []);
-  useEffect(() => { if (onEnd && index >= items.length - 3) onEnd(); }, [index, items.length, onEnd]);
+  // The viewer owns one history entry: browser Back closes it, and every close path pops it.
+  useEffect(() => {
+    if (!(history.state && history.state.lxView)) history.pushState({ ...(history.state ?? {}), lxView: true }, "");
+    const pop = () => { closed.current = true; onClose(); };
+    window.addEventListener("popstate", pop);
+    return () => window.removeEventListener("popstate", pop);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const close = useCallback(() => {
+    if (closed.current) return;
+    closed.current = true;
+    if (deepLink) {
+      // opened by /looks/[id]: go back to where the visitor came from, else to the grid
+      let internal = false; try { internal = !!document.referrer && new URL(document.referrer).origin === location.origin && !/\/(looks|feed)(\/|$)/.test(new URL(document.referrer).pathname); } catch { /* ignore */ }
+      if (internal && history.length > 2) history.go(-2); else router.replace("/looks");
+      onClose();
+      return;
+    }
+    if (history.state && history.state.lxView) history.back(); // the popstate that follows finds the viewer already gone
+    onClose();
+  }, [deepLink, onClose, router]);
   if (!items[index]) return null;
   return (
     <div className="lx-view">
-      {phone ? <PhoneFeed items={items} index={index} setIndex={setIndex} onClose={onClose} rx={rx} /> : <Modal items={items} index={index} setIndex={setIndex} onClose={onClose} rx={rx} />}
+      {phone ? <PhoneFeed items={items} index={index} setIndex={setIndex} onClose={close} rx={rx} /> : <Modal items={items} index={index} setIndex={setIndex} onClose={close} rx={rx} />}
       {rx.toast && <div className="lx-toast" role="status">{rx.toast}</div>}
     </div>
   );
@@ -241,12 +265,13 @@ export function LooksExplore({ initialId }: { initialId?: string }) {
 
   // deep link /looks/[id]: open that look (fetched alone when it is not on the first page)
   const deep = useRef(false);
+  const [deepOpened, setDeepOpened] = useState(false);
   useEffect(() => {
     if (!initialId || deep.current || items === null) return;
     deep.current = true;
     const at = items.findIndex((l) => l.id === initialId);
-    if (at >= 0) { setOpen(at); return; }
-    api.look(initialId).then((l) => { if (l) { setItems((a) => [l, ...(a ?? [])]); setOpen(0); } });
+    if (at >= 0) { setOpen(at); setDeepOpened(true); return; }
+    api.look(initialId).then((l) => { if (l) { setItems((a) => [l, ...(a ?? [])]); setOpen(0); setDeepOpened(true); } });
   }, [initialId, items]);
 
   const more = useCallback(() => {
@@ -283,7 +308,7 @@ export function LooksExplore({ initialId }: { initialId?: string }) {
           <div className="lx-empty"><b>Hələ görünüş yoxdur</b><p className="t-m" style={{ margin: "8px 0 18px" }}>Salonlar paylaşdıqca burada görünəcək.</p><Link href="/search" className="lx-btn v">Salonları kəşf et</Link></div>
         ) : <LooksGrid items={shown} onOpen={setOpen} rx={rx} />}
       {cursor && <div ref={sentinel} className="lx-more"><button type="button" className="lx-btn o" onClick={more}>Daha çox</button></div>}
-      {open != null && shown.length > 0 && <LookViewer items={shown} index={Math.min(open, shown.length - 1)} setIndex={setOpen} onClose={() => setOpen(null)} rx={rx} onEnd={more} />}
+      {open != null && shown.length > 0 && <LookViewer items={shown} index={Math.min(open, shown.length - 1)} setIndex={setOpen} onClose={() => setOpen(null)} rx={rx} onEnd={more} deepLink={!!initialId && deepOpened} />}
     </div>
   );
 }

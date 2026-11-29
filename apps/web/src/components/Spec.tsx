@@ -13,11 +13,11 @@ import { SpecHydrate } from "./SpecHydrate";
 import { useSession } from "@/lib/session";
 
 /** Same 5 sections as the spec's NAV: (icon, label key, href, active test). */
-const NAV = [["home", "discover", "/"], ["search", "search", "/search"], ["spark", "looks", "/feed"], ["cal", "bookings", "/bookings"], ["user", "me", "/me"]] as const;
-const on = (p: string, h: string) => (h === "/" ? p === "/" : h === "/feed" ? /^\/(feed|looks)(\/|$)/.test(p) : p === h || p.startsWith(`${h}/`));
+const NAV = [["home", "discover", "/"], ["search", "search", "/search"], ["spark", "looks", "/looks"], ["cal", "bookings", "/bookings"], ["user", "me", "/me"]] as const;
+const on = (p: string, h: string) => (h === "/" ? p === "/" : h === "/looks" ? /^\/(feed|looks)(\/|$)/.test(p) : p === h || p.startsWith(`${h}/`));
 const Ic = ({ n, c = "" }: { n: string; c?: string }) => <svg className={`ic ${c}`} aria-hidden="true"><use href={`#i-${n}`} /></svg>;
 /** Pages rendered from the spec HTML draw their own header, footer and tab bar. */
-export const SPEC_PAGES = /^\/(looks(\/.*)?|search|me(\/(profile|payments|gift-cards|loyalty|invite|support))?|gift|for-business|booking\/[^/]+|signin|forgot-password)?$/;
+export const SPEC_PAGES = /^\/(search|me(\/(profile|payments|gift-cards|loyalty|invite|support))?|gift|for-business|booking\/[^/]+|signin|forgot-password)?$/;
 const FOCUSED = /^\/(booking\/|signin|forgot-password)/;
 const FOCUSED_M = /^\/(booking\/|signin|forgot-password|salon\/)/;
 
