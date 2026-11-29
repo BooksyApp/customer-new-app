@@ -120,6 +120,18 @@ export function AccountPageSkeleton({ rows = 4 }: { rows?: number }) {
   );
 }
 
+/** /me loading state: only the right-hand content; the sidebar is the layout's and stays put. */
+export function AccountContentSkeleton({ rows = 4 }: { rows?: number }) {
+  return (
+    <Busy className="ct acct-inner" label="Səhifə yüklənir">
+      <div className="acct-main">
+        <Sk className="mb-5 h-9 w-48 md:mb-[22px]" />
+        <div className="space-y-3">{Array.from({ length: rows }, (_, i) => <ListRowSkeleton key={i} />)}</div>
+      </div>
+    </Busy>
+  );
+}
+
 /** Search results: filter row + salon card grid. */
 export function SearchPageSkeleton() {
   return (

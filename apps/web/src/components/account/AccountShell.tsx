@@ -1,12 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { createContext, useContext, type ReactNode } from "react";
 
 import { useSession } from "@/lib/session";
 import { Icon } from "../Icon";
 import { SignInGate } from "../SignInGate";
 import { AccountSidebar } from "./AccountSidebar";
+
+/** True under app/me/layout.tsx's MeShell, which already draws the one persistent sidebar. */
+export const InMeShell = createContext(false);
 
 /** Page title: back circle to the account hub on phones, plain heading on desktop (the sidebar is the way back there). */
 export function AccountHeader({ title, sub, className = "" }: { title: string; sub?: string; className?: string }) {
@@ -27,8 +30,19 @@ export function AccountHeader({ title, sub, className = "" }: { title: string; s
  */
 export function AccountShell({ active, title, sub, children, bare }: { active: string; title?: string; sub?: string; children: ReactNode; /** the page draws its own header (phone) and full height */ bare?: boolean }) {
   const { token, ready } = useSession();
+  const inShell = useContext(InMeShell);
   if (!ready) return null;
   if (!token) return <SignInGate title={title ?? "Mən"} body="Hesabınıza daxil olun." />;
+  if (inShell) {
+    return (
+      <div className="ct acct-inner">
+        <div className="acct-main">
+          {title && !bare && <AccountHeader title={title} sub={sub} />}
+          {children}
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="ct" style={{ paddingTop: 32 }}>
       <div className="acct">

@@ -96,6 +96,25 @@ body.prod{font-family:var(--font-jakarta),"Plus Jakarta Sans",system-ui,sans-ser
 @media (min-width:900px){.acct{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:24px;padding-bottom:48px;align-items:start}.acct-side{display:block;grid-column:span 4}.acct-main{grid-column:span 8}.acct-back{display:none!important}}
 @media (max-width:899px){.acct-main .h1{padding-top:0}}
 body.chat-open .mob .tabs,body.chat-open .ftw{display:none}
+/* /me shell (app/me/layout.tsx): persistent sidebar + content. Desktop only; below 900px the page stands alone. */
+.me-side{display:none}
+.me-main{min-width:0}
+.acct-inner{padding-top:32px;padding-bottom:110px}
+@media (min-width:900px){
+.me-shell{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:24px;padding:32px clamp(24px,5.6vw,80px) 48px;align-items:start}
+.me-side{display:block;grid-column:span 4}
+.me-main{grid-column:span 8}
+.me-main .acct-inner{padding:0}
+/* spec frames carry their own sidebar column: the shell owns it now, so the frame shows only its content column */
+.me-shell{position:relative;isolation:isolate}
+.me-shell::before{content:"";position:absolute;inset:0 0 auto 0;height:220px;z-index:-1;pointer-events:none;background:var(--mesh);-webkit-mask-image:linear-gradient(#000 40%,transparent);mask-image:linear-gradient(#000 40%,transparent)}
+/* the frame's own header (the global one is shown on every /me page) and its mesh backdrop (drawn by the shell) */
+.me-main .site>.hd,.me-main .site>div[style*="--mesh"]{display:none}
+.me-main [data-spec] .ct{padding:0!important}
+.me-main [data-spec] .ct>.g12{display:block}
+.me-main [data-spec] .ct>.g12>:first-child{display:none}
+.me-main [data-spec] .ct>.g12>:nth-child(2){grid-column:auto!important}
+}
 /* search map: the selected pin is larger and violet; labels are prices, never a dash */
 .map .pin.on{transform:scale(1.2);background:#6f52ed;color:#fff}
 .map .circ{color:var(--ink,#1d1730)}

@@ -16,6 +16,8 @@ const on = (p: string, h: string) => (h === "/" ? p === "/" : h === "/looks" ? /
 const Ic = ({ n, c = "" }: { n: string; c?: string }) => <svg className={`ic ${c}`} aria-hidden="true"><use href={`#i-${n}`} /></svg>;
 /** Pages rendered from the spec HTML draw their own header, footer and tab bar. */
 export const SPEC_PAGES = /^\/(search|me(\/(profile|payments|gift-cards|loyalty|invite|support))?|gift|for-business|booking\/[^/]+|signin|forgot-password)?$/;
+/** Every /me page shares one shell (app/me/layout.tsx), so the desktop header is the global one on all of them, not each frame's own copy. */
+const ME_ALL = /^\/me(\/|$)/;
 const FOCUSED = /^\/(booking\/|signin|forgot-password)/;
 const FOCUSED_M = /^\/(booking\/|signin|forgot-password|salon\/)/;
 
@@ -23,7 +25,7 @@ const FOCUSED_M = /^\/(booking\/|signin|forgot-password|salon\/)/;
 export function DesktopHeader() {
   const t = useTranslations("n.nav");
   const p = usePathname();
-  if (FOCUSED.test(p) || SPEC_PAGES.test(p)) return null;
+  if (FOCUSED.test(p) || (SPEC_PAGES.test(p) && !ME_ALL.test(p))) return null;
   return (
     <div className="dsk" data-chrome><header className="hd">
       <Link className="logo" href="/"><img src="/img/booqi-wordmark.svg" alt="booqi" /></Link>
