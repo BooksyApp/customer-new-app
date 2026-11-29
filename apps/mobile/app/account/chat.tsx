@@ -62,7 +62,7 @@ export default function Chat() {
       </View>
       {err ? <Empty icon="chat" title={tr('acLoadFail')} cta={tr('acRetry')} onCta={load} /> : (
         <Kav>
-          {items.length === 0 && th ? <View style={{ flex: 1, justifyContent: 'center' }}><Text style={{ textAlign: 'center', fontFamily: font.s, fontSize: 14, color: t.muted }}>{tr('acNoMessagesYet')}</Text></View> : <Bubbles items={items} sys={th && !th.canSend ? tr(th.blockedByMe ? 'mdChatBlocked' : 'acMsgBlocked') : undefined} />}
+          {items.length === 0 && th ? <View style={{ flex: 1, justifyContent: 'center' }}><Text style={{ textAlign: 'center', fontFamily: font.s, fontSize: 14, color: t.muted }}>{th.blockedByMe ? tr('mdChatBlocked') : tr('acNoMessagesYet')}</Text></View> : <Bubbles items={items} sys={th && !th.canSend ? tr(th.blockedByMe ? 'mdChatBlocked' : 'acMsgBlocked') : undefined} />}
           <Composer value={text} onChange={setText} onSend={go} placeholder={tr('acMsgPh')} disabled={!!th && !th.canSend} max={A.MESSAGE_MAX} />
         </Kav>)}
     </View>

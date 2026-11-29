@@ -156,7 +156,8 @@ function Msg({ icon, title, sub, cta, onPress, top }: { icon: 'search' | 'heart'
 function EmptyFeed({ top, tr }: { top: number; tr: (k: string) => string }) {
   const ins = useSafeAreaInsets(); const [salons, setSalons] = useState<Salon[]>([]);
   useEffect(() => { let live = true; api.showcase(8).then((r) => (r.length ? r : api.trending(8))).then((r) => live && setSalons(r)).catch(() => {}); return () => { live = false; }; }, []);
-  const cards = salons.filter((x) => x.coverImageUrl || x.photos[0]).slice(0, 8);
+  const blocked = useBlocks().salons;
+  const cards = salons.filter((x) => (x.coverImageUrl || x.photos[0]) && !blocked.has(x.id)).slice(0, 8);
   return (
     <ScrollView style={[StyleSheet.absoluteFill, { backgroundColor: '#0f081e' }]} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingTop: top + 52, paddingBottom: dockTop(ins.bottom) + 24, paddingHorizontal: 16 }}>
       <EmptyState dark icon="heart" title={tr('noLooks')} text={tr('lkEmptySub')} cta={tr('lkDiscover')} onCta={() => router.navigate('/search')} style={{ paddingTop: 12, paddingBottom: 28 }} />
