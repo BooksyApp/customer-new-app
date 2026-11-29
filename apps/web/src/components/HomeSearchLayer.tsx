@@ -5,20 +5,25 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { api, salonPath, type PublicSalon } from "@/lib/api";
 import { realCover } from "@/lib/format";
-import { buildSearch, dateLabel, DISTRICTS } from "@/lib/search-state";
+import { CITIES, cityById, nearestCity } from "@/lib/cities";
+import { buildSearch, dateLabel } from "@/lib/search-state";
+import { SERVICE_CATS } from "@/lib/service-cats";
+import { getUserPos, HINT, requestPos } from "@/lib/user-location";
 import { loadSalons } from "@/lib/spec/live";
 import { DatePicker } from "./DatePicker";
 import { Floating } from "./Floating";
 
 type Zone = "" | "what" | "where" | "when";
-type Loc = { kind: "" | "near" | "area"; area?: string };
+type Loc = { kind: "" | "near" | "city"; city?: string };
+const DEFAULT_LABEL = CITIES.length === 1 ? CITIES[0].name : "Bütün şəhərlər";
+const locLabel = (l: Loc) => (l.kind === "near" ? "Mənim yerim" : l.kind === "city" ? cityById(l.city ?? "")?.name ?? DEFAULT_LABEL : DEFAULT_LABEL);
 const bar = () => Array.from(document.querySelectorAll<HTMLElement>('[data-spec="W01"] .srch')).find((b) => b.getClientRects().length > 0) ?? null;
 const rowBtn = (on = false): React.CSSProperties => ({ display: "flex", width: "100%", alignItems: "center", gap: 12, padding: "10px 10px", border: 0, borderRadius: 14, background: on ? "var(--vsoft)" : "transparent", color: on ? "var(--vtext)" : "var(--ink)", fontFamily: "inherit", fontSize: 15, fontWeight: 600, cursor: "pointer", textAlign: "left" });
 const H = ({ children }: { children: React.ReactNode }) => <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: ".04em", textTransform: "uppercase", color: "var(--muted)", margin: "6px 4px 8px" }}>{children}</div>;
 
 /**
  * The home page's search box (the spec frame's `.srch`) opens three panels under itself, Fresha style:
- * what (categories + live salon suggestions), where (my location / Bakı districts), when (calendar). Phones get a bottom sheet.
+ * what (categories + live salon suggestions), where (my location / cities), when (calendar). Phones get a bottom sheet.
  * The frame's markup stays; clicks are taken over here (window capture phase runs before the frame's own handlers).
  */
 export function HomeSearchLayer() {
@@ -35,7 +40,7 @@ export function HomeSearchLayer() {
   const close = useCallback(() => setZone(""), []);
   const submit = useCallback((patch: Partial<{ q: string; cat: string }> = {}) => {
     const { q: qq, date: d, loc: l } = st.current;
-    setZone(""); router.push(buildSearch({ q: patch.cat ? "" : qq, cat: patch.cat, date: d, near: l.kind === "near", area: l.kind === "area" ? l.area : "" }));
+    setZone(""); router.push(buildSearch({ q: patch.cat ? "" : qq, cat: patch.cat, date: d, near: l.kind === "near", city: l.kind === "city" ? l.city : l.kind === "near" ? getUserPos() && nearestCity(getUserPos()!)?.id || "" : "" }));
   }, [router]);
   // capture-phase takeover of the frame's search box
   useEffect(() => {
@@ -68,7 +73,7 @@ export function HomeSearchLayer() {
       b.querySelectorAll<HTMLElement>(".seg").forEach((seg, i) => {
         seg.removeAttribute("data-act"); seg.setAttribute("tabindex", "0"); seg.setAttribute("role", "button"); seg.setAttribute("aria-haspopup", "dialog"); seg.style.cursor = "pointer";
         const sp = seg.querySelector("span"); const tn = sp && Array.from(sp.childNodes).filter((n) => n.nodeType === 3).pop();
-        const label = i === 0 ? (loc.kind === "near" ? "Mənim yerim" : loc.kind === "area" ? loc.area! : "Bütün Bakı") : date ? dateLabel(date) : "İstənilən vaxt";
+        const label = i === 0 ? locLabel(loc) : date ? dateLabel(date) : "İstənilən vaxt";
         if (tn && tn.textContent !== label) tn.textContent = label;
       });
       const go = b.querySelector<HTMLElement>(".go"); if (go) { go.setAttribute("role", "button"); go.setAttribute("tabindex", "0"); go.setAttribute("aria-label", "Axtar"); go.removeAttribute("data-act"); }
@@ -78,12 +83,11 @@ export function HomeSearchLayer() {
 
   const needle = q.trim().toLowerCase();
   const hits = (needle ? salons.filter((s) => `${s.name} ${s.category ?? ""} ${s.city ?? ""}`.toLowerCase().includes(needle)) : [...salons].sort((a, b) => (b.ratingAverage ?? 0) - (a.ratingAverage ?? 0) || b.reviewCount - a.reviewCount)).slice(0, needle ? 5 : 3);
-  const catHits = needle ? cats.filter((c) => `${c.label} ${c.name}`.toLowerCase().includes(needle)) : cats;
+  const catHits = (needle ? SERVICE_CATS.filter((c) => c.label.toLocaleLowerCase("az").includes(needle)) : SERVICE_CATS).map((c) => ({ name: c.id, label: c.label }));
   const phone = typeof window !== "undefined" && window.innerWidth < 900;
   const locate = () => {
-    if (!navigator.geolocation) { setNote("Brauzer məkanı dəstəkləmir"); return; }
     setNote("Məkan axtarılır…");
-    navigator.geolocation.getCurrentPosition(() => { setNote(""); setLoc({ kind: "near" }); toWhen(); }, () => setNote("Məkan icazəsi verilmədi — rayon seçin"), { timeout: 8000, maximumAge: 300000 });
+    void requestPos().then((p) => { if (p) { setNote(""); setLoc({ kind: "near" }); toWhen(); } else setNote(HINT); });
   };
   const thumb = (s: PublicSalon) => { const c = realCover(s.coverImageUrl) ?? realCover(s.logoUrl); return c ? <img src={c} alt="" style={{ width: 44, height: 44, borderRadius: 12, objectFit: "cover", flex: "none" }} /> : <span style={{ width: 44, height: 44, borderRadius: 12, background: "var(--vsoft)", color: "var(--vtext)", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 800, flex: "none" }}>{s.name.trim()[0]?.toUpperCase()}</span>; };
   if (!zone) return null;
@@ -93,7 +97,7 @@ export function HomeSearchLayer() {
         {zone === "what" && <>
           {phone && <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") submit(); }} placeholder="Xidmət, salon və ya görünüş" aria-label="Axtar" style={{ width: "100%", height: 48, borderRadius: 999, border: 0, padding: "0 18px", margin: "0 0 12px", background: "var(--fill)", color: "var(--ink)", fontFamily: "inherit", fontSize: 16, outline: "none" }} />}
           {phone && <div style={{ display: "flex", gap: 8, margin: "0 0 10px" }}>
-            <button type="button" className="chip" style={{ border: 0, flex: 1, minWidth: 0, justifyContent: "flex-start", fontFamily: "inherit", padding: "0 14px", cursor: "pointer" }} onClick={() => setZone("where")}><svg className="ic" aria-hidden><use href="#i-pin" /></svg><span className="ell">{loc.kind === "near" ? "Mənim yerim" : loc.kind === "area" ? loc.area : "Bütün Bakı"}</span></button>
+            <button type="button" className="chip" style={{ border: 0, flex: 1, minWidth: 0, justifyContent: "flex-start", fontFamily: "inherit", padding: "0 14px", cursor: "pointer" }} onClick={() => setZone("where")}><svg className="ic" aria-hidden><use href="#i-pin" /></svg><span className="ell">{locLabel(loc)}</span></button>
             <button type="button" className="chip" style={{ border: 0, flex: 1, minWidth: 0, justifyContent: "flex-start", fontFamily: "inherit", padding: "0 14px", cursor: "pointer" }} onClick={() => setZone("when")}><svg className="ic" aria-hidden><use href="#i-clock" /></svg><span className="ell">{date ? dateLabel(date) : "İstənilən vaxt"}</span></button>
           </div>}
           <H>Nə axtarırsınız?</H>
@@ -108,10 +112,10 @@ export function HomeSearchLayer() {
         {zone === "where" && <>
           <H>Harada?</H>
           <button type="button" style={rowBtn(loc.kind === "near")} onClick={locate}><svg className="ic" aria-hidden style={{ width: 20, height: 20 }}><use href="#i-locate" /></svg>Mənim yerim</button>
-          {note && <p role="status" style={{ margin: "2px 10px 8px", fontSize: 13, color: "var(--muted)" }}>{note}</p>}
-          <button type="button" style={rowBtn(loc.kind === "")} onClick={() => { setLoc({ kind: "" }); toWhen(); }}><svg className="ic" aria-hidden style={{ width: 20, height: 20 }}><use href="#i-pin" /></svg>Bütün Bakı</button>
-          <H>Rayonlar</H>
-          {DISTRICTS.map((d) => <button type="button" key={d} style={rowBtn(loc.kind === "area" && loc.area === d)} onClick={() => { setLoc({ kind: "area", area: d }); toWhen(); }}><span style={{ width: 20 }} />{d}</button>)}
+          {note && <p role="status" aria-live="polite" style={{ margin: "2px 10px 8px", fontSize: 13, color: "var(--muted)" }}>{note}</p>}
+          <H>Şəhər</H>
+          {CITIES.length > 1 && <button type="button" style={rowBtn(loc.kind === "")} onClick={() => { setLoc({ kind: "" }); toWhen(); }}><svg className="ic" aria-hidden style={{ width: 20, height: 20 }}><use href="#i-pin" /></svg>Bütün şəhərlər</button>}
+          {CITIES.map((c) => <button type="button" key={c.id} style={rowBtn(CITIES.length === 1 ? loc.kind !== "near" : loc.kind === "city" && loc.city === c.id)} onClick={() => { setLoc({ kind: "city", city: c.id }); toWhen(); }}><svg className="ic" aria-hidden style={{ width: 20, height: 20 }}><use href="#i-pin" /></svg>{c.name}</button>)}
         </>}
         {zone === "when" && <>
           <DatePicker value={date} clearLabel="İstənilən vaxt" onChange={(d) => { setDate(d); setZone(""); }} />

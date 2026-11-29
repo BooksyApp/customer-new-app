@@ -14,6 +14,9 @@ import { giftTile } from "./account";
 import { messagingApi } from "@/lib/api-messaging";
 import { createElement } from "react";
 import { ActiveFilters, FilterChips, mountInto } from "@/components/SearchFilters";
+import { DEFAULT_CITY, cityById, salonInCity } from "@/lib/cities";
+import { salonInCat } from "@/lib/service-cats";
+import { getUserPos, HINT } from "@/lib/user-location";
 import { addDays, buildSearch, dateLabel, iso, parseIso, parseSearch, type SearchState } from "@/lib/search-state";
 import { campCard, esc, ic, salonCard, searchCard, setMob, sponCard, topRow, type Card } from "./h";
 
@@ -312,7 +315,9 @@ const miniHtml = (s: PublicSalon) => {
   return `<img src="${esc(cv)}" alt="" style="width:100%;height:120px;object-fit:cover"><div style="padding:12px 14px;color:var(--ink,#1d1730)"><div class="row sp"><b style="color:var(--ink,#1d1730)">${esc(s.name)}</b><span class="b7 sm">${s.ratingAverage ? `★ ${rate(s.ratingAverage)}` : ""}</span></div><div class="row gap8 sm b7" style="margin-top:6px;flex-wrap:wrap">${s.openNow ? `<span class="ok" style="height:24px;font-size:12px"><span class="dotg"></span>Açıqdır</span>` : ""}${s.minPrice != null ? `<span>${esc(fmt(s.minPrice))} ${esc(cur(s.currency))}-dan</span>` : ""}</div><div class="sm t-m b7" style="margin-top:4px">${esc([s.city, s.businessAddress].filter(Boolean).join(" · "))}</div><div class="row" style="gap:6px;margin-top:10px;flex-wrap:wrap">${(s.topServices ?? []).slice(0, 2).map((t) => `<span class="mchip">${esc(t)}</span>`).join("")}</div></div>`;
 };
 /** Mounts a live map into a spec `.map` frame: pins = the spec's rating pin, mini card = the spec's card, chip = "Bu ərazidə axtar". */
-async function liveMap(host: HTMLElement, mini: HTMLElement | null, chip: HTMLElement | null, circs: HTMLElement | null, ctx: Ctx, rerun: () => void, getList: () => PublicSalon[], full = false) {
+async function liveMap(host: HTMLElement, mini: HTMLElement | null, chip0: HTMLElement | null, circs: HTMLElement | null, ctx: Ctx, rerun: () => void, getList: () => PublicSalon[], full = false) {
+  chip0?.remove(); // the design's "search this area" chip had no readable label (white on white): no blank pill over the map
+  const chip = chip0;
   const { mountMap } = await import("./livemap");
   const sal = () => getList().filter(hasGeo);
   const toPts = () => sal().map((s) => ({ id: String(s.id), lat: s.latitude as number, lng: s.longitude as number, label: pinLabel(s) }));
@@ -364,6 +369,14 @@ function stickMap(map: HTMLElement) {
   Object.assign(map.style, { position: "sticky", top: `${top}px`, height: `calc(100dvh - ${top}px)` });
   (grid.firstElementChild as HTMLElement | null)?.style.setProperty("overflow", "visible");
 }
+/** Blue dot for a known position; "Yaxında" centres on it; an empty map falls back to the chosen (or default) city's centre. */
+function syncMap(map: HostX) {
+  const c = map._ctl; if (!c) return;
+  const me = getUserPos(); c.setMe(me);
+  const fs = parseSearch(lastKey);
+  if (me && fs.near) c.flyTo(me.lat, me.lng, 13);
+  else if (!lastList.some(hasGeo)) { const city = cityById(fs.city) ?? DEFAULT_CITY; c.flyTo(city.lat, city.lng, 11); }
+}
 function mapPins(r: HTMLElement, list: PublicSalon[], ctx: Ctx) {
   const map = r.querySelector<HTMLElement>(".map") as HostX | null; if (!map) return;
   stickMap(map);
@@ -377,12 +390,12 @@ function mapPins(r: HTMLElement, list: PublicSalon[], ctx: Ctx) {
   if (mini && !map._ctl) hide(mini); if (chip && !map._ctl) hide(chip);
   const rerun = () => { void search(ctx); };
   const pts = geo.map((s) => ({ id: String(s.id), lat: s.latitude as number, lng: s.longitude as number, label: pinLabel(s) }));
-  if (map._ctl) { const fitIt = map._key !== lastKey || !area; map._key = lastKey; map._ctl.setPoints(pts, fitIt); if (fitIt) { map._sel?.(null); if (chip && !area) hide(chip); } return; }
+  if (map._ctl) { const fitIt = map._key !== lastKey || !area; map._key = lastKey; map._ctl.setPoints(pts, fitIt); if (fitIt) { map._sel?.(null); if (chip && !area) hide(chip); syncMap(map); } return; }
   map._key = lastKey; if (mini) hide(mini);
   const sh = () => (map as HostX & { _l?: PublicSalon[] })._l ?? [];
   (map as HostX & { _l?: PublicSalon[] })._l = list;
   // one map per frame: `booqi:ready` and the 3.5s fallback may both call this
-  const io = () => { if (map._ctl || (map as HostX & { _boot?: boolean })._boot) return; (map as HostX & { _boot?: boolean })._boot = true; void liveMap(map, mini, chip, circs, ctx, rerun, () => lastList).then((c) => { c.setPoints(lastList.filter(hasGeo).map((s) => ({ id: String(s.id), lat: s.latitude as number, lng: s.longitude as number, label: pinLabel(s) })), true); }).catch(() => { (map as HostX & { _boot?: boolean })._boot = false; }); };
+  const io = () => { if (map._ctl || (map as HostX & { _boot?: boolean })._boot) return; (map as HostX & { _boot?: boolean })._boot = true; void liveMap(map, mini, chip, circs, ctx, rerun, () => lastList).then((c) => { c.setPoints(lastList.filter(hasGeo).map((s) => ({ id: String(s.id), lat: s.latitude as number, lng: s.longitude as number, label: pinLabel(s) })), true); syncMap(map); }).catch(() => { (map as HostX & { _boot?: boolean })._boot = false; }); };
   void sh;
   // lazy: after the data and first paint
   if (!map.getClientRects().length) return; // hidden twin frame (390 vs 1512): never boot a second map in display:none
@@ -405,7 +418,7 @@ function openMapSheet(ctx: Ctx) {
   const cx = sh.querySelector<HTMLElement>("[data-sheetclose]")!; cx.onclick = (e) => { e.stopPropagation(); close(); }; cx.onkeydown = (e) => { if (e.key === "Enter") close(); };
   const mini = sh.querySelector<HTMLElement>(".card"); const chip = sh.querySelector<HTMLElement>(".chip"); const circs = sh.querySelector<HTMLElement>(":scope > div");
   void liveMap(sh, mini, chip, circs, ctx, () => { void search(ctx).then(() => (sh as HostX)._ctl?.setPoints(lastList.filter(hasGeo).map((s) => ({ id: String(s.id), lat: s.latitude as number, lng: s.longitude as number, label: pinLabel(s) })), false)); }, () => lastList, true)
-    .then((c) => { c.setPoints(lastList.filter(hasGeo).map((s) => ({ id: String(s.id), lat: s.latitude as number, lng: s.longitude as number, label: pinLabel(s) })), true); lb.focus(); }).catch(() => {});
+    .then((c) => { c.setPoints(lastList.filter(hasGeo).map((s) => ({ id: String(s.id), lat: s.latitude as number, lng: s.longitude as number, label: pinLabel(s) })), true); { const me = getUserPos(); c.setMe(me); if (me && parseSearch(lastKey).near) c.flyTo(me.lat, me.lng, 13); } lb.focus(); }).catch(() => {});
 }
 /** Hovering a list card highlights its pin. */
 function hoverLink(r: HTMLElement) {
@@ -433,10 +446,10 @@ async function search(ctx: Ctx) {
     if (q && drop !== "q") l = l.filter((s) => `${hay(s)} ${s.city ?? ""} ${s.businessAddress ?? ""}`.toLowerCase().includes(q) || (s.matchedService?.name ?? "").toLowerCase().includes(q));
     if (dateIds && drop !== "date") l = l.filter((s) => dateIds!.has(String(s.id)));
     if (rmin && drop !== "rating") l = l.filter((s) => (s.ratingAverage ?? 0) >= rmin);
-    if (cat && drop !== "cat") l = l.filter((s) => (s.category ?? "").toLowerCase() === cat.toLowerCase());
+    if (cat && drop !== "cat") l = l.filter((s) => salonInCat(s, cat));
     if (fs.open && drop !== "open") l = l.filter((s) => s.openNow === true);
     if ((pmin || pmax) && drop !== "price") l = l.filter((s) => s.minPrice != null && s.minPrice >= pmin && (!pmax || s.minPrice <= pmax));
-    if (fs.area && drop !== "area") { const a = fs.area.toLowerCase(); l = l.filter((s) => `${s.businessAddress ?? ""} ${s.city ?? ""}`.toLowerCase().includes(a)); }
+    if (fs.city && drop !== "city") l = l.filter((s) => salonInCity(s, fs.city));
     return l;
   };
   let list = base();
@@ -445,10 +458,11 @@ async function search(ctx: Ctx) {
   if (area && area.key !== lastKey) area = null;
   if (area) { const A = area; list = list.filter((s) => !hasGeo(s) ? false : (s.latitude as number) >= A.s && (s.latitude as number) <= A.n && (s.longitude as number) >= A.w && (s.longitude as number) <= A.e); }
   const dmap = new Map<string, number | null>();
+  const me = getUserPos(); // position known (asked once, kept in memory/sessionStorage): distances show on cards even without "Yaxında"
+  if (me) list.forEach((s) => dmap.set(String(s.id), dist(me, s)));
   if (fs.near) {
-    const p = await getPos();
-    if (!p) note = "Yaxınlıq üçün brauzerdə məkan icazəsi verin. Siyahı məsafəyə görə sıralanmayıb.";
-    else { list.forEach((s) => dmap.set(String(s.id), dist(p, s))); list = list.filter((s) => dmap.get(String(s.id)) != null).sort((a, b) => dmap.get(String(a.id))! - dmap.get(String(b.id))!); }
+    if (!me) note = HINT;
+    else list = list.filter((s) => dmap.get(String(s.id)) != null).sort((a, b) => dmap.get(String(a.id))! - dmap.get(String(b.id))!);
   }
   if (sort === "rating") list = list.slice().sort((a, b) => (b.ratingAverage ?? 0) - (a.ratingAverage ?? 0) || b.reviewCount - a.reviewCount);
   else if (sort === "price") list = list.slice().sort((a, b) => (a.minPrice ?? 1e9) - (b.minPrice ?? 1e9));
@@ -457,7 +471,7 @@ async function search(ctx: Ctx) {
   // Empty result: what would the user get with one filter less? (counts come from the same pipeline, so they are exact)
   const alts: [string, string, number][] = [];
   if (!list.length) {
-    const drops: [string, string, boolean][] = [["date", "Tarix filtrini sil", !!dateIds], ["cat", "Xidmət filtrini sil", !!cat], ["price", "Qiymət filtrini sil", !!(pmin || pmax)], ["rating", "Reytinq filtrini sil", !!rmin], ["open", "«İndi açıqdır» filtrini sil", fs.open], ["area", "Rayon filtrini sil", !!fs.area], ["q", "Axtarış sözünü sil", !!q]];
+    const drops: [string, string, boolean][] = [["date", "Tarix filtrini sil", !!dateIds], ["cat", "Xidmət filtrini sil", !!cat], ["price", "Qiymət filtrini sil", !!(pmin || pmax)], ["rating", "Reytinq filtrini sil", !!rmin], ["open", "«İndi açıqdır» filtrini sil", fs.open], ["city", "Şəhər filtrini sil", !!fs.city], ["q", "Axtarış sözünü sil", !!q]];
     for (const [k, label, on] of drops) { if (!on) continue; const n = base(k).length; if (n) alts.push([k, label, n]); }
     if (dateIds && fs.date) { // the nearest days after the chosen one that have free slots
       const d0 = parseIso(fs.date)!; const days = [1, 2, 3].map((i) => iso(addDays(d0, i))).filter((d) => d >= iso(new Date()));
@@ -467,8 +481,8 @@ async function search(ctx: Ctx) {
     }
   }
   const alt = alts.length ? `<div class="t-m sm" style="margin:0 0 10px">Bunlardan birini sınayın:</div><div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-bottom:16px">${alts.map(([k, l, n]) => `<span class="chip" role="button" tabindex="0" data-act="altf:${esc(k)}" style="cursor:pointer">${esc(l)}${k.startsWith("day:") ? "" : ` · ${n} salon`}</span>`).join("")}</div>` : "";
-  const anyFilter = !!(q || fs.date || cat || pmin || pmax || rmin || fs.open || fs.area || fs.near);
-  const empty = emptyCard("Bu filtrlərə uyğun salon tapılmadı", q && !fs.date && !cat && !pmin && !pmax && !rmin && !fs.open && !fs.area ? `«${esc(ctx.q)}» üçün nəticə yoxdur. Başqa söz yazın.` : "Filtrləri dəyişin və ya hamısını təmizləyin.", `${alt}${anyFilter ? `<span class="btn btn-ol" role="button" tabindex="0" data-act="clearf:all" style="cursor:pointer">Filtrləri təmizlə</span>` : ""}`, true);
+  const anyFilter = !!(q || fs.date || cat || pmin || pmax || rmin || fs.open || fs.city || fs.near);
+  const empty = emptyCard("Bu filtrlərə uyğun salon tapılmadı", q && !fs.date && !cat && !pmin && !pmax && !rmin && !fs.open && !fs.city ? `«${esc(ctx.q)}» üçün nəticə yoxdur. Başqa söz yazın.` : "Filtrləri dəyişin və ya hamısını təmizləyin.", `${alt}${anyFilter ? `<span class="btn btn-ol" role="button" tabindex="0" data-act="clearf:all" style="cursor:pointer">Filtrləri təmizlə</span>` : ""}`, true);
   for (const r of ctx.roots) {
     mountFilterUi(r);
     r.querySelectorAll<HTMLElement>(".card").forEach((c) => { if (c.style.position === "absolute" && /^Qiymət/.test(txt(c))) hide(c); });
@@ -700,7 +714,7 @@ export function liveAct(k: string, v: string, a: HTMLElement, ctx: Ctx): boolean
   if (k === "retrys") { void hydrateLive(ctx); return true; }
   if (k === "altf") {
     const cur0 = parseSearch(ctx.here.split("?")[1] ?? "");
-    const off: Record<string, Partial<SearchState>> = { date: { date: "" }, cat: { cat: "" }, price: { pmin: 0, pmax: 0 }, rating: { rmin: 0 }, open: { open: false }, area: { area: "" }, q: { q: "" } };
+    const off: Record<string, Partial<SearchState>> = { date: { date: "" }, cat: { cat: "" }, price: { pmin: 0, pmax: 0 }, rating: { rmin: 0 }, open: { open: false }, city: { city: "" }, q: { q: "" } };
     ctx.router.replace(buildSearch({ ...cur0, ...(v.startsWith("day:") ? { date: v.slice(4) } : off[v] ?? {}) })); return true;
   }
   if (k === "openmap") { openMapSheet(ctx); return true; }

@@ -1,5 +1,5 @@
 /** URL state of /search (and what the home search box carries into it). Old `f=` flags from the spec frames are still understood. */
-export type SearchState = { q: string; date: string; cat: string; pmin: number; pmax: number; rmin: number; open: boolean; near: boolean; sort: string; area: string };
+export type SearchState = { q: string; date: string; cat: string; pmin: number; pmax: number; rmin: number; open: boolean; near: boolean; sort: string; city: string };
 
 export const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 export const addDays = (d: Date, n: number) => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate() + n); return x; };
@@ -14,7 +14,6 @@ export function dateLabel(s: string): string {
   if (k === iso(t)) return "Bu gün"; if (k === iso(addDays(t, 1))) return "Sabah";
   return `${d.getDate()} ${AZ_MON[d.getMonth()]}`;
 }
-export const DISTRICTS = ["Səbail", "Nəsimi", "Yasamal", "Nərimanov", "Xətai", "Binəqədi", "Nizami", "Xəzər", "Suraxanı", "Sabunçu", "Qaradağ", "Pirallahı"];
 export const SORTS: [string, string][] = [["", "Əlaqəli"], ["near", "Ən yaxın"], ["rating", "Ən yüksək reytinq"], ["price", "Ən ucuz"]];
 export const PRICE_PRESETS: [string, string, number, number][] = [["", "Hamısı", 0, 0], ["p1", "20 ₼-dək", 0, 20], ["p2", "20 – 50 ₼", 20, 50], ["p3", "50 – 100 ₼", 50, 100], ["p4", "100 ₼-dən çox", 100, 0]];
 
@@ -27,14 +26,14 @@ export function parseSearch(query: string): SearchState {
     q: (sp.get("q") ?? "").trim(), date, cat: sp.get("cat") ?? sp.get("category") ?? "",
     pmin: num("pmin"), pmax: num("pmax") || (f.has("price") && !sp.get("pmin") ? 50 : 0), rmin: num("rmin") || (f.has("rating") ? 4.5 : 0),
     open: sp.get("open") === "1" || f.has("open"), near: sp.get("near") === "1" || f.has("near") || sp.get("sort") === "near",
-    sort: sp.get("sort") === "near" ? "" : sp.get("sort") ?? "", area: sp.get("area") ?? "",
+    sort: sp.get("sort") === "near" ? "" : sp.get("sort") ?? "", city: sp.get("city") ?? "", // old `area=` links are ignored
   };
 }
 export function buildSearch(s: Partial<SearchState>): string {
   const n = new URLSearchParams();
   if (s.q) n.set("q", s.q); if (s.date) n.set("date", s.date); if (s.cat) n.set("cat", s.cat);
   if (s.pmin) n.set("pmin", String(s.pmin)); if (s.pmax) n.set("pmax", String(s.pmax)); if (s.rmin) n.set("rmin", String(s.rmin));
-  if (s.open) n.set("open", "1"); if (s.near) n.set("near", "1"); if (s.sort) n.set("sort", s.sort); if (s.area) n.set("area", s.area);
+  if (s.open) n.set("open", "1"); if (s.near) n.set("near", "1"); if (s.sort) n.set("sort", s.sort); if (s.city) n.set("city", s.city);
   const t = n.toString(); return t ? `/search?${t}` : "/search";
 }
 /** Writes the new filter state into the URL without a Next navigation and asks the results to re-render. */
