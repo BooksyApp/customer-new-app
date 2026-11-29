@@ -287,8 +287,8 @@ let area: Area | null = null;
 let lastList: PublicSalon[] = [];
 let lastKey = "";
 const hasGeo = (s: PublicSalon) => s.latitude != null && s.longitude != null;
-/** Map pin text: the salon's minimum price, else its name initial (never a dash). */
-const pinLabel = (s: PublicSalon) => (s.minPrice != null ? `${fmt(s.minPrice)} ${cur(s.currency)}` : (s.name.trim()[0] ?? "B").toUpperCase());
+/** Map pin text: the salon's rating when it has one, else its minimum price, else its name initial (never a dash). */
+const pinLabel = (s: PublicSalon) => (s.ratingAverage ? `★ ${rate(s.ratingAverage)}` : s.minPrice != null ? `${fmt(s.minPrice)} ${cur(s.currency)}` : (s.name.trim()[0] ?? "B").toUpperCase());
 const miniHtml = (s: PublicSalon) => {
   const cv = realCover(s.coverImageUrl) ?? brandFallback(s.name, true);
   return `<img src="${esc(cv)}" alt="" style="width:100%;height:120px;object-fit:cover"><div style="padding:12px 14px;color:var(--ink,#1d1730)"><div class="row sp"><b style="color:var(--ink,#1d1730)">${esc(s.name)}</b><span class="b7 sm">${s.ratingAverage ? `★ ${rate(s.ratingAverage)}` : ""}</span></div><div class="row gap8 sm b7" style="margin-top:6px;flex-wrap:wrap">${s.openNow ? `<span class="ok" style="height:24px;font-size:12px"><span class="dotg"></span>Açıqdır</span>` : ""}${s.minPrice != null ? `<span>${esc(fmt(s.minPrice))} ${esc(cur(s.currency))}-dan</span>` : ""}</div><div class="sm t-m b7" style="margin-top:4px">${esc([s.city, s.businessAddress].filter(Boolean).join(" · "))}</div><div class="row" style="gap:6px;margin-top:10px;flex-wrap:wrap">${(s.topServices ?? []).slice(0, 2).map((t) => `<span class="mchip">${esc(t)}</span>`).join("")}</div></div>`;
@@ -334,7 +334,14 @@ function stickMap(map: HTMLElement) {
   const grid = map.parentElement, site = map.closest<HTMLElement>(".site"); if (!grid || !site) return;
   const top = Math.round(map.getBoundingClientRect().top + window.scrollY);
   map.setAttribute("data-stuck", "");
-  site.style.overflow = "visible"; site.style.minHeight = "0";
+  // the frame carries a fixed pixel height (spec artboard): drop it so the page is exactly as tall as the list or the viewport, never more
+  site.style.overflow = "visible"; site.style.minHeight = "0"; site.style.height = "auto";
+  const hd = site.querySelector<HTMLElement>(":scope > .hd"), bar = hd?.nextElementSibling as HTMLElement | null;
+  if (hd && bar) {
+    const hh = Math.round(hd.getBoundingClientRect().height);
+    Object.assign(hd.style, { position: "sticky", top: "0", zIndex: "30", background: "var(--canvas)" });
+    Object.assign(bar.style, { position: "sticky", top: `${hh}px`, zIndex: "29" });
+  }
   grid.style.height = "auto"; grid.style.minHeight = `calc(100dvh - ${top}px)`; grid.style.alignItems = "start";
   Object.assign(map.style, { position: "sticky", top: `${top}px`, height: `calc(100dvh - ${top}px)` });
   (grid.firstElementChild as HTMLElement | null)?.style.setProperty("overflow", "visible");
