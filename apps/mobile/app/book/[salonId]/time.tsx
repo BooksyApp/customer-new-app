@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Modal, ScrollView, View } from 'react-native';
 import { Pressable } from '@/components/Pressable';
 import { Text } from '@/components/Text';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
 import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@/theme/ThemeContext';
@@ -101,7 +101,9 @@ export default function TimeStep() {
   const items = useMemo(() => bk.services.map((s) => ({ serviceId: s.id, staffId: bk.staffByService[s.id]?.id ?? null })), [bk.services, bk.staffByService]);
   const itemsKey = items.map((i) => `${i.serviceId}:${i.staffId ?? ''}`).join(',');
 
-  useEffect(() => { if (ready && !bk.services.length) router.replace(`/book/${salonId}` as any); }, [ready, bk.services.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Only while this step is on screen: under the success screen an emptied basket must not pull the flow back to the service list.
+  const focused = useIsFocused();
+  useEffect(() => { if (focused && ready && !bk.services.length) router.replace(`/book/${salonId}` as any); }, [focused, ready, bk.services.length]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (!bk.date) bk.patch({ date: strip[0] }); }, [strip, bk.date]); // eslint-disable-line react-hooks/exhaustive-deps
   // The whole strip in one go (range endpoint, or per-day fallback with the selected date first). Starts as soon as the services are known.
   const dateRef = React.useRef(date); dateRef.current = date;
@@ -112,6 +114,9 @@ export default function TimeStep() {
     strip.forEach((d) => { const hit = cachedDay(salonId, items, d); if (hit) seed[d] = hit; });
     setByDate(seed);
     basketSlotsRange(salonId, strip[0], DAYS, items, (d, sl) => { if (live) setByDate((m) => (m[d] === sl ? m : { ...m, [d]: sl })); }, dateRef.current).then(() => {
+      // The salon page's prefetch may already have been in flight: that shared request never calls this screen's onDay, so take
+      // every day it cached (else the other days stayed on a skeleton forever).
+      if (live) setByDate((m) => { let n = m; strip.forEach((d) => { const hit = cachedDay(salonId, items, d); if (hit && !n[d]) n = { ...n, [d]: hit }; }); return n; });
       // A day the range could not deliver (failed request): ask for it alone so the screen never hangs on a skeleton.
       if (live && strip.includes(dateRef.current)) basketDay(salonId, dateRef.current, items).then((sl) => live && setByDate((m) => (m[dateRef.current] ? m : { ...m, [dateRef.current]: sl })));
     });

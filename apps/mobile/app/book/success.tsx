@@ -1,5 +1,5 @@
-import React, { useMemo } from 'react';
-import { Linking, Share, View } from 'react-native';
+import React, { useCallback, useEffect, useMemo } from 'react';
+import { BackHandler, Linking, Platform, Share, View } from 'react-native';
 import { Pressable } from '@/components/Pressable';
 import { Text } from '@/components/Text';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -38,7 +38,12 @@ export default function Success() {
   const rows = useMemo(() => { try { const a = JSON.parse(lines || '[]'); return Array.isArray(a) ? (a as { n: string; w: string | null; a: string; b: string | null; c?: string }[]) : []; } catch { return []; } }, [lines]);
   // The salon confirms this one by hand: the customer has sent a request, not got a seat yet.
   const pending = status.toUpperCase() === 'PENDING';
-  const done = () => { bk.reset(); router.replace('/(tabs)/bookings' as any); };
+  // Leave the whole booking flow (service list, time, confirm) in one step and land on the Bookings tab, so "back" cannot reopen the
+  // finished flow. The selection is not reset here: the /book stack unmounts with it, and emptying it while the earlier steps are still
+  // mounted made the time step redirect to the service list (build 46 bug). Bookings reloads itself through the 'bookings' invalidation.
+  const done = useCallback(() => { router.dismissTo('/(tabs)/bookings' as any); }, []);
+  // Android back / iOS swipe on this screen do the same: never back into the time or confirm step of a booking that is already made.
+  useEffect(() => { if (Platform.OS !== 'android') return; const sub = BackHandler.addEventListener('hardwareBackPress', () => { done(); return true; }); return () => sub.remove(); }, [done]);
   return (
     <View style={{ flex: 1, backgroundColor: t.canvas }}>
       <LinearGradient colors={[...aura]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 520 }} />
