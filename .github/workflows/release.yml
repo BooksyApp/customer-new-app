@@ -17,6 +17,7 @@ on:
       distribute: { description: "Android: upload to Firebase App Distribution (testers)", type: boolean, default: true }
       deploy: { description: "Web: deploy to the STAGING VPS (new-app.getbooqi.tech) after release", type: boolean, default: true }
       submit_review: { description: "iOS: submit the newest processed build of this version to App Review (MANUAL release)", type: boolean, default: false }
+      rename_version: { description: "App Review: rename the single never-submitted App Store version (e.g. 1.0) to this version", type: boolean, default: false }
   push:
     tags: ["android-v*", "ios-v*", "web-v*"]
 concurrency: { group: release, cancel-in-progress: false }
@@ -288,6 +289,7 @@ jobs:
           BUNDLE_ID: az.booqi.app
           VERSION: ${{ inputs.version }}
           APP_JSON: apps/mobile/app.json
+          RENAME_VERSION: ${{ inputs.rename_version }}
           REVIEW_NOTES: >-
             Browsing salons works without an account. Booking requires sign-up with name, e-mail and password inside the app
             (no e-mail verification step). Payment is at the salon; no in-app purchases.
