@@ -4,7 +4,7 @@
 name: Release
 run-name: >-
   ${{ github.event_name == 'workflow_dispatch'
-  && format('Release v{0} → {1}{2}{3}', inputs.version, inputs.android && 'android ' || '', inputs.ios && 'ios ' || '', inputs.web && 'web' || '')
+  && format('Release v{0} → {1}{2}{3}{4}', inputs.version, inputs.android && 'android ' || '', inputs.ios && 'ios ' || '', inputs.web && 'web ' || '', inputs.submit_review && 'app-review' || '')
   || format('Release {0}', github.ref_name) }}
 on:
   workflow_dispatch:
@@ -16,6 +16,7 @@ on:
       abi: { description: "Android ABI", type: choice, options: [both, x86_64, arm64-v8a], default: both }
       distribute: { description: "Android: upload to Firebase App Distribution (testers)", type: boolean, default: true }
       deploy: { description: "Web: deploy to the STAGING VPS (new-app.getbooqi.tech) after release", type: boolean, default: true }
+      submit_review: { description: "iOS: submit the newest processed build of this version to App Review (MANUAL release)", type: boolean, default: false }
   push:
     tags: ["android-v*", "ios-v*", "web-v*"]
 concurrency: { group: release, cancel-in-progress: false }
@@ -266,6 +267,31 @@ jobs:
           if gh release view "$T" >/dev/null 2>&1; then { [ -z "$IOS_FILES" ] || gh release upload "$T" $IOS_FILES --clobber; }; gh release edit "$T" --notes-file notes.md
           else gh release create "$T" $IOS_FILES --target "$GITHUB_SHA" --title "iOS $V" --notes-file notes.md --prerelease; fi
           { echo "### iOS → $T"; echo "- Release: $(gh release view "$T" --json url -q .url)"; echo "- $IOS_NOTE"; } >> "$GITHUB_STEP_SUMMARY"
+
+  submit-review:
+    name: App Review → az.booqi.app v${{ inputs.version }} (MANUAL release)
+    # Optional: submits the newest processed build of <version> to App Store review with MANUAL release.
+    # Leaves a version that is already in review / released untouched; stops on any missing legal/metadata item.
+    if: github.event_name == 'workflow_dispatch' && inputs.submit_review
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions: { contents: read }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: Submit for App Review (manual release)
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          BUNDLE_ID: az.booqi.app
+          VERSION: ${{ inputs.version }}
+          APP_JSON: apps/mobile/app.json
+          REVIEW_NOTES: >-
+            Browsing salons works without an account. Booking requires sign-up with name, e-mail and password inside the app
+            (no e-mail verification step). Payment is at the salon; no in-app purchases.
+        run: node apps/mobile/scripts/asc-submit.js
 
   web:
     name: Web → web-v${{ needs.meta.outputs.version }}
