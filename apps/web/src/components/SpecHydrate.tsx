@@ -32,7 +32,7 @@ const TEXT: Record<string, string> = {
 /** W23 accordion contents at 390 (the desktop footer's columns). */
 const ACC: Record<string, [string, string][]> = {
   "Müştərilər üçün": [["Salon tap", "/search"], ["Görünüşlər", "/feed"], ["Rezervlərim", "/bookings"], ["Hədiyyə kartları", "/gift"], ["Kömək mərkəzi", "/help"], ["Dəstəyə yaz", "/help"]],
-  "Biznes üçün": [["Salon əlavə et", "/for-business"], ["Salon panelinə giriş", "hub"]],
+  "Biznes üçün": [["Biznes üçün səhifəsi", "/for-business"], ["Salon əlavə et", "/for-business"], ["Salon panelinə giriş", "hub"]],
   "Hüquqi": [["Şərtlər", "/legal/terms"], ["Məxfilik", "/legal/privacy"], ["Cookie-lər", "/legal/cookies"]],
 };
 const num = (v: number) => v.toFixed(1).replace(".", ",");
@@ -94,6 +94,7 @@ function Inner({ id }: { id: string }) {
       r.querySelectorAll(".hd .me").forEach((a) => go(a, "/me"));
       r.querySelectorAll(".hd .circ").forEach((a) => { if (a.querySelector("use[href='#i-bell']")) go(a, "/me/notifications"); });
       r.querySelectorAll(".mhd .circ").forEach((a) => { if (a.querySelector("use[href='#i-bell']")) go(a, "/me/notifications"); });
+      r.querySelectorAll<HTMLElement>(".ft h5").forEach((h) => { if (txt(h) === "Biznes üçün") { go(h, "/for-business"); h.style.color = "var(--vtext)"; } });
       r.querySelectorAll(".cat").forEach((a) => go(a, `/search?q=${encodeURIComponent(txt(a).replace(/\d+\s*salon.*$/, "").trim())}`));
       r.querySelectorAll(".look").forEach((a) => go(a, "/looks"));
       r.querySelectorAll<HTMLElement>(".chips .chip").forEach((a) => { if (!a.getAttribute("data-go") && !a.closest("[data-fui]")) { const k = CHIPF.find(([re]) => re.test(txt(a)))?.[1]; go(a, `/search?${new URLSearchParams(k ? { ...(q ? { q } : {}), f: k } : { q: q || txt(a) })}`); }; });

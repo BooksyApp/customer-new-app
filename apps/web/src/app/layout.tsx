@@ -3,7 +3,8 @@ import { Plus_Jakarta_Sans } from "next/font/google";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getMessages } from "next-intl/server";
 
-import { BellBadges, DesktopHeader, MobileChrome, SpecFooter } from "@/components/Spec";
+import { DesktopHeader, MobileChrome, SpecFooter } from "@/components/Spec";
+import { HeaderChrome } from "@/components/HeaderChrome";
 import { Sprite } from "@/components/Sprite";
 import { ImgSrcset } from "@/components/ImgSrcset";
 import { cspNonce } from "@/lib/nonce";
@@ -39,7 +40,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <NextIntlClientProvider locale={locale} messages={messages}>
           <RouteProgress />
           <DesktopHeader />
-          <BellBadges />
+          <HeaderChrome />
           <main>{children}</main>
           <SpecFooter />
           <MobileChrome />
