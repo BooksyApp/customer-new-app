@@ -18,3 +18,13 @@
 .route-bar i{display:block;height:100%;width:100%;transform-origin:0 50%;transform:scaleX(0);background:linear-gradient(90deg,var(--violet),#a98fff);box-shadow:0 0 8px rgba(111,82,237,.55);transition:transform .2s ease-out}
 .route-bar[data-on="1"]{opacity:1}
 @media (prefers-reduced-motion:reduce){.route-bar i{transition:none}}
+/* search page (W04): content-shaped veil over the frame until the first real results are in (data-live is set by lib/spec/live.ts) */
+.w04sk{display:none}
+[data-spec="W04"]:not([data-live]) > .w04sk{display:block;position:absolute;z-index:70;background:var(--canvas);overflow:hidden}
+[data-spec="W04"]:not([data-live]) > .w04sk-d{left:0;right:0;top:76px;bottom:0}
+[data-spec="W04"]:not([data-live]) > .w04sk-m{inset:0;min-height:100dvh}
+.w04sk .sk{border-radius:20px}
+/* the drawn sample map (roads, park, pins) is design art, not data: a frosted tile until the live map is mounted */
+[data-spec="W04"] .map:not(.live)::before{background:linear-gradient(135deg,rgba(255,255,255,.7),rgba(244,241,255,.5));box-shadow:inset 0 0 0 1px rgba(111,82,237,.13)}
+[data-spec="W04"] .map:not(.live)::after{display:none}
+.dk [data-spec="W04"] .map:not(.live)::before{background:rgba(255,255,255,.06)}

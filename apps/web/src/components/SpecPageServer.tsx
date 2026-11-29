@@ -1,6 +1,7 @@
 import { headers } from "next/headers";
 
 import { skeletonize } from "@/lib/spec/skeleton";
+import { w04Veil } from "@/lib/spec/w04sk";
 import { FrameLazy } from "./FrameLazy";
 import { SpecHtml } from "./SpecHtml";
 import { SpecHydrate } from "./SpecHydrate";
@@ -20,11 +21,11 @@ export async function SpecPageS({ desktop, mobile, id }: { desktop: string; mobi
   const sk = /^(W(0[1-9]|1\d|2[0-2])|SAVED)$/.test(id);
   const pend = sk ? { "data-pending": "1" } : {};
   const dStyle = minh ? (FIXED.has(id) ? { height: Number(minh) } : { minHeight: Number(minh) }) : undefined;
-  const pick = (s: string) => (sk ? skeletonize(s) : s);
+  const pick = (s: string, m: boolean) => (sk ? skeletonize(s) + (id === "W04" ? w04Veil(m) : "") : s);
   return (
     <>
-      <div className="dsk"><SpecHtml className="site" data-spec={id} {...pend} {...(isM ? { "data-lazy": "d" } : {})} style={dStyle} html={isM ? "" : pick(desktop)} /></div>
-      <div className="mob"><SpecHtml className="mw prod lv" data-spec={id} {...pend} {...(isM ? {} : { "data-lazy": "m" })} html={isM ? pick(mobile) : ""} /></div>
+      <div className="dsk"><SpecHtml className="site" data-spec={id} {...pend} {...(isM ? { "data-lazy": "d" } : {})} style={dStyle} html={isM ? "" : pick(desktop, false)} /></div>
+      <div className="mob"><SpecHtml className="mw prod lv" data-spec={id} {...pend} {...(isM ? {} : { "data-lazy": "m" })} html={isM ? pick(mobile, true) : ""} /></div>
       <FrameLazy id={id} />
       <SpecHydrate id={id} />
       {sk && <SpecReady wait />}
