@@ -198,6 +198,7 @@ const D: Record<string, Record<Lang, string>> = {
   lkRetry: { az: 'Yenidən cəhd et', en: 'Try again', ru: 'Повторить' },
   lkEmptySub: { az: 'Salonlar işlərini yüklədikcə burada görəcəksiniz.', en: 'You will see salon work here as salons upload it.', ru: 'Работы салонов появятся здесь, когда они их загрузят.' },
   lkDiscover: { az: 'Salonları kəşf et', en: 'Discover salons', ru: 'Найти салоны' },
+  lkClose: { az: 'Bağla', en: 'Close', ru: 'Закрыть' },
   lkInspo: { az: 'Salonlardan ilhamlar', en: 'Inspiration from salons', ru: 'Вдохновение от салонов' },
   lkMinPrice: { az: 'min {p}', en: 'from {p}', ru: 'от {p}' },
   ntEmptyT: { az: 'Hələ bildiriş yoxdur', en: 'No notifications yet', ru: 'Уведомлений пока нет' },

@@ -1,5 +1,5 @@
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Platform, ScrollView, Share, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { BackHandler, FlatList, Platform, ScrollView, Share, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Image } from 'expo-image';
 import { FlashList } from '@shopify/flash-list';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
@@ -178,7 +178,7 @@ function EmptyFeed({ top, tr }: { top: number; tr: (k: string) => string }) {
 }
 
 export default function Looks() {
-  const { t: tr } = useI18n(); const ins = useSafeAreaInsets(); const { height: winH } = useWindowDimensions();
+  const { t: tr } = useI18n(); const ins = useSafeAreaInsets(); const { height: winH, width: winW } = useWindowDimensions();
   const itemH = Math.max(1, Math.round(winH)); // full-bleed: the floating dock sits over the photo (F62), overlays are lifted by dockTop()
   const top = ins.top + 8;
   const [mode, setMode] = useState(0);
@@ -187,6 +187,7 @@ export default function Looks() {
   const [err, setErr] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [active, setActive] = useState(0);
+  const [openAt, setOpenAt] = useState<number | null>(null); // null = the grid, a number = the full-screen feed starting at that look
   const [stories, setStories] = useState<StoryRing[]>([]);
   const [rx, setRx] = useState<Record<string, Rx>>({});
   const rxRef = useRef(rx); rxRef.current = rx;
@@ -271,52 +272,73 @@ export default function Looks() {
     <Row look={item} h={itemH} index={index} active={index === active} near={Math.abs(index - active) <= 1} sy={sy} rx={rx[item.id] ?? { liked: false, saved: item.savedByMe }} onLike={onLike} onSave={onSave} tr={tr} />
   ), [itemH, active, sy, rx, onLike, onSave, tr]);
   const listSt = useAnimatedStyle(() => ({ opacity: fade.value }));
+  const openLook = useCallback((i: number) => { sy.value = i * itemH; activeRef.current = i; setActive(i); setOpenAt(i); }, [sy, itemH]);
+  const closeFeed = useCallback(() => setOpenAt(null), []);
+  useEffect(() => {
+    if (openAt == null || Platform.OS !== 'android') return;
+    const h = BackHandler.addEventListener('hardwareBackPress', () => { setOpenAt(null); return true; });
+    return () => h.remove();
+  }, [openAt]);
   const empty = loaded && rows.length === 0;
   const dotBase = Math.max(0, Math.min(active - 2, rows.length - 5));
   const dots = rows.length > 1 ? Array.from({ length: Math.min(5, rows.length) }, (_, k) => dotBase + k) : [];
 
+  const GAP = 2; const tileW = Math.floor((winW - GAP * 2) / 3); const tileH = Math.round(tileW * 1.25);
+  const tile = useCallback(({ item, index }: { item: Look; index: number }) => (
+    <Pressable onPress={() => openLook(index)} noScale accessibilityRole="imagebutton" accessibilityLabel={[item.title, item.salonName].filter(Boolean).join(' · ')}
+      style={{ width: tileW, height: tileH, marginBottom: GAP, marginRight: index % 3 === 2 ? 0 : GAP, backgroundColor: '#1d1730', overflow: 'hidden' }}>
+      <Image source={{ uri: thumb(item.photoUrl, 400)! }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="memory-disk" recyclingKey={item.id} transition={120} />
+      {item.likeCount > 0 && (
+        <View style={{ position: 'absolute', left: 6, bottom: 6, flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+          <Icon name="heart" size={14} color="#fff" filled /><Text style={[{ fontFamily: font.b, fontSize: 12, color: '#fff' }, shadow]}>{item.likeCount}</Text>
+        </View>
+      )}
+    </Pressable>
+  ), [openLook, tileW, tileH]);
+  const storyRow = stories.length > 0 ? (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 14, gap: 12, alignItems: 'center', paddingVertical: 10 }} nestedScrollEnabled>
+      {stories.map((s) => (
+        <Pressable key={s.salonId} noScale accessibilityLabel={s.name} onPress={() => router.push({ pathname: '/story', params: { salonId: s.salonId } } as any)} style={{ alignItems: 'center', width: 64 }}>
+          <LinearGradient colors={s.seenByMe ? ['rgba(255,255,255,.45)', 'rgba(255,255,255,.45)'] : ['#ff7aa2', '#6f52ed']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 60, height: 60, borderRadius: 30, padding: 2.5, alignItems: 'center', justifyContent: 'center' }}>
+            <View style={{ width: 55, height: 55, borderRadius: 28, borderWidth: 2.5, borderColor: '#0f081e', overflow: 'hidden' }}>
+              {s.coverUrl ? <Image source={{ uri: thumb(s.coverUrl, 140)! }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="memory-disk" /> : <PhotoFallback name={s.name} compact />}
+            </View>
+          </LinearGradient>
+          <Text numberOfLines={1} style={{ fontFamily: font.s, fontSize: 11.5, color: 'rgba(255,255,255,.85)', marginTop: 5 }}>{s.name}</Text>
+        </Pressable>
+      ))}
+    </ScrollView>
+  ) : null;
+
   return (
     <View style={{ flex: 1, backgroundColor: '#0f081e', paddingBottom: 0 }}>
-      <Animated.View style={[{ height: itemH, overflow: 'hidden' }, listSt]}>
-        <AnimatedFlashList
-          ref={list}
+      {/* the grid: Instagram-style 3 columns, always mounted so closing the feed lands back on the same spot */}
+      {!empty && !err && (
+        <FlatList
           data={rows}
-          keyExtractor={(l: Look) => l.id}
-          getItemType={() => 'look'}
-          renderItem={renderItem}
-          extraData={renderItem}
-          snapToInterval={itemH}
-          snapToAlignment="start"
-          decelerationRate="fast"
-          disableIntervalMomentum
+          keyExtractor={(l) => l.id}
+          numColumns={3}
+          renderItem={tile}
+          ListHeaderComponent={storyRow}
           showsVerticalScrollIndicator={false}
-          bounces={Platform.OS === 'ios'}
-          overScrollMode="never"
-          contentInsetAdjustmentBehavior="never"
-          scrollEventThrottle={16}
-          onScroll={onScroll}
-          drawDistance={itemH}
-          removeClippedSubviews
-          maintainVisibleContentPosition={{ disabled: true }}
           onEndReached={loadMore}
-          onEndReachedThreshold={1.5}
-          viewabilityConfig={VIEWABILITY}
-          onViewableItemsChanged={onViewable}
+          onEndReachedThreshold={1.2}
           refreshing={refreshing}
           onRefresh={() => fetchFresh(modeRef.current, 'refresh')}
           progressViewOffset={top + 40}
+          initialNumToRender={15}
+          windowSize={7}
+          contentContainerStyle={{ paddingTop: top + 44, paddingBottom: dockTop(ins.bottom) + 24 }}
         />
-      </Animated.View>
-
-      {/* fixed chrome: lives outside the list so it never moves while scrolling */}
-      {!empty && !err && <LinearGradient pointerEvents="none" colors={['rgba(0,0,0,.55)', 'rgba(0,0,0,0)']} style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 180 }} />}
-      {!empty && !err && dots.length > 0 && (
-        <View pointerEvents="none" style={{ position: 'absolute', left: 8, top: itemH / 2 - 40, gap: 4, alignItems: 'center' }}>
-          {dots.map((i) => <Dot key={i} i={i} sy={sy} h={itemH} />)}
+      )}
+      {!loaded && rows.length === 0 && !err && (
+        <View style={{ position: 'absolute', top: top + 44, left: 0, right: 0, flexDirection: 'row', flexWrap: 'wrap', gap: GAP }} pointerEvents="none">
+          {Array.from({ length: 12 }, (_, i) => <View key={i} style={{ width: tileW, height: tileH, backgroundColor: '#1d1730' }} />)}
         </View>
       )}
       {err && <Msg top={top} icon="search" title={tr('lkErrT')} sub={tr('lkErrSub')} cta={tr('lkRetry')} onPress={() => fetchFresh(modeRef.current, 'init')} />}
       {empty && !err && <EmptyFeed top={top} tr={tr} />}
+      <View style={{ position: 'absolute', top: 0, left: 0, right: 0, height: top + 40, backgroundColor: '#0f081e' }} pointerEvents="none" />
       <View style={{ position: 'absolute', top, left: 0, right: 0, flexDirection: 'row', justifyContent: 'center', gap: 22 }} pointerEvents="box-none">
         {SEGS.map((k, i) => (
           <Pressable key={k} noScale onPress={() => pick(i)} accessibilityRole="tab" accessibilityState={{ selected: mode === i }}>
@@ -326,19 +348,47 @@ export default function Looks() {
         ))}
       </View>
       <Pressable onPress={() => router.navigate('/search')} accessibilityLabel={tr('search')} style={{ position: 'absolute', top: top - 4, right: 12, width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }}><Icon name="search" size={24} color="#fff" /></Pressable>
-      {!empty && !err && stories.length > 0 && (
-        <View style={{ position: 'absolute', top: top + 30, left: 0, right: 0, height: 52 }} pointerEvents="box-none">
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 14, gap: 10, alignItems: 'center' }} nestedScrollEnabled>
-            {stories.map((s) => (
-              <Pressable key={s.salonId} noScale accessibilityLabel={s.name} onPress={() => router.push({ pathname: '/story', params: { salonId: s.salonId } } as any)}>
-                <LinearGradient colors={s.seenByMe ? ['rgba(255,255,255,.45)', 'rgba(255,255,255,.45)'] : ['#ff7aa2', '#6f52ed']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 46, height: 46, borderRadius: 23, padding: 2, alignItems: 'center', justifyContent: 'center' }}>
-                  <View style={{ width: 42, height: 42, borderRadius: 21, borderWidth: 2, borderColor: '#0f081e', overflow: 'hidden' }}>
-                    {s.coverUrl ? <Image source={{ uri: thumb(s.coverUrl, 120)! }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="memory-disk" /> : <PhotoFallback name={s.name} compact />}
-                  </View>
-                </LinearGradient>
-              </Pressable>
-            ))}
-          </ScrollView>
+
+      {/* the full-screen vertical feed, opened on the tapped look */}
+      {openAt != null && rows.length > 0 && (
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: '#0f081e' }]}>
+          <Animated.View style={[{ height: itemH, overflow: 'hidden' }, listSt]}>
+            <AnimatedFlashList
+              ref={list}
+              data={rows}
+              initialScrollIndex={Math.min(openAt, rows.length - 1)}
+              keyExtractor={(l: Look) => l.id}
+              getItemType={() => 'look'}
+              renderItem={renderItem}
+              extraData={renderItem}
+              snapToInterval={itemH}
+              snapToAlignment="start"
+              decelerationRate="fast"
+              disableIntervalMomentum
+              showsVerticalScrollIndicator={false}
+              bounces={Platform.OS === 'ios'}
+              overScrollMode="never"
+              contentInsetAdjustmentBehavior="never"
+              scrollEventThrottle={16}
+              onScroll={onScroll}
+              drawDistance={itemH}
+              removeClippedSubviews
+              maintainVisibleContentPosition={{ disabled: true }}
+              onEndReached={loadMore}
+              onEndReachedThreshold={1.5}
+              viewabilityConfig={VIEWABILITY}
+              onViewableItemsChanged={onViewable}
+            />
+          </Animated.View>
+          <LinearGradient pointerEvents="none" colors={['rgba(0,0,0,.55)', 'rgba(0,0,0,0)']} style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 140 }} />
+          {dots.length > 0 && (
+            <View pointerEvents="none" style={{ position: 'absolute', left: 8, top: itemH / 2 - 40, gap: 4, alignItems: 'center' }}>
+              {dots.map((i) => <Dot key={i} i={i} sy={sy} h={itemH} />)}
+            </View>
+          )}
+          <Pressable onPress={closeFeed} accessibilityRole="button" accessibilityLabel={tr('lkClose')} style={{ position: 'absolute', top: top - 4, left: 10, width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(0,0,0,.35)', alignItems: 'center', justifyContent: 'center' }}>
+            <Icon name="back" size={22} color="#fff" />
+          </Pressable>
         </View>
       )}
     </View>

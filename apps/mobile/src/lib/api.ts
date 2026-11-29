@@ -37,12 +37,12 @@ const salons = (rows: unknown) => (Array.isArray(rows) ? rows : []).map(normaliz
 
 export type Look = {
   id: string; salonId: string; salonName: string; salonSlug: string | null; photoUrl: string; title: string | null; serviceName: string | null;
-  priceFrom: number | null; currency: string | null; weeklyBookings: number; savedByMe: boolean; staffName: string | null;
+  priceFrom: number | null; currency: string | null; weeklyBookings: number; savedByMe: boolean; staffName: string | null; likeCount: number;
 };
 const normLook = (r: any): Look => ({
   id: String(r.id), salonId: String(r.salonId ?? ''), salonName: String(r.salonName ?? ''), salonSlug: str(r.salonSlug), photoUrl: assetUrl(str(r.photoUrl)) ?? '',
   title: str(r.title), serviceName: str(r.serviceName), priceFrom: num(r.priceFrom), currency: str(r.currency), weeklyBookings: num(r.weeklyBookings) ?? 0,
-  savedByMe: r.savedByMe === true, staffName: str(r.staffName),
+  savedByMe: r.savedByMe === true, staffName: str(r.staffName), likeCount: num(r.likeCount) ?? 0,
 });
 /** Overlay pill on a story photo. x, y are 0..1 of the photo rectangle (same convention as the business app). */
 export type StoryTag = { k: string; t: string; x: number; y: number };
