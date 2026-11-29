@@ -21,7 +21,7 @@ function useFilters(src: Src) {
     window.addEventListener("popstate", h); window.addEventListener("booqi:search", h); h();
     return () => { window.removeEventListener("popstate", h); window.removeEventListener("booqi:search", h); };
   }, [src]);
-  useEffect(() => { api.categories().then((rows) => setCats(rows.map((r) => ({ name: r.name, label: r.label || r.name })))); }, []);
+  useEffect(() => { api.categories("az").then((rows) => setCats(rows.map((r) => ({ name: r.name, label: r.label || r.name })))); }, []);
   const have = new Set(all.map((s) => (s.category ?? "").toLowerCase()).filter(Boolean));
   const usable = have.size ? cats.filter((c) => have.has(c.name.toLowerCase())) : cats;
   const catLabel = (n: string) => cats.find((c) => c.name.toLowerCase() === n.toLowerCase())?.label ?? n;

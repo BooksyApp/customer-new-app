@@ -12,6 +12,7 @@ import { useSession } from "@/lib/session";
 import { bookingAct, hydrateBookings } from "@/lib/spec/bookings";
 import { accountAct } from "@/lib/spec/account";
 import { giftAct, hydrateGift } from "@/lib/spec/gift";
+import { HomeSearchLayer } from "./HomeSearchLayer";
 import { hydrateLive, hydrateMe, liveAct, loadSalons, type Ctx } from "@/lib/spec/live";
 
 const LIVE = new Set(["W01", "W24", "W02", "W03", "W04", "SAVED"]);
@@ -104,7 +105,7 @@ function Inner({ id }: { id: string }) {
         }
         const go2 = bar.querySelector(".go"); if (go2) act(go2, "search");
       });
-      r.querySelectorAll<HTMLElement>(".srch .seg").forEach((a) => act(a, "search"));
+      if (id !== "W01") r.querySelectorAll<HTMLElement>(".srch .seg").forEach((a) => act(a, "search")); // W01: HomeSearchLayer owns the segments
       // text-mapped buttons / links / rows
       r.querySelectorAll<HTMLElement>("a, .btn, .vt, .chip, .row, li, h5 + ul li, .story .n").forEach((a) => {
         const t = own(a) || txt(a);
@@ -259,5 +260,5 @@ function Inner({ id }: { id: string }) {
  * Markup and classes of the frame are never changed.
  */
 export function SpecHydrate({ id }: { id: string; salonHref?: Record<string, string> }) {
-  return <Suspense><Inner id={id} /></Suspense>;
+  return <><Suspense><Inner id={id} /></Suspense>{id === "W01" && <HomeSearchLayer />}</>;
 }

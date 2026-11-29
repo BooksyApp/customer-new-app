@@ -5,7 +5,7 @@ import { useState } from "react";
 import { addDays, AZ_MONTHS, AZ_WD, iso, parseIso } from "@/lib/search-state";
 
 const cell = (on: boolean, off: boolean, today: boolean): React.CSSProperties => ({
-  height: 40, width: "100%", borderRadius: 999, border: 0, fontFamily: "inherit", fontSize: 14.5, fontWeight: on || today ? 800 : 600, cursor: off ? "default" : "pointer",
+  height: typeof window !== "undefined" && window.innerWidth < 900 ? 36 : 40, width: "100%", borderRadius: 999, border: 0, fontFamily: "inherit", fontSize: 14.5, fontWeight: on || today ? 800 : 600, cursor: off ? "default" : "pointer",
   background: on ? "var(--ink)" : "transparent", color: on ? "var(--canvas)" : off ? "var(--ink3, #b4adc4)" : "var(--ink)", opacity: off ? 0.45 : 1,
   boxShadow: today && !on ? "inset 0 0 0 1.5px var(--violet)" : undefined,
 });

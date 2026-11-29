@@ -7,7 +7,7 @@ import { createPortal } from "react-dom";
  * Panel under an anchor element (desktop) or a bottom sheet (phones). Closes on Escape and on a press outside of it and its anchor.
  * Portalled to <body> so frames with overflow:hidden never clip it.
  */
-export function Floating({ anchor, onClose, title, children, width = 360, wide }: { anchor: HTMLElement | null; onClose: () => void; title?: string; children: React.ReactNode; width?: number; wide?: boolean }) {
+export function Floating({ anchor, onClose, title, children, width = 360, wide, focus = true }: { anchor: HTMLElement | null; onClose: () => void; title?: string; children: React.ReactNode; width?: number; wide?: boolean; focus?: boolean }) {
   const box = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ left: number; top: number; w: number } | null>(null);
   const [phone, setPhone] = useState(false);
@@ -28,7 +28,8 @@ export function Floating({ anchor, onClose, title, children, width = 360, wide }
     const prev = document.body.style.overflow; if (window.innerWidth < 900) document.body.style.overflow = "hidden";
     return () => { document.removeEventListener("keydown", key); document.removeEventListener("pointerdown", down, true); document.body.style.overflow = prev; };
   }, [anchor, onClose]);
-  useEffect(() => { box.current?.querySelector<HTMLElement>("input,button:not([disabled]),[tabindex='0']")?.focus({ preventScroll: true }); }, []);
+  useEffect(() => { if (focus || window.innerWidth < 900) box.current?.querySelector<HTMLElement>("input,button:not([disabled]),[tabindex='0']")?.focus({ preventScroll: true }); // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   if (typeof document === "undefined") return null;
   const dim = phone ? <div aria-hidden onClick={onClose} style={{ position: "fixed", inset: 0, zIndex: 499, background: "rgba(20,15,35,.45)" }} /> : null;
   const style: React.CSSProperties = phone
