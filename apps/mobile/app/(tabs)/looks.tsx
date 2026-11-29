@@ -16,6 +16,7 @@ import { EmptyState } from '@/components/EmptyState';
 import { useI18n } from '@/i18n';
 import { api, Look, Salon, StoryRing, thumb } from '@/lib/api';
 import { getSession } from '@/lib/session';
+import { moderate, useBlocks } from '@/lib/moderation';
 import { font } from '@/theme/tokens';
 
 const MODES = ['forYou', 'nearby', 'trend'] as const;
@@ -101,6 +102,10 @@ const Row = memo(function Row({ look, h, index, active, near, sy, rx, onLike, on
           </Pressable>
           <Pressable onPress={() => Share.share({ message: `${look.title ?? look.salonName} · ${look.salonName}` }).catch(() => {})} accessibilityLabel={tr('sendLbl')} style={{ alignItems: 'center' }}>
             <Icon name="send" size={30} color="#fff" /><Text style={[{ fontFamily: font.s, fontSize: 11.5, color: '#fff', marginTop: 2 }, shadow]}>{tr('sendLbl')}</Text>
+          </Pressable>
+          {/* Guideline 1.2: report the post or block the salon that posted it */}
+          <Pressable onPress={() => moderate({ type: 'LOOK', id: look.id, salonId: look.salonId, salonName: look.salonName })} accessibilityRole="button" accessibilityLabel={tr('mdReport')} style={{ alignItems: 'center' }}>
+            <Icon name="dots" size={28} color="#fff" />
           </Pressable>
         </View>
 
@@ -196,6 +201,13 @@ export default function Looks() {
   const more = useRef({ busy: false, can: true });
   const list = useRef<any>(null);
   const sy = useSharedValue(0); const fade = useSharedValue(1);
+  // A salon blocked from any screen leaves the grid, the open feed and the stories rail at once; the server drops it on the next load.
+  const blocks = useBlocks();
+  useEffect(() => {
+    if (!blocks.salons.size) return;
+    setRows((c) => { const n = c.filter((l) => !blocks.salons.has(l.salonId)); if (n.length === c.length) return c; rowsRef.current = n; if (!n.length) setOpenAt(null); return n; });
+    setStories((c) => c.filter((s) => !blocks.salons.has(s.salonId)));
+  }, [blocks]);
 
   const merge = useCallback((r: Look[]) => setRx((c) => { const n = { ...c }; r.forEach((l) => { if (!n[l.id]) n[l.id] = { liked: false, saved: l.savedByMe }; }); return n; }), []);
   const toTop = useCallback(() => { list.current?.scrollToOffset?.({ offset: 0, animated: false }); sy.value = 0; activeRef.current = 0; setActive(0); }, [sy]);

@@ -12,6 +12,7 @@ import { SalonCard } from './SalonCard';
 import type { Booking } from '@/lib/api-booking';
 import type { FeaturedReview, Salon } from '@/lib/api';
 import { cardShadow, font } from '@/theme/tokens';
+import { moderate, useBlocks } from '@/lib/moderation';
 
 const open = (id: string) => router.push({ pathname: '/salon/[id]', params: { id } } as any);
 const CARD_H = 240 * 0.62 + 66;
@@ -121,13 +122,19 @@ export function Ilk100({ rows }: { rows: Salon[] | null }) {
 
 export function Reviews({ rows }: { rows: FeaturedReview[] | null }) {
   const { t } = useTheme(); const { t: tr } = useI18n();
+  const hidden = useBlocks().reviews;
+  const shown = rows && hidden.size ? rows.filter((r) => !hidden.has(r.id)) : rows;
   return (
-    <Block title={tr('hSay')} rows={rows} h={150}>
-      <FlatList horizontal data={rows ?? []} keyExtractor={(r) => r.id} snapToInterval={292} snapToAlignment="start" decelerationRate="fast" disableIntervalMomentum showsHorizontalScrollIndicator={false}
+    <Block title={tr('hSay')} rows={shown} h={150}>
+      <FlatList horizontal data={shown ?? []} keyExtractor={(r) => r.id} snapToInterval={292} snapToAlignment="start" decelerationRate="fast" disableIntervalMomentum showsHorizontalScrollIndicator={false}
         ItemSeparatorComponent={() => <View style={{ width: 12 }} />} contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 14 }} style={{ marginHorizontal: -16 }}
         renderItem={({ item }) => (
           <View style={[{ width: 280, minHeight: 150, borderRadius: 20, padding: 16, backgroundColor: t.surface, gap: 8 }, cardShadow]}>
-            <View style={{ flexDirection: 'row', gap: 2 }}>{[1, 2, 3, 4, 5].map((i) => <Icon key={i} name="star" size={14} color={i <= item.rating ? t.star : t.line} filled />)}</View>
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <View style={{ flexDirection: 'row', gap: 2, flex: 1 }}>{[1, 2, 3, 4, 5].map((i) => <Icon key={i} name="star" size={14} color={i <= item.rating ? t.star : t.line} filled />)}</View>
+              <Pressable onPress={() => moderate({ type: 'REVIEW', id: item.id, authorName: item.author })} accessibilityRole="button" accessibilityLabel={tr('mdReport')} hitSlop={10}
+                style={{ width: 28, height: 22, alignItems: 'flex-end', justifyContent: 'center' }}><Icon name="dots" size={18} color={t.muted} /></Pressable>
+            </View>
             <Text numberOfLines={4} style={{ fontFamily: font.s, fontSize: 14, lineHeight: 20, color: t.ink }}>{item.comment}</Text>
             <Text numberOfLines={1} style={{ fontFamily: font.b, fontSize: 12.5, color: t.muted, marginTop: 'auto' }}>{[item.author, item.salonName].filter(Boolean).join(' · ')}</Text>
           </View>)} />

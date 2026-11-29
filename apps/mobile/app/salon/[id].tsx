@@ -15,6 +15,7 @@ import { Button, Photo, Ring, Skeleton } from '@/components/ui';
 import { ServicesTab } from '@/components/salon/ServicesTab';
 import { TeamTab } from '@/components/salon/TeamTab';
 import { ReviewsTab } from '@/components/salon/ReviewsTab';
+import { moderate, useBlocks } from '@/lib/moderation';
 import { AboutTab } from '@/components/salon/AboutTab';
 import { GalleryTab } from '@/components/salon/GalleryTab';
 import { getSalon, getHours, getHighlights, getGallery, type SalonDetail, type HoursDay, type Highlight, type GalleryItem } from '@/lib/api-salon';
@@ -85,6 +86,14 @@ export default function SalonPage() {
     getGallery(id).then((g) => { if (alive) setGallery(g); });
     return () => { alive = false; };
   }, [id, attempt]);
+  // Hiding a review author: the card goes at once (ReviewsTab), then the server's filtered list replaces it (their other reviews too).
+  const { reviews: hiddenReviews } = useBlocks();
+  useEffect(() => {
+    if (!hiddenReviews.size) return;
+    let alive = true;
+    getSalon(id).then((s) => { if (alive) setSalon(s); }).catch(() => {});
+    return () => { alive = false; };
+  }, [hiddenReviews]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (salon === undefined) {
     return (
@@ -201,6 +210,7 @@ export default function SalonPage() {
         <View style={{ flexDirection: 'row', gap: 10 }}>
           <CircleBtn icon="share" label="Paylaş" onPress={async () => { const c = await myRefCode(); Share.share({ message: `${salon.name}-ni booqi-də gör: ${salonUrl(id, c)}` }).catch(() => {}); }} />
           <CircleBtn icon="heart" label="Sevimli" filled={fav} color={fav ? t.guava : t.ink} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {}); toggleFav(); }} />
+          <CircleBtn icon="dots" label="Şikayət et" onPress={() => moderate({ type: 'SALON', id: salon.id, salonId: salon.id, salonName: salon.name })} />
         </View>
       </View>
 

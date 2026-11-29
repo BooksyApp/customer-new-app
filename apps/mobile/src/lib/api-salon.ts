@@ -1,4 +1,5 @@
 import { request, assetUrl, num, str } from './api';
+import { getSession } from './session';
 
 export type SalonService = { id: string; name: string; durationMinutes: number; price: number; category: string | null; photoUrl: string | null; bookingCount30d: number; priceType: string | null; priceMax: number | null; combo: boolean; steps: { serviceId: string; name: string; durationMinutes: number }[] };
 export type SalonStaff = { id: string; fullName: string; role: string | null; avatarUrl: string | null; serviceIds: string[]; nextFree: string | null; rating: number | null; reviewCount: number };
@@ -37,7 +38,8 @@ const toReview = (r: any, i: number): SalonReview => ({
 
 /** GET /api/public/studios/{id}. Throws on error so the page can show its error state. */
 export async function getSalon(id: string): Promise<SalonDetail> {
-  const r = await request<any>(`/api/public/studios/${encodeURIComponent(id)}`);
+  // With the customer's token the server leaves out reviews by authors they hid (Guideline 1.2).
+  const r = await request<any>(`/api/public/studios/${encodeURIComponent(id)}`, 'GET', undefined, getSession()?.token ?? undefined);
   const photos = arr(r.photos).map(photo).filter((x): x is string => !!x);
   // The profile may not carry the summary: fall back to the reviews it lists.
   const reviews = arr(r.reviews).map(toReview);

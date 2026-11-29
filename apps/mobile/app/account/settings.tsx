@@ -157,6 +157,7 @@ export default function Settings() {
       <GLbl>{tr('stLegal')}</GLbl>
       <Group>
         {tk ? <Row icon="shield" label={tr('acPrivacy')} onPress={() => { setM(null); setSheet('privacy'); }} /> : null}
+        {tk ? <Row icon="lock" label={tr('stBlocked')} sub={tr('stBlockedSub')} onPress={() => router.push('/account/blocked' as any)} /> : null}
         <Row icon="paper" label={tr('stTerms')} onPress={() => open('/legal/terms')} />
         <Row icon="eye" label={tr('stPolicy')} onPress={() => open('/legal/privacy')} />
         <Row icon="info" label={tr('stLicenses')} onPress={() => setSheet('licenses')} />

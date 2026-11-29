@@ -11,6 +11,9 @@ import { useTheme } from '@/theme/ThemeContext';
 import { useI18n } from '@/i18n';
 import { font } from '@/theme/tokens';
 import * as A from '@/lib/api-account';
+import { Pressable } from '@/components/Pressable';
+import { Icon } from '@/components/Icon';
+import { moderate, onBlocks } from '@/lib/moderation';
 
 const hm = (iso: string) => { const d = new Date(iso); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 
@@ -30,6 +33,8 @@ export default function Chat() {
     } catch { if (!th) setErr(true); }
   }, [tk]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { load(); const i = setInterval(load, 12000); return () => clearInterval(i); }, [load]);
+  // Block / unblock from this screen's menu: reload so canSend and the notice follow at once.
+  useEffect(() => onBlocks(() => { load(); }), [load]);
   if (!s) return <SignedOut title={tr('acMessages')} next={id ? `/account/chat?c=${encodeURIComponent(id)}` : salon ? `/account/chat?salon=${encodeURIComponent(salon)}` : undefined} />;
   if (!id && !salon) return <Empty icon="chat" title={tr('acMsgEmpty')} text={tr('acMsgEmptyS')} cta={tr('acBrowse')} onCta={() => router.replace('/(tabs)/search' as any)} />;
   const send = async (body: string, tmp?: string) => {
@@ -48,10 +53,16 @@ export default function Chat() {
         <BackCircle />
         <Ring size={34} name={name} />
         <Text style={{ flex: 1, fontFamily: font.x, fontSize: 15, color: t.ink }} numberOfLines={1}>{name}</Text>
+        {th ? (
+          <Pressable onPress={() => moderate({ type: 'CONVERSATION', id: th.conversationId, salonId: th.salonId ?? null, salonName: th.salonName, blocked: th.blockedByMe === true })}
+            accessibilityRole="button" accessibilityLabel={tr('mdReport')} style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' }}>
+            <Icon name="dots" size={22} color={t.ink} />
+          </Pressable>
+        ) : null}
       </View>
       {err ? <Empty icon="chat" title={tr('acLoadFail')} cta={tr('acRetry')} onCta={load} /> : (
         <Kav>
-          {items.length === 0 && th ? <View style={{ flex: 1, justifyContent: 'center' }}><Text style={{ textAlign: 'center', fontFamily: font.s, fontSize: 14, color: t.muted }}>{tr('acNoMessagesYet')}</Text></View> : <Bubbles items={items} sys={th && !th.canSend ? tr('acMsgBlocked') : undefined} />}
+          {items.length === 0 && th ? <View style={{ flex: 1, justifyContent: 'center' }}><Text style={{ textAlign: 'center', fontFamily: font.s, fontSize: 14, color: t.muted }}>{tr('acNoMessagesYet')}</Text></View> : <Bubbles items={items} sys={th && !th.canSend ? tr(th.blockedByMe ? 'mdChatBlocked' : 'acMsgBlocked') : undefined} />}
           <Composer value={text} onChange={setText} onSend={go} placeholder={tr('acMsgPh')} disabled={!!th && !th.canSend} max={A.MESSAGE_MAX} />
         </Kav>)}
     </View>

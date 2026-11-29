@@ -8,6 +8,7 @@ import { Icon } from '@/components/Icon';
 import { Photo } from '@/components/ui';
 import { azDate } from '@/lib/format';
 import type { SalonReview } from '@/lib/api-salon';
+import { moderate, useBlocks } from '@/lib/moderation';
 
 const ReviewCard = memo(function ReviewCard({ r, salonName }: { r: SalonReview; salonName: string }) {
   const { t } = useTheme();
@@ -28,6 +29,11 @@ const ReviewCard = memo(function ReviewCard({ r, salonName }: { r: SalonReview; 
             </Text>
           </View>
         </View>
+        {/* Guideline 1.2: report the review or hide its author */}
+        <Pressable onPress={() => moderate({ type: 'REVIEW', id: r.id, authorName: r.authorName })} accessibilityRole="button" accessibilityLabel="Şikayət et"
+          hitSlop={10} style={{ width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' }}>
+          <Icon name="dots" size={18} color={t.muted} />
+        </Pressable>
       </View>
       {!!r.comment && <Text style={{ fontFamily: font.m, fontSize: 14, color: t.ink, marginTop: 8, lineHeight: 20 }}>{r.comment}</Text>}
       {r.photos.length > 0 && (
@@ -50,6 +56,8 @@ const ReviewCard = memo(function ReviewCard({ r, salonName }: { r: SalonReview; 
 export function ReviewsTab({ reviews, salonName, ratingAverage, reviewCount }: { reviews: SalonReview[]; salonName: string; ratingAverage: number | null; reviewCount: number }) {
   const { t } = useTheme();
   const [withPhotos, setWithPhotos] = useState(false);
+  const hidden = useBlocks().reviews;
+  if (hidden.size) reviews = reviews.filter((r) => !hidden.has(r.id));
   // With every review loaded the mean of them is the truth (one decimal: 4,5, never a rounded 5).
   const headline = reviews.length > 0 && reviews.length >= reviewCount ? reviews.reduce((a, r) => a + r.rating, 0) / reviews.length : ratingAverage;
   const withPhotoCount = reviews.filter((r) => r.photos.length > 0).length;

@@ -10,6 +10,7 @@ import { I18nProvider } from '@/i18n';
 import { loadSession, onSession } from '@/lib/session';
 import { askPushOnce, loadNotifications, registerIfGranted, routeOf } from '@/lib/push';
 import { PermissionIntro } from '@/components/PermissionIntro';
+import { ModerationHost } from '@/components/ModerationSheet';
 import { Opening } from '@/components/Opening';
 import { useRefLinks } from '@/lib/ref-links';
 
@@ -52,6 +53,7 @@ function Shell() {
         <Stack.Screen name="auth" options={{ presentation: 'modal', animation: 'slide_from_bottom', gestureDirection: 'vertical' }} />
       </Stack>
       <PermissionIntro />
+      <ModerationHost />
       <Opening />
     </>
   );

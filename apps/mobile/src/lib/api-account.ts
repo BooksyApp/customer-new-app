@@ -101,7 +101,8 @@ export const unsaveLook = (tk: string, id: string) => request<void>(`/api/custom
 
 export type Conversation = { conversationId: string; salonName: string; unread: number; lastMessageAt: string | null; /** ISO-8601 with Z; preferred when present (lastMessageAt is UTC wall time without a zone). */ lastMessageAtInstant?: string | null };
 export type Message = { messageId: string; fromSalon: boolean; body: string; sentAt: string; sentAtInstant?: string | null; status?: 'sending' | 'failed' };
-export type Thread = { conversationId: string; salonName: string; canSend: boolean; messages: Message[] };
+/** salonId / blockedByMe: the customer can report the chat and block the salon from it (Guideline 1.2). */
+export type Thread = { conversationId: string; salonName: string; canSend: boolean; messages: Message[]; salonId?: string | null; blockedByMe?: boolean };
 export const MESSAGE_MAX = 1000;
 export const msg = {
   list: (tk: string) => get<Conversation[]>('/api/messaging/conversations', tk).then((r) => (Array.isArray(r) ? r : [])),

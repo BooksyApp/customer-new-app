@@ -12,6 +12,8 @@ export { ApiError, assetUrl, num, str, thumb };
 
 const client = createApi({ baseUrl: API_BASE, getSession, renewSession, platform: CLIENT_PLATFORM });
 export const request = client.request;
+/** Public reads that also take the customer's token when signed in, so the server can drop authors they blocked (Guideline 1.2). */
+const viewer = () => getSession()?.token ?? undefined;
 
 export type Salon = {
   id: Id; slug: string | null; name: string; city: string | null; category: string | null; coverImageUrl: string | null; logoUrl: string | null;
@@ -79,10 +81,10 @@ export const api = {
   showcase: (limit = 8) => request<unknown[]>(`/api/public/salons/showcase?limit=${limit}`).then(salons).catch(() => [] as Salon[]),
   campaigns: (kind: string, limit = 8) => request<unknown[]>(`/api/public/salons/campaigns?kind=${kind}&limit=${limit}`).then(salons).catch(() => [] as Salon[]),
   /** Curated real customer reviews for the home (web: featured-reviews). [] when none. */
-  featuredReviews: (limit = 3) => request<any[]>(`/api/public/salons/featured-reviews?limit=${limit}`).then((rows) => (Array.isArray(rows) ? rows : []).map((r) => ({ id: String(r.id ?? ''), rating: Number(r.rating ?? 5), comment: str(r.comment) ?? '', author: str(r.authorName) ?? '', salonName: str(r.salonName) ?? '' })).filter((r) => r.comment)).catch(() => [] as FeaturedReview[]),
+  featuredReviews: (limit = 3) => request<any[]>(`/api/public/salons/featured-reviews?limit=${limit}`, 'GET', undefined, viewer()).then((rows) => (Array.isArray(rows) ? rows : []).map((r) => ({ id: String(r.id ?? ''), rating: Number(r.rating ?? 5), comment: str(r.comment) ?? '', author: str(r.authorName) ?? '', salonName: str(r.salonName) ?? '' })).filter((r) => r.comment)).catch(() => [] as FeaturedReview[]),
   trending: (limit = 8) => request<unknown[]>(`/api/public/salons/trending?limit=${limit}`).then(salons).catch(() => [] as Salon[]),
-  weeklyTopLook: () => request<any>('/api/public/looks/weekly-top').then((r) => (r && typeof r === 'object' && r.id != null ? normLook(r) : null)).catch(() => null),
-  looks: (mode = 'forYou', limit = 24, strict = false) => request<any>(`/api/public/looks?mode=${mode}&limit=${limit}`).then((p) => (Array.isArray(p?.items) ? p.items.filter((x: any) => x?.photoUrl).map(normLook) : []) as Look[]).catch((e) => { if (strict) throw e; return [] as Look[]; }),
+  weeklyTopLook: () => request<any>('/api/public/looks/weekly-top', 'GET', undefined, viewer()).then((r) => (r && typeof r === 'object' && r.id != null ? normLook(r) : null)).catch(() => null),
+  looks: (mode = 'forYou', limit = 24, strict = false) => request<any>(`/api/public/looks?mode=${mode}&limit=${limit}`, 'GET', undefined, viewer()).then((p) => (Array.isArray(p?.items) ? p.items.filter((x: any) => x?.photoUrl).map(normLook) : []) as Look[]).catch((e) => { if (strict) throw e; return [] as Look[]; }),
   stories: (token?: string | null) =>
     request<any[]>(token ? '/api/customer/stories/v2?limit=20' : '/api/public/salons/stories?limit=20', 'GET', undefined, token ?? undefined)
       .then((rows) => (Array.isArray(rows) ? rows : []).map((r): StoryRing => ({

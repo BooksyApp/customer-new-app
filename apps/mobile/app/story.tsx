@@ -15,6 +15,7 @@ import { PhotoFallback } from '@/components/PhotoFallback';
 import { useI18n } from '@/i18n';
 import { api, cachedStories, StoryRing, StoryTag } from '@/lib/api';
 import { getSession } from '@/lib/session';
+import { moderate, useBlocks } from '@/lib/moderation';
 import { font } from '@/theme/tokens';
 
 const DURATION = 5000;
@@ -81,6 +82,20 @@ export default function Story() {
     });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { const sub = AppState.addEventListener('change', (st) => setBg(st !== 'active')); return () => sub.remove(); }, []);
+
+  // Guideline 1.2: a salon blocked from this viewer's menu leaves the rail at once; the next salon plays, or the viewer closes.
+  const blocks = useBlocks();
+  useEffect(() => {
+    if (!blocks.salons.size) return;
+    setRings((rs) => {
+      const keep = rs.filter((x) => !blocks.salons.has(x.salonId));
+      if (keep.length === rs.length) return rs;
+      if (!keep.length) { setTimeout(() => closeNow(), 0); return rs; }
+      const cur = rs[ri]?.salonId; const at = keep.findIndex((x) => x.salonId === cur);
+      setLoaded(false); setPos({ ri: at >= 0 ? at : Math.min(ri, keep.length - 1), ii: at >= 0 ? ii : 0 });
+      return keep;
+    });
+  }, [blocks]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const ring = rings[ri]; const item = ring?.items[ii];
   const go = useCallback((nri: number, nii: number) => { setLoaded(false); setAr(null); setPos({ ri: nri, ii: nii }); }, []);
@@ -149,6 +164,8 @@ export default function Story() {
           <View style={[s.head, { top: ins.top + 22 }]} pointerEvents="box-none">
             <View style={s.av}>{ring?.coverUrl ? <Image source={{ uri: ring.coverUrl }} style={StyleSheet.absoluteFill} contentFit="cover" /> : <PhotoFallback name={ring?.name ?? ''} compact />}</View>
             <Text numberOfLines={1} style={s.name}>{ring?.name}</Text>
+            <Pressable onPress={() => { if (!ring || !item) return; setPaused(true); moderate({ type: 'STORY', id: item.id, salonId: ring.salonId, salonName: ring.name, onClose: () => setPaused(false) }); }}
+              accessibilityRole="button" accessibilityLabel={tr('mdReport')} style={s.x}><Icon name="dots" size={24} color="#fff" /></Pressable>
             <Pressable onPress={closeNow} accessibilityLabel={tr('closeLbl')} style={s.x}><Icon name="x" size={24} color="#fff" /></Pressable>
           </View>
           <View style={[s.foot, { bottom: ins.bottom + 20 }]} pointerEvents="box-none">
