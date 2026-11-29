@@ -14,7 +14,7 @@ import { giftTile } from "./account";
 import { messagingApi } from "@/lib/api-messaging";
 import { createElement } from "react";
 import { ActiveFilters, FilterChips, mountInto } from "@/components/SearchFilters";
-import { buildSearch, parseSearch } from "@/lib/search-state";
+import { addDays, buildSearch, dateLabel, iso, parseIso, parseSearch, type SearchState } from "@/lib/search-state";
 import { campCard, esc, ic, salonCard, searchCard, setMob, sponCard, topRow, type Card } from "./h";
 
 export type Ctx = {
@@ -31,7 +31,6 @@ export type Ctx = {
 
 const rate = (n: number) => n.toFixed(1).replace(".", ",");
 const noLink = (h: string) => h.replace(/<a href="[^"]*" aria-label="open"><\/a>/g, "");
-const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
 // ---- salons -------------------------------------------------------------------------------------------------------
 let salonCache: { t: number; v: Promise<PublicSalon[]> } | null = null;
@@ -373,7 +372,9 @@ function mapPins(r: HTMLElement, list: PublicSalon[], ctx: Ctx) {
   const circs = (Array.from(map.children) as HTMLElement[]).find((c) => c.querySelector(":scope > .circ")) ?? null;
   lastList = list;
   const geo = list.filter(hasGeo);
-  if (!geo.length && !map._ctl) { if (mini) hide(mini); return; }
+  // the frame's drawn pins, "me" dot, sample salon card and "search this area" chip are design art, never results: gone before the first look
+  map.querySelectorAll(":scope > .pin, :scope > .park, :scope > .me-dot").forEach((e) => e.remove());
+  if (mini && !map._ctl) hide(mini); if (chip && !map._ctl) hide(chip);
   const rerun = () => { void search(ctx); };
   const pts = geo.map((s) => ({ id: String(s.id), lat: s.latitude as number, lng: s.longitude as number, label: pinLabel(s) }));
   if (map._ctl) { const fitIt = map._key !== lastKey || !area; map._key = lastKey; map._ctl.setPoints(pts, fitIt); if (fitIt) { map._sel?.(null); if (chip && !area) hide(chip); } return; }
@@ -386,7 +387,7 @@ function mapPins(r: HTMLElement, list: PublicSalon[], ctx: Ctx) {
   // lazy: after the data and first paint
   if (!map.getClientRects().length) return; // hidden twin frame (390 vs 1512): never boot a second map in display:none
   const later = () => (window.requestIdleCallback ?? ((f: () => void) => setTimeout(f, 200)))(io, { timeout: 1500 } as never);
-  window.addEventListener("booqi:ready", () => window.setTimeout(later, 150), { once: true }); window.setTimeout(later, 3500);
+  later(); // the live map mounts right after the first results (empty results too: a map without pins, never the sample one)
 }
 /** Full-screen map for 390: the same map, a "Siyahı" button returns to the list. */
 function openMapSheet(ctx: Ctx) {
@@ -419,44 +420,91 @@ async function search(ctx: Ctx) {
   const my = ++searchRun;
   const all = await loadSalons();
   if (my !== searchRun) return;
-  if (ctx.token) savedIds = new Set((await api.savedSalons(ctx.token)).map(String));
+  if (ctx.token) savedIds = new Set((await api.savedSalons(ctx.token).catch(() => [])).map(String));
   lastAll = all;
   const fs = parseSearch(ctx.here.split("?")[1] ?? "");
   const { cat, pmin, pmax, rmin, sort } = fs;
   const q = ctx.q.toLowerCase();
-  let list = q ? all.filter((s) => `${hay(s)} ${s.city ?? ""} ${s.businessAddress ?? ""}`.toLowerCase().includes(q) || (s.matchedService?.name ?? "").toLowerCase().includes(q)) : all.slice();
-  let note = "";
-  if (fs.date) { const d = new Set((await api.salons({ date: fs.date }).catch(() => [])).map((s) => String(s.id))); list = list.filter((s) => d.has(String(s.id))); }
-  if (rmin) list = list.filter((s) => (s.ratingAverage ?? 0) >= rmin);
-  if (cat) list = list.filter((s) => (s.category ?? "").toLowerCase() === cat.toLowerCase());
-  if (fs.open) list = list.filter((s) => s.openNow === true);
-  if (pmin || pmax) list = list.filter((s) => s.minPrice != null && s.minPrice >= pmin && (!pmax || s.minPrice <= pmax));
-  if (fs.area) { const a = fs.area.toLowerCase(); list = list.filter((s) => `${s.businessAddress ?? ""} ${s.city ?? ""}`.toLowerCase().includes(a)); }
+  // The date filter asks the API for salons with a free slot that day. If that call fails the filter is skipped (never "0 salons").
+  let dateIds: Set<string> | null = null; let dateFailed = false;
+  if (fs.date) { try { dateIds = new Set((await api.salons({ date: fs.date })).map((s) => String(s.id))); } catch { dateFailed = true; } }
+  const base = (drop = "") => {
+    let l = all.slice();
+    if (q && drop !== "q") l = l.filter((s) => `${hay(s)} ${s.city ?? ""} ${s.businessAddress ?? ""}`.toLowerCase().includes(q) || (s.matchedService?.name ?? "").toLowerCase().includes(q));
+    if (dateIds && drop !== "date") l = l.filter((s) => dateIds!.has(String(s.id)));
+    if (rmin && drop !== "rating") l = l.filter((s) => (s.ratingAverage ?? 0) >= rmin);
+    if (cat && drop !== "cat") l = l.filter((s) => (s.category ?? "").toLowerCase() === cat.toLowerCase());
+    if (fs.open && drop !== "open") l = l.filter((s) => s.openNow === true);
+    if ((pmin || pmax) && drop !== "price") l = l.filter((s) => s.minPrice != null && s.minPrice >= pmin && (!pmax || s.minPrice <= pmax));
+    if (fs.area && drop !== "area") { const a = fs.area.toLowerCase(); l = l.filter((s) => `${s.businessAddress ?? ""} ${s.city ?? ""}`.toLowerCase().includes(a)); }
+    return l;
+  };
+  let list = base();
+  let note = dateFailed ? "Tarix üzrə boş vaxtlar yüklənmədi, filtr tətbiq olunmadı" : "";
   lastKey = ctx.here.split("?")[1] ?? "";
   if (area && area.key !== lastKey) area = null;
   if (area) { const A = area; list = list.filter((s) => !hasGeo(s) ? false : (s.latitude as number) >= A.s && (s.latitude as number) <= A.n && (s.longitude as number) >= A.w && (s.longitude as number) <= A.e); }
   const dmap = new Map<string, number | null>();
   if (fs.near) {
     const p = await getPos();
-    if (!p) note = "Yaxınlıq üçün brauzerdə məkan icazəsi verin";
+    if (!p) note = "Yaxınlıq üçün brauzerdə məkan icazəsi verin. Siyahı məsafəyə görə sıralanmayıb.";
     else { list.forEach((s) => dmap.set(String(s.id), dist(p, s))); list = list.filter((s) => dmap.get(String(s.id)) != null).sort((a, b) => dmap.get(String(a.id))! - dmap.get(String(b.id))!); }
   }
   if (sort === "rating") list = list.slice().sort((a, b) => (b.ratingAverage ?? 0) - (a.ratingAverage ?? 0) || b.reviewCount - a.reviewCount);
   else if (sort === "price") list = list.slice().sort((a, b) => (a.minPrice ?? 1e9) - (b.minPrice ?? 1e9));
   if (my !== searchRun) return;
   lastList = list; // the phone has no inline map in its frame, but the full-screen sheet reads the list
+  // Empty result: what would the user get with one filter less? (counts come from the same pipeline, so they are exact)
+  const alts: [string, string, number][] = [];
+  if (!list.length) {
+    const drops: [string, string, boolean][] = [["date", "Tarix filtrini sil", !!dateIds], ["cat", "Xidmət filtrini sil", !!cat], ["price", "Qiymət filtrini sil", !!(pmin || pmax)], ["rating", "Reytinq filtrini sil", !!rmin], ["open", "«İndi açıqdır» filtrini sil", fs.open], ["area", "Rayon filtrini sil", !!fs.area], ["q", "Axtarış sözünü sil", !!q]];
+    for (const [k, label, on] of drops) { if (!on) continue; const n = base(k).length; if (n) alts.push([k, label, n]); }
+    if (dateIds && fs.date) { // the nearest days after the chosen one that have free slots
+      const d0 = parseIso(fs.date)!; const days = [1, 2, 3].map((i) => iso(addDays(d0, i))).filter((d) => d >= iso(new Date()));
+      const got = await Promise.all(days.map((d) => api.salons({ date: d }).then((r) => [d, base("date").filter((x) => r.some((y) => String(y.id) === String(x.id))).length] as const).catch(() => [d, 0] as const)));
+      if (my !== searchRun) return;
+      got.forEach(([d, n]) => { if (n) alts.push([`day:${d}`, `${dateLabel(d)} · ${n} salon`, n]); });
+    }
+  }
+  const alt = alts.length ? `<div class="t-m sm" style="margin:0 0 10px">Bunlardan birini sınayın:</div><div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-bottom:16px">${alts.map(([k, l, n]) => `<span class="chip" role="button" tabindex="0" data-act="altf:${esc(k)}" style="cursor:pointer">${esc(l)}${k.startsWith("day:") ? "" : ` · ${n} salon`}</span>`).join("")}</div>` : "";
+  const anyFilter = !!(q || fs.date || cat || pmin || pmax || rmin || fs.open || fs.area || fs.near);
+  const empty = emptyCard("Bu filtrlərə uyğun salon tapılmadı", q && !fs.date && !cat && !pmin && !pmax && !rmin && !fs.open && !fs.area ? `«${esc(ctx.q)}» üçün nəticə yoxdur. Başqa söz yazın.` : "Filtrləri dəyişin və ya hamısını təmizləyin.", `${alt}${anyFilter ? `<span class="btn btn-ol" role="button" tabindex="0" data-act="clearf:all" style="cursor:pointer">Filtrləri təmizlə</span>` : ""}`, true);
   for (const r of ctx.roots) {
     mountFilterUi(r);
     r.querySelectorAll<HTMLElement>(".card").forEach((c) => { if (c.style.position === "absolute" && /^Qiymət/.test(txt(c))) hide(c); });
     // the results header and the mobile "Xəritə" pill both carry the count; "N salon göstər" (filter panel) is a different button
-    Array.from(r.querySelectorAll<HTMLElement>("b, div, span")).filter((e) => /^\d+ salon(,| ·|$)/.test(own(e))).forEach((e) => { e.textContent = `${list.length} salon${ctx.q ? ` · «${ctx.q}»` : ""}${note ? ` · ${note}` : ""}`; });
+    const cnts = Array.from(r.querySelectorAll<HTMLElement>("b, div, span")).filter((e) => /^\d+ salon(,| ·|$)/.test(own(e)));
+    cnts.forEach((e) => { e.textContent = `${list.length} salon${ctx.q ? ` · «${ctx.q}»` : ""}`; });
+    const rowEl = cnts[0] && (cnts[0].parentElement?.matches(".row") ? cnts[0].parentElement : cnts[0]);
+    if (rowEl) { // a visible hint line (not part of the count) under the filter chips
+      let fn = r.querySelector<HTMLElement>("[data-fn]");
+      if (!fn) { fn = document.createElement("div"); fn.setAttribute("data-fn", ""); fn.setAttribute("role", "status"); fn.style.cssText = "margin:0 0 12px;font-size:13.5px;color:var(--muted)"; (r.querySelector("[data-fa]") ?? rowEl).after(fn); }
+      fn.textContent = note; fn.style.display = note ? "" : "none";
+    }
     mapPins(r, list, ctx); hoverLink(r);
     r.querySelectorAll<HTMLElement>(".btn-ink").forEach((x) => { if (/^Xəritə/.test(txt(x))) act(x, "openmap"); });
-    const first = r.querySelector<HTMLElement>(".sc"); const box = first?.parentElement;
+    // The card container is remembered on the root: an empty result replaces every .sc with the empty state, and without this
+    // the next render (filter removed) found no .sc, skipped the frame and left the empty state on screen.
+    const rx = r as HTMLElement & { _sbox?: HTMLElement };
+    const box = rx._sbox?.isConnected ? rx._sbox : r.querySelector<HTMLElement>(".sc")?.parentElement ?? null;
     if (!box) continue;
+    rx._sbox = box;
     window.dispatchEvent(new Event("booqi:search"));
-    wireSalons(putCards(box, list.map((s) => noLink(searchLine(s, dmap.get(String(s.id))))), emptyCard("Nəticə tapılmadı", "Filtrləri azaldın və ya başqa söz yazın.", `<span class="btn btn-ol" data-act="clearf" style="cursor:pointer">Filtrləri təmizlə</span>`, false)), list);
+    wireSalons(putCards(box, list.map((s) => noLink(searchLine(s, dmap.get(String(s.id))))), empty), list);
   }
+  markLive(ctx); // first real results are on screen: the loading veil may go
+}
+/** Lifts the loading veil of the search frames (CSS: [data-spec=W04]:not([data-live]) > .w04sk). */
+function markLive(ctx: Ctx) { ctx.roots.forEach((r) => r.setAttribute("data-live", "")); }
+/** The salon list could not be loaded: say so (with a retry) instead of leaving the veil or the design's sample cards. */
+function failSearch(ctx: Ctx) {
+  for (const r of ctx.roots) {
+    r.querySelectorAll<HTMLElement>(".map .pin, .map .me-dot, .map .park").forEach((e) => e.remove());
+    const cnt = Array.from(r.querySelectorAll<HTMLElement>("b, div, span")).find((e) => /^\d+ salon(,| ·|$)/.test(own(e))); if (cnt) cnt.textContent = "";
+    const rx = r as HTMLElement & { _sbox?: HTMLElement }; const box = rx._sbox ?? r.querySelector<HTMLElement>(".sc")?.parentElement; if (!box) continue; rx._sbox = box;
+    box.innerHTML = emptyCard("Salonlar yüklənmədi", "Bağlantını yoxlayın və yenidən cəhd edin.", `<span class="btn btn-ol" role="button" tabindex="0" data-act="retrys" style="cursor:pointer">Yenidən yoxla</span>`, true);
+  }
+  markLive(ctx);
 }
 
 // ---- looks (W02 / W03 / saved) ------------------------------------------------------------------------------------
@@ -639,7 +687,7 @@ function renderLookSheet(r: HTMLElement, ctx: Ctx) {
 export async function hydrateLive(ctx: Ctx) {
   try {
     if (ctx.id === "W01" || ctx.id === "W24") await home(ctx);
-    else if (ctx.id === "W04") await search(ctx);
+    else if (ctx.id === "W04") { try { await search(ctx); } catch { failSearch(ctx); } }
     else if (ctx.id === "W02") await looks(ctx);
     else if (ctx.id === "W03") await lookPage(ctx);
     else if (ctx.id === "SAVED") { await loadFeed(ctx).catch(() => {}); await saved(ctx); }
@@ -648,7 +696,13 @@ export async function hydrateLive(ctx: Ctx) {
 
 /** Click actions of this module; returns true when handled. */
 export function liveAct(k: string, v: string, a: HTMLElement, ctx: Ctx): boolean {
-  if (k === "clearf") { ctx.router.replace(buildSearch({ q: ctx.q })); return true; }
+  if (k === "clearf") { ctx.router.replace(buildSearch(v === "all" ? {} : { q: ctx.q })); return true; }
+  if (k === "retrys") { void hydrateLive(ctx); return true; }
+  if (k === "altf") {
+    const cur0 = parseSearch(ctx.here.split("?")[1] ?? "");
+    const off: Record<string, Partial<SearchState>> = { date: { date: "" }, cat: { cat: "" }, price: { pmin: 0, pmax: 0 }, rating: { rmin: 0 }, open: { open: false }, area: { area: "" }, q: { q: "" } };
+    ctx.router.replace(buildSearch({ ...cur0, ...(v.startsWith("day:") ? { date: v.slice(4) } : off[v] ?? {}) })); return true;
+  }
   if (k === "openmap") { openMapSheet(ctx); return true; }
   const items = catOf(feed.items);
   if (k === "mode") { feed.mode = v as Feed["mode"]; feed.idx = 0; void loadFeed(ctx).then(() => renderLooks(ctx)); return true; }
