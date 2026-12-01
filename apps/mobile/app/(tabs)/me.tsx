@@ -26,7 +26,7 @@ const Tile = ({ uri, name, style }: { uri: string | null; name: string; style: a
 
 /** F12 (signed in) and F31 (guest). */
 export default function Me() {
-  const { t } = useTheme(); const { t: tr, lang } = useI18n(); const ins = useSafeAreaInsets(); const dockPad = useDockInset(); const s = useSession();
+  const { t } = useTheme(); const { t: tr, lang } = useI18n(); const ins = useSafeAreaInsets(); const dockPad = useDockInset(); const s = useSession(); const feat = A.useFeatures();
   const tk = s?.token ?? null;
   const [prof, setProf] = useState<A.Profile | null>(null);
   const [bookings, setBookings] = useState<Booking[]>([]);
@@ -142,8 +142,8 @@ export default function Me() {
           <Row icon="heart" label={tr('acSaved')} value={saved ? String(saved.length) : undefined} onPress={() => go('/account/saved')} />
           <Row icon="chat" label={tr('acMessages')} badge={unread} onPress={() => go('/account/messages')} />
           <Row icon="gift" label={tr('acGifts')} onPress={() => go('/account/gifts')} />
-          <Row icon="crown" label={tr('acPoints')} onPress={() => go('/account/loyalty')} />
-          <Row icon="users" label={tr('acInvite')} onPress={() => go('/account/invite')} />
+          <Row icon="crown" label={tr('acPoints')} soon={feat?.flag('loyalty_cards') === false} onPress={() => go('/account/loyalty')} />
+          <Row icon="users" label={tr('acInvite')} soon={feat?.flag('platform_referral') === false} onPress={() => go('/account/invite')} />
           <Row icon="cash" label={tr('acPayments')} onPress={() => go('/account/payments')} />
         </Group>
         <Group style={{ marginTop: 12 }}>

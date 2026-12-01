@@ -8,6 +8,7 @@ import { useTheme } from '@/theme/ThemeContext';
 import { useI18n } from '@/i18n';
 import { font } from '@/theme/tokens';
 import * as A from '@/lib/api-account';
+import { isComingSoon } from '@/lib/api';
 import { fill } from '@/components/booking-ui';
 
 const BACK = 'https://getbooqi.tech/me/gift-cards';
@@ -18,9 +19,8 @@ export default function GiftBuy() {
   const [salon, setSalon] = useState<A.SavedSalon | null>(null);
   const [sales, setSales] = useState<A.OnlineSales | null | 'off'>(null);
   const [amount, setAmount] = useState<number | null>(null); const [custom, setCustom] = useState('');
-  const [to, setTo] = useState(''); const [mail, setMail] = useState(''); const [note, setNote] = useState(''); const [err, setErr] = useState(false); const [busy, setBusy] = useState(false);
-  const [pay, setPay] = useState<boolean | null>(null);
-  useEffect(() => { A.onlinePaymentsOn().then(setPay); }, []);
+  const [to, setTo] = useState(''); const [mail, setMail] = useState(''); const [note, setNote] = useState(''); const [err, setErr] = useState(false); const [soonMsg, setSoonMsg] = useState(''); const [busy, setBusy] = useState(false);
+  const feat = A.useFeatures(); const pay: boolean | null = feat ? feat.onlinePayments && feat.flag('gift_cards', true) : null;
   useEffect(() => { if (!salon) return; setSales(null); setAmount(null); A.onlineSales(salon.id).then(setSales).catch(() => setSales('off')); }, [salon]);
   if (!s) return <SignedOut title={tr('acGiftBuy')} />;
   if (pay === null) return <Page title={tr('acGiftBuy')}><View /></Page>;
@@ -31,7 +31,7 @@ export default function GiftBuy() {
   const ok = !!on && value >= (on.giftCards.min ?? 1) && value <= (on.giftCards.max ?? 1e6) && to.trim() && /\S+@\S+\.\S+/.test(mail);
   const go = async () => {
     if (!salon || !ok) return; setBusy(true); setErr(false);
-    try { const r = await A.giftCheckout(s.token, salon.id, { amount: value, recipientName: to.trim(), recipientEmail: mail.trim(), message: note.trim() || undefined, locale: lang, successUrl: `${BACK}?paid=1`, cancelUrl: BACK }); await Linking.openURL(r.checkoutUrl); router.back(); } catch { setErr(true); }
+    try { const r = await A.giftCheckout(s.token, salon.id, { amount: value, recipientName: to.trim(), recipientEmail: mail.trim(), message: note.trim() || undefined, locale: lang, successUrl: `${BACK}?paid=1`, cancelUrl: BACK }); await Linking.openURL(r.checkoutUrl); router.back(); } catch (e) { setSoonMsg(isComingSoon(e) ? (e as Error).message : ''); setErr(true); }
     setBusy(false);
   };
   return (
@@ -51,7 +51,7 @@ export default function GiftBuy() {
           <Field label={tr('acGiftTo')} value={to} onChangeText={setTo} />
           <Field label={tr('acGiftEmail')} value={mail} onChangeText={setMail} keyboardType="email-address" autoCapitalize="none" />
           <Field label={tr('acGiftMsg')} value={note} onChangeText={setNote} multiline maxLength={200} />
-          {err ? <Text style={{ fontFamily: font.s, fontSize: 12, color: '#b42318', marginTop: 8 }}>{tr('error')}</Text> : null}
+          {err ? <Text style={{ fontFamily: font.s, fontSize: 12, color: '#b42318', marginTop: 8 }}>{soonMsg || tr('error')}</Text> : null}
           <Button label={tr('acGiftOrder')} onPress={go} disabled={!ok || busy} style={{ marginTop: 14, width: '100%' }} />
         </>
       ) : null}

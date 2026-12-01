@@ -5,7 +5,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 
 import { api, ApiError, type OnlineSales, type PublicSalon } from "@/lib/api";
-import { onlinePaymentsOn, PAY_OFF, PAY_OFF_NOTE } from "@/lib/payments";
+import { giftBuyOn, PAY_OFF, PAY_OFF_NOTE } from "@/lib/payments";
 import { useSession } from "@/lib/session";
 import { Icon } from "./Icon";
 import { SignInGate } from "./SignInGate";
@@ -22,7 +22,7 @@ export function GiftView() {
   const [amount, setAmount] = useState(0), [name, setName] = useState(""), [email, setEmail] = useState(""), [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false), [err, setErr] = useState("");
   const [payOn, setPayOn] = useState(false);
-  useEffect(() => { api.salons().then(setSalons).catch(() => {}); void onlinePaymentsOn().then(setPayOn); }, []);
+  useEffect(() => { api.salons().then(setSalons).catch(() => {}); void giftBuyOn().then(setPayOn); }, []);
   useEffect(() => {
     setSales(null);
     if (salonId) api.salonOnlineSales(salonId).then((s) => { setSales(s); setAmount(s.giftCards.presets?.[1] ?? s.giftCards.presets?.[0] ?? s.giftCards.min ?? 50); }).catch(() => setSales({ enabled: false, currency: "", giftCards: { enabled: false }, wallet: { enabled: false }, shop: { enabled: false, products: [] } }));

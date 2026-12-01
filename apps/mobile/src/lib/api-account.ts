@@ -1,3 +1,5 @@
+import { useEffect, useState } from 'react';
+import { AppState } from 'react-native';
 import { ApiError, assetUrl, num, request, str, type Id } from './api';
 import { API_BASE } from './config';
 import { getSession, renewSession } from './session';
@@ -56,8 +58,33 @@ export const cards = (tk: string) => get<SavedCard[]>('/api/customer/payment-met
 export const removeCard = (tk: string, id: string) => request<void>(`/api/customer/payment-methods/${encodeURIComponent(id)}`, 'DELETE', undefined, tk);
 export const makeCardDefault = (tk: string, id: string) => request<void>(`/api/customer/payment-methods/${encodeURIComponent(id)}/default`, 'PUT', undefined, tk);
 export type OnlineSales = { enabled: boolean; currency: string; giftCards: { enabled: boolean; min?: number; max?: number; presets?: number[] }; wallet: { enabled: boolean } };
+export type Features = { onlinePayments: boolean; walletEnabled: boolean; flags: Record<string, boolean>; flag: (key: string, dflt?: boolean) => boolean };
+const FEAT_TTL = 45_000;
+let featCache: { at: number; p: Promise<Features> } | null = null;
+/** Runtime platform switches from the admin. Short TTL, no rebuild: payments/wallet fail closed, a missing flag keeps `dflt`, `flags[k] === false` is off. */
+export function platformFeatures(force = false): Promise<Features> {
+  if (!force && featCache && Date.now() - featCache.at < FEAT_TTL) return featCache.p;
+  const p = request<{ onlinePayments?: boolean; walletEnabled?: boolean; flags?: Record<string, boolean> }>('/api/public/platform').then((r) => {
+    const flags = r?.flags && typeof r.flags === 'object' ? r.flags : {};
+    return { onlinePayments: r?.onlinePayments === true, walletEnabled: r?.walletEnabled === true, flags, flag: (k: string, d = true) => (flags[k] === false ? false : flags[k] === true ? true : d) };
+  }).catch((): Features => ({ onlinePayments: false, walletEnabled: false, flags: {}, flag: (_k: string, d = true) => d }));
+  featCache = { at: Date.now(), p };
+  return p;
+}
 /** Platform-wide online payment switch (/api/public/platform onlinePayments). Missing or failing = off. */
-export const onlinePaymentsOn = () => request<{ onlinePayments?: boolean }>('/api/public/platform').then((p) => p?.onlinePayments === true).catch(() => false);
+export const onlinePaymentsOn = () => platformFeatures().then((f) => f.onlinePayments);
+/** Live features for a screen: null until loaded, re-read when the app returns to the foreground. */
+export function useFeatures(): Features | null {
+  const [f, setF] = useState<Features | null>(null);
+  useEffect(() => {
+    let live = true;
+    const load = (force: boolean) => { platformFeatures(force).then((x) => live && setF(x)); };
+    load(false);
+    const sub = AppState.addEventListener('change', (st) => { if (st === 'active') load(false); });
+    return () => { live = false; sub.remove(); };
+  }, []);
+  return f;
+}
 export const onlineSales = (salonId: Id) => request<OnlineSales>(`/api/public/salons/${encodeURIComponent(salonId)}/online-sales`);
 
 export type WalletGift = { code: string; balance: number; initialAmount: number; status: string | null; expiresAt: string | null; businessName: string | null; businessId: string | null; currency: string | null };

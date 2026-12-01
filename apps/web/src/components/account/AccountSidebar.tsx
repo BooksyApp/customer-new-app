@@ -2,10 +2,12 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 
 import { useAccountSummary } from "@/lib/useAccountSummary";
 import { useSession } from "@/lib/session";
-import { ACCOUNT_NAV } from "./nav";
+import { ACCOUNT_NAV, NAV_FLAG } from "./nav";
+import { platformFeatures, soonText, type Features } from "@/lib/features";
 
 const Ic = ({ n }: { n: string }) => <svg className="ic" aria-hidden="true" style={{ display: "block" }}><use href={`#i-${n}`} /></svg>;
 
@@ -14,6 +16,8 @@ export function AccountSidebar({ active }: { active: string }) {
   const router = useRouter();
   const { token, name, email, signOut } = useSession();
   const s = useAccountSummary(token);
+  const [feat, setFeat] = useState<Features | null>(null);
+  useEffect(() => { void platformFeatures().then(setFeat).catch(() => {}); }, []);
   if (!token) return null;
   const shown = s.fullName || name || email;
   const statCell = (n: number | null, label: string) => n === null && s.loaded ? null : (
@@ -37,6 +41,14 @@ export function AccountSidebar({ active }: { active: string }) {
         {ACCOUNT_NAV.map((it) => {
           const on = it.href === active;
           const c = it.count ? s[it.count] : null;
+          const fk = NAV_FLAG[it.href];
+          if (fk && feat?.flag(fk, true) === false) return (
+            <span key={it.href} aria-disabled="true" title={soonText("feat")} className="row gap12" style={{ padding: "12px 10px", borderRadius: 12, fontWeight: 600, opacity: 0.6, cursor: "not-allowed" }}>
+              <span style={{ color: "var(--vtext)" }}><Ic n={it.icon} /></span>
+              <span style={{ flex: 1 }}>{it.label}</span>
+              <span className="sm t-m">{soonText("badge")}</span>
+            </span>
+          );
           return (
             <Link key={it.href} href={it.href} aria-current={on ? "page" : undefined} className="row gap12 no-underline" style={{ padding: "12px 10px", borderRadius: 12, fontWeight: on ? 700 : 600, background: on ? "var(--vsoft)" : undefined, color: on ? "var(--vtext)" : undefined }}>
               <span style={{ color: "var(--vtext)" }}><Ic n={it.icon} /></span>

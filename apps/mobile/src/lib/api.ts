@@ -1,4 +1,5 @@
 import { Platform } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ApiError, assetUrl, createApi, num, str, thumb, type Id } from '@booqi/shared/api/core';
 import { API_BASE } from './config';
 import { getSession, renewSession } from './session';
@@ -11,7 +12,24 @@ export type { Id };
 export { ApiError, assetUrl, num, str, thumb };
 
 const client = createApi({ baseUrl: API_BASE, getSession, renewSession, platform: CLIENT_PLATFORM });
-export const request = client.request;
+/** Backend "Tezliklə" refusals (403 ONLINE_PAYMENT_DISABLED / FEATURE_DISABLED): the message is the localized coming-soon line, never a generic error. */
+const SOON: Record<string, Record<string, string>> = {
+  pay: { az: 'Onlayn ödəniş tezliklə aktiv olacaq.', en: 'Online payment is coming soon.', ru: 'Онлайн-оплата скоро будет доступна.' },
+  feat: { az: 'Bu funksiya tezliklə aktiv olacaq.', en: 'This feature is coming soon.', ru: 'Эта функция скоро будет доступна.' },
+  promo: { az: 'Reklam (önə çıxarma) tezliklə aktiv olacaq.', en: 'Paid promotion is coming soon.', ru: 'Платное продвижение скоро будет доступно.' },
+};
+export const isComingSoon = (e: unknown) => e instanceof ApiError && e.status === 403 && (e.code === 'ONLINE_PAYMENT_DISABLED' || e.code === 'FEATURE_DISABLED');
+export const request: typeof client.request = async (...a) => {
+  try { return await client.request(...a); } catch (e) {
+    if (isComingSoon(e)) {
+      const err = e as ApiError; const flag = (err.data as any)?.flag;
+      let lang = 'az'; try { lang = (await AsyncStorage.getItem('booqi.lang')) || 'az'; } catch { /* default az */ }
+      const k = err.code === 'ONLINE_PAYMENT_DISABLED' ? 'pay' : flag === 'promotions' ? 'promo' : 'feat';
+      throw new ApiError(SOON[k][lang] ?? SOON[k].az, err.status, err.data);
+    }
+    throw e;
+  }
+};
 /** Public reads that also take the customer's token when signed in, so the server can drop authors they blocked (Guideline 1.2). */
 const viewer = () => getSession()?.token ?? undefined;
 

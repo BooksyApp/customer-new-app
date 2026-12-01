@@ -12,7 +12,7 @@ import { USE_MOCKS } from "@/lib/mocks";
 import { purgeSamples, act, azDate, cur, emptyCard, fanEmpty, fillBox, fillCards, morph, fmt, go, hide, hideSec, km, own, section, txt } from "./dom";
 import { giftTile } from "./account";
 import { messagingApi } from "@/lib/api-messaging";
-import { onlinePaymentsOn, PAY_OFF } from "@/lib/payments";
+import { giftBuyOn, PAY_OFF } from "@/lib/payments";
 import { createElement } from "react";
 import { ActiveFilters, FilterChips, mountInto } from "@/components/SearchFilters";
 import { DEFAULT_CITY, cityById, salonInCity } from "@/lib/cities";
@@ -750,7 +750,7 @@ export function liveAct(k: string, v: string, a: HTMLElement, ctx: Ctx): boolean
 export async function hydrateMe(ctx: Ctx) {
   if (!ctx.token) return;
   try {
-    const [books, ids, all, wal, sl, payOn] = await Promise.all([api.myBookings(ctx.token).catch(() => []), api.savedSalons(ctx.token), loadSalons(), api.myWallet(ctx.token).catch(() => null), api.savedLooks(ctx.token).catch(() => null), onlinePaymentsOn()]);
+    const [books, ids, all, wal, sl, payOn] = await Promise.all([api.myBookings(ctx.token).catch(() => []), api.savedSalons(ctx.token), loadSalons(), api.myWallet(ctx.token).catch(() => null), api.savedLooks(ctx.token).catch(() => null), giftBuyOn()]);
     // online payments off: «Kart al» says so instead of opening a checkout that cannot run
     const buyCta = payOn ? `<a class="btn btn-v s" href="/gift">Kart al</a>` : `<span class="btn btn-ol s" aria-disabled="true" style="opacity:.6;cursor:not-allowed">${esc(PAY_OFF)}</span>`;
     const gifts = (wal?.giftCards ?? []).filter((g) => (g.balance ?? 0) > 0);

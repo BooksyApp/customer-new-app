@@ -8,7 +8,7 @@ import { brandFallback } from "@/lib/brandFallback";
 import { cur, fmt, hide, own, txt } from "./dom";
 import { esc } from "./h";
 import { loadSalons, type Ctx } from "./live";
-import { onlinePaymentsOn, PAY_OFF, PAY_OFF_NOTE } from "@/lib/payments";
+import { giftBuyOn, PAY_OFF, PAY_OFF_NOTE } from "@/lib/payments";
 
 type S = { salons: { s: PublicSalon; o: OnlineSales }[]; sel: number; amount: number; design: number; name: string; email: string; msg: string; err: string; busy: boolean; pay: boolean };
 const st: S = { salons: [], sel: 0, amount: 0, design: 0, name: "", email: "", msg: "", err: "", busy: false, pay: false };
@@ -78,7 +78,7 @@ function render(ctx: Ctx) {
 }
 
 export async function hydrateGift(ctx: Ctx) {
-  st.pay = await onlinePaymentsOn();
+  st.pay = await giftBuyOn();
   const want = new URLSearchParams(location.search).get("salon");
   const all = await loadSalons().catch(() => [] as PublicSalon[]);
   const pool = all.filter((s) => !/^QA |TEST/i.test(s.name)).slice(0, 16);

@@ -15,8 +15,9 @@ import { money } from '@/lib/format';
 /** F43 Sadiqlik: a stamp pass per salon card (real visits), then points per salon. */
 export default function Loyalty() {
   const { t } = useTheme(); const { t: tr } = useI18n(); const s = useSession();
-  const cards = useLoad(A.loyaltyCards); const w = useLoad(A.wallet);
+  const cards = useLoad(A.loyaltyCards); const w = useLoad(A.wallet); const feat = A.useFeatures();
   if (!s) return <SignedOut title={tr('acLoyTitle')} />;
+  if (feat?.flag('loyalty_cards') === false) return <Page title={tr('acLoyTitle')}><Empty icon="crown" title={tr('acSoonBadge')} text={tr('acSoonFeat')} /></Page>;
   const pts = (w.d?.points ?? []).filter((p) => p.points > 0);
   const list = cards.d ?? [];
   const empty = !cards.loading && !w.loading && list.length === 0 && pts.length === 0;

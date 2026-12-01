@@ -6,6 +6,7 @@ import { renewSession } from "./sessionStore";
 import { ApiError, num, str } from "@booqi/shared/api/core";
 import { APP_AUDIENCE } from "@booqi/shared/api/audience";
 import { apiFetch } from "./apiFetch";
+import { soonText } from "./features";
 
 /** UUID migration: a public id is the row's UUID string — never a number. */
 export type Id = string;
@@ -261,6 +262,10 @@ export async function request<T>(
     } catch {
       // A non-JSON error body is still an error; keep the status message.
     }
+    // Backend "Tezliklə" refusals: the localized coming-soon line, never a generic error.
+    const code = res.status === 403 && data && typeof data === "object" ? (data as { code?: unknown }).code : null;
+    if (code === "ONLINE_PAYMENT_DISABLED") message = soonText("pay");
+    else if (code === "FEATURE_DISABLED") message = soonText((data as { flag?: unknown }).flag === "promotions" ? "promo" : "feat");
     throw new ApiError(message, res.status, data);
   }
   // 204 has no body: calling .json() on it throws, which is how the app used to report a

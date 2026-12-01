@@ -16,6 +16,7 @@ import { esc, ic } from "./h";
 import { giftTile } from "./account";
 import { apiFetch } from "../apiFetch";
 import { onlinePaymentsOn, PAY_OFF } from "@/lib/payments";
+import { flagOn, soonCardHtml } from "@/lib/features";
 
 export type MeCtx = { id: string; tok: string; name: string; router: { push: (h: string) => void; replace: (h: string) => void }; signOut: () => void };
 
@@ -203,6 +204,7 @@ async function giftCards(ctx: MeCtx, r: HTMLElement) {
 
 // ---------------------------------------------------------------- W34 loyalty + points
 async function loyalty(ctx: MeCtx, r: HTMLElement) {
+  if (!(await flagOn("loyalty_cards").catch(() => true))) { const m = r.querySelector<HTMLElement>("[data-slot=\"cards\"]"); if (m) { m.innerHTML = soonCardHtml("Sadiqlik"); const pb0 = r.querySelector<HTMLElement>("[data-slot=\"points\"]"); if (pb0) pb0.innerHTML = ""; return; } }
   const [cards, w] = await Promise.all([api.myLoyaltyCards(ctx.tok).catch(() => null), api.myWallet(ctx.tok).catch(() => null)]);
   const cb = r.querySelector<HTMLElement>('[data-slot="cards"]')!, pb = r.querySelector<HTMLElement>('[data-slot="points"]')!;
   const dots = (n: number, done: number) => `<div class="row" style="gap:8px;flex-wrap:wrap">${Array.from({ length: n }, (_, i) => i < done ? `<span style="width:30px;height:30px;border-radius:50%;background:var(--vsoft);color:var(--vtext);border:2px solid var(--violet);display:flex;align-items:center;justify-content:center">${ic("check")}</span>` : i === n - 1 ? `<span style="width:30px;height:30px;border-radius:50%;background:var(--vsoft);color:var(--vtext);display:flex;align-items:center;justify-content:center">${ic("gift")}</span>` : `<span style="width:30px;height:30px;border-radius:50%;border:2px dashed var(--line)"></span>`).join("")}</div>`;
@@ -213,6 +215,7 @@ async function loyalty(ctx: MeCtx, r: HTMLElement) {
 
 // ---------------------------------------------------------------- W35 invite
 async function invite(ctx: MeCtx, r: HTMLElement) {
+  if (!(await flagOn("platform_referral").catch(() => true))) { const cc0 = r.querySelector<HTMLElement>("[data-w=\"codecard\"]"); if (cc0) { cc0.innerHTML = soonCardHtml("Dəvət et"); ['[data-w="redeem"]', '[data-w="stats"]', '[data-slot="invites"]'].forEach((q) => { const e = r.querySelector<HTMLElement>(q); if (e) { const cd = e.closest<HTMLElement>(".card"); hide(cd && !cd.contains(cc0) && !cc0.contains(cd) ? cd : e); } }); return; } }
   const get = mountF(r, {}, {});
   const red = r.querySelector<HTMLElement>('[data-w="redeem"]')!;
   click(red, async () => { const c = get("ref"); if (!c) { note(red.parentElement!, "Kodu yazın.", true); return; } busy(red, true);

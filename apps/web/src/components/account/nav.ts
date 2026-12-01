@@ -1,4 +1,6 @@
 /** The account's pages, in the order the sidebar lists them. `count` names the summary number shown beside a row. */
+/** Admin flag behind a nav row: flag off = the row stays visible but is a disabled "Tezliklə" row. */
+export const NAV_FLAG: Record<string, string> = { "/me/loyalty": "loyalty_cards", "/me/invite": "platform_referral" };
 export const ACCOUNT_NAV: { href: string; label: string; icon: string; count?: "saved" | "gifts" | "unread" }[] = [
   { href: "/me", label: "Ümumi baxış", icon: "home" },
   { href: "/me/saved", label: "Saxlanılanlar", icon: "bookmark", count: "saved" },

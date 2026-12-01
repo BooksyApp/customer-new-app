@@ -15,8 +15,9 @@ import { fill } from '@/components/booking-ui';
 /** F46 Dəvət et: code, copy, share sheet, invites with status. */
 export default function Invite() {
   const { t } = useTheme(); const { t: tr } = useI18n(); const s = useSession();
-  const r = useLoad(A.referral); const [done, setDone] = useState(false);
+  const r = useLoad(A.referral); const [done, setDone] = useState(false); const feat = A.useFeatures();
   if (!s) return <SignedOut title={tr('acInvite')} />;
+  if (feat?.flag('platform_referral') === false) return <Page title={tr('acInvite')}><Empty icon="users" title={tr('acSoonBadge')} text={tr('acSoonFeat')} /></Page>;
   const code = r.d?.code ?? '';
   const msg = `${fill(tr('acInvShare'), { c: code })}\n${inviteUrl(code)}`;
   return (
