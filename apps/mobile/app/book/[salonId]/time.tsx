@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Modal, ScrollView, View } from 'react-native';
+import { ActivityIndicator, Modal, ScrollView, View } from 'react-native';
 import { Pressable } from '@/components/Pressable';
 import { Text } from '@/components/Text';
 import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
@@ -113,6 +113,10 @@ export default function TimeStep() {
     const seed: Record<string, BasketSlot[]> = {};
     strip.forEach((d) => { const hit = cachedDay(salonId, items, d); if (hit) seed[d] = hit; });
     setByDate(seed);
+    // The selected day on its own as well (one light request, ~0.2 s on staging), so its times show without waiting for the
+    // whole strip: a 2-3 service range takes several times longer, one planner run per day.
+    const sel = dateRef.current;
+    if (!seed[sel] && strip.includes(sel)) basketDay(salonId, sel, items).then((sl) => { if (live) setByDate((m) => (m[sel] ? m : { ...m, [sel]: sl })); });
     basketSlotsRange(salonId, strip[0], DAYS, items, (d, sl) => { if (live) setByDate((m) => (m[d] === sl ? m : { ...m, [d]: sl })); }, dateRef.current).then(() => {
       // The salon page's prefetch may already have been in flight: that shared request never calls this screen's onDay, so take
       // every day it cached (else the other days stayed on a skeleton forever).
@@ -246,6 +250,10 @@ export default function TimeStep() {
 
         {!ready || slots === null ? (
           <View accessibilityLabel={tr('bkLoading')} style={{ marginTop: 14, gap: 8 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4 }}>
+              <ActivityIndicator size="small" color={t.violet} />
+              <Text style={{ fontFamily: font.s, fontSize: 13, color: t.muted }}>{tr('bkLoading')}</Text>
+            </View>
             {[0, 1, 2].map((r) => (
               <View key={r} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: r ? 6 : 0 }}>
                 {[0, 1, 2, 3].map((c) => <View key={c} style={{ width: '23.5%', height: 44, borderRadius: 14, backgroundColor: t.fill, opacity: 0.7 }} />)}

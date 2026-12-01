@@ -1,7 +1,6 @@
 import React, { useCallback, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { LinearGradient } from 'expo-linear-gradient';
 import { Pressable } from '@/components/Pressable';
 import { Text } from '@/components/Text';
 import { Icon } from '@/components/Icon';
@@ -9,7 +8,7 @@ import { Photo, Skeleton } from '@/components/ui';
 import { Empty, Page, Seg, SignedOut, Tag, useLoad, useSession } from '@/components/acct';
 import { useTheme } from '@/theme/ThemeContext';
 import { useI18n } from '@/i18n';
-import { cardShadow, font, photoShadow } from '@/theme/tokens';
+import { cardShadow, font } from '@/theme/tokens';
 import * as A from '@/lib/api-account';
 import { money } from '@/lib/format';
 
@@ -19,7 +18,7 @@ const Heart = ({ onPress, label }: { onPress: () => void; label: string }) => (
   </Pressable>
 );
 
-/** F32 Saxlanılanlar: salons (search-card language) and F33 looks (two-column photo wall). */
+/** F32 Saxlanılanlar: salons and F33 looks, both one card per row in the search-card language (photo, name, one detail line). */
 export default function Saved() {
   const { t } = useTheme(); const { t: tr } = useI18n(); const s = useSession(); const q = useLocalSearchParams<{ tab?: string }>();
   const [tab, setTab] = useState<'salons' | 'looks'>(q.tab === 'looks' ? 'looks' : 'salons');
@@ -47,23 +46,19 @@ export default function Saved() {
             </View>
           </Pressable>))
       ) : (
-        looks.loading ? <Skeleton w="100%" h={236} r={18} style={{ marginTop: 12 }} /> : looks.err ? <Empty icon="spark" title={tr('acLoadFail')} cta={tr('acRetry')} onCta={looks.reload} />
+        looks.loading ? <Skeleton w="100%" h={260} r={20} style={{ marginTop: 12 }} /> : looks.err ? <Empty icon="spark" title={tr('acLoadFail')} cta={tr('acRetry')} onCta={looks.reload} />
         : lk.length === 0 ? <Empty icon="spark" title={tr('acNoSavedLooks')} text={tr('acNoSavedLooksS')} cta={tr('tabLooks')} onCta={() => router.push('/(tabs)/looks' as any)} />
-        : <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
-            {[0, 1].map((col) => (
-              <View key={col} style={{ flex: 1, gap: 10 }}>
-                {lk.filter((_, i) => i % 2 === col).map((l, i) => (
-                  <Pressable key={l.id} onPress={() => open(l.salonId)} accessibilityRole="button" accessibilityLabel={l.title ?? l.salonName} noScale style={[{ height: (i + col) % 2 === 0 ? 236 : 150, borderRadius: 18, overflow: 'hidden' }, photoShadow as any]}>
-                    <Photo uri={l.photoUrl} name={l.title ?? l.salonName} w={420} style={{ position: 'absolute', inset: 0 }} />
-                    <LinearGradient colors={['rgba(29,23,48,0)', 'rgba(29,23,48,.75)']} locations={[0.55, 1]} style={{ position: 'absolute', inset: 0 }} />
-                    <Heart label={tr('saveLbl')} onPress={async () => { await A.unsaveLook(s.token, l.id).catch(() => {}); looks.reload(); }} />
-                    <View style={{ position: 'absolute', left: 10, right: 10, bottom: 10 }}>
-                      <Text style={{ fontFamily: font.b, fontSize: 13.5, color: '#fff' }} numberOfLines={1}>{l.title ?? l.salonName}</Text>
-                      <Text style={{ fontFamily: font.s, fontSize: 11.5, color: '#fff' }} numberOfLines={1}>{[l.salonName, l.priceFrom != null ? money(l.priceFrom, l.currency) : null].filter(Boolean).join(' · ')}</Text>
-                    </View>
-                  </Pressable>))}
-              </View>))}
-          </View>
+        : lk.map((l) => (
+          <Pressable key={l.id} onPress={() => open(l.salonId)} accessibilityRole="button" accessibilityLabel={l.title ?? l.salonName} noScale style={[{ borderRadius: 20, overflow: 'hidden', backgroundColor: t.surface, marginTop: 12 }, cardShadow as any]}>
+            <View style={{ height: 200 }}><Photo uri={l.photoUrl} name={l.title ?? l.salonName} w={640} style={{ flex: 1 }} /><Heart label={tr('saveLbl')} onPress={async () => { await A.unsaveLook(s.token, l.id).catch(() => {}); looks.reload(); }} /></View>
+            <View style={{ padding: 12, paddingTop: 10 }}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
+                <Text style={{ flex: 1, fontFamily: font.x, fontSize: 17, color: t.ink }} numberOfLines={1}>{l.title ?? l.salonName}</Text>
+                {l.priceFrom != null ? <Text style={{ fontFamily: font.b, fontSize: 14, color: t.ink }}>{money(l.priceFrom, l.currency)}</Text> : null}
+              </View>
+              {l.title && l.salonName ? <Text style={{ fontFamily: font.s, fontSize: 13, color: t.muted, marginTop: 2 }} numberOfLines={1}>{l.salonName}</Text> : null}
+            </View>
+          </Pressable>))
       )}
     </Page>
   );
