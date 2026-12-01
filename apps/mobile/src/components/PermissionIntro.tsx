@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { Image, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { Alert, Image, View } from 'react-native';
 import * as Location from 'expo-location';
 import * as ImagePicker from 'expo-image-picker';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -16,26 +16,76 @@ import { ensureCamera, ensureLocation, ensurePhotos, ensurePush, loadNotificatio
 /**
  * F53 Məkan icazəsi: our own explanation BEFORE the system prompt (map with free-slot pills), 'Rayonu özüm seçim' for those who decline.
  * Photos get the same sheet language. Both are asked at the point of use, never as a first-launch wall.
+ *
+ * Real-iPhone bug: the sheet is a <Modal> mounted at the app root, and iOS silently refuses to present it while a screen is itself
+ * presented modally (sign-in, booking flow, another sheet). The promise never resolved and the action did nothing. Now the sheet must
+ * report onShow within SHOW_MS, otherwise the same question is asked with a native Alert (iOS always shows it on the top-most screen).
+ * Denied for good = a native Alert with 'Ayarlara keç'. Every path resolves.
  */
 export type IntroKind = 'location' | 'photos' | 'camera' | 'push';
 export type IntroResult = { result: PermResult | 'skipped'; district?: string };
-type Req = { kind: IntroKind; denied: boolean; resolve: (r: IntroResult) => void };
+type Req = { kind: IntroKind; denied: boolean; pickOnly?: boolean; resolve: (r: IntroResult) => void };
 
 let host: ((r: Req) => void) | null = null;
 const PHOTO_KEY = 'booqi.perm.photos.intro.v1';
+const SHOW_MS = 1600;
 export const DISTRICTS = ['Nəsimi', 'Yasamal', 'Nərimanov', 'Nizami', 'Səbail', 'Xətai', 'Binəqədi', 'Xəzər', 'Suraxanı', 'Sabunçu', 'Qaradağ', 'Pirallahı'];
 
-/** Shows our sheet first, then the OS prompt. Resolves 'granted' / 'denied' / 'blocked' / 'skipped' (+ the chosen district). */
+function copy(kind: IntroKind, denied: boolean) {
+  const loc = kind === 'location'; const cam = kind === 'camera'; const push = kind === 'push';
+  const title = push ? (denied ? 'Bildirişlər söndürülüb' : 'Rezervini qaçırma')
+    : loc ? (denied ? 'Məkan icazəsi söndürülüb' : 'Yaxınlıqda kim boşdur?')
+    : cam ? (denied ? 'Kameraya giriş bağlıdır' : 'İndicə şəkil çək')
+    : (denied ? 'Şəkillərə giriş bağlıdır' : 'Şəkillərin hazır olsun');
+  const text = push ? (denied ? 'Rezerv xatırlatmalarını və salonun mesajlarını almaq üçün bildirişləri Ayarlarda aça bilərsən.' : 'Rezervin təsdiqlənəndə, vaxtına az qalanda və salon sənə yazanda dərhal xəbər tuturuq. İstədiyin vaxt Ayarlardan söndürə bilərsən.')
+    : loc
+    ? (denied ? 'Ayarlarda məkana icazə versəniz, ən yaxın salonları və bu günün boş vaxtlarını xəritədə göstərərik.' : 'Məkanınızı bilsək, ən yaxın salonları və bu günün boş vaxtlarını xəritədə göstərərik. Yalnız tətbiq açıq olanda istifadə edirik.')
+    : cam ? (denied ? 'Şəkil çəkmək üçün icazəni Ayarlarda aça bilərsən. İstəmirsənsə, qalereyadan da seçə bilərsən.' : 'Rəyin və ya profilin üçün şəkli birbaşa çək. Kameranı yalnız çəkəndə işlədirik.')
+    : (denied ? 'Şəkil əlavə etmək üçün icazəni Ayarlarda aça bilərsən. İstəmirsənsə, şəkilsiz də davam edə bilərsən.' : 'Profil şəklin və rəy şəkillərin üçün. Yalnız seçdiyin şəkilləri görürük, qalereyana toxunmuruq. İcazə verməsən, şəkilsiz davam edə bilərsən.');
+  const hint = denied && !loc ? (push ? 'Ayarlar → booqi → Bildirişlər' : cam ? 'Ayarlar → booqi → Kamera' : 'Ayarlar → booqi → Şəkillər') : null;
+  const primary = denied ? 'Ayarlara keç' : (loc ? 'Davam et' : 'İcazə ver');
+  const secondary = push ? 'İndi yox' : loc ? 'Rayonu özüm seçim' : cam ? 'Qalereyadan seç' : (denied ? 'Fotosuz davam et' : 'İndi yox');
+  return { title, text, hint, primary, secondary };
+}
+const ensure = (kind: IntroKind) => (kind === 'push' ? ensurePush() : kind === 'location' ? ensureLocation() : kind === 'camera' ? ensureCamera() : ensurePhotos());
+const markPhotos = (kind: IntroKind) => { if (kind === 'photos') AsyncStorage.setItem(PHOTO_KEY, '1').catch(() => {}); };
+
+/** The same question as a native Alert: used when the root sheet could not be presented, or when no host is mounted. */
+function introAlert(kind: IntroKind, denied: boolean): Promise<IntroResult> {
+  return new Promise((resolve) => {
+    let settled = false;
+    const done = (r: IntroResult | Promise<IntroResult>) => { if (!settled) { settled = true; resolve(r); } };
+    const c = copy(kind, denied);
+    // Location 'Rayonu özüm seçim': the district grid needs our sheet; if it can be shown it opens in pick mode, else a plain skip.
+    const second = () => {
+      markPhotos(kind);
+      if (kind === 'location' && host) done(new Promise<IntroResult>((r) => host!({ kind, denied, pickOnly: true, resolve: r })));
+      else done({ result: 'skipped' });
+    };
+    try {
+      Alert.alert(c.title, c.hint ? `${c.text}\n\n${c.hint}` : c.text, [
+        { text: c.secondary, style: 'cancel', onPress: second },
+        { text: c.primary, onPress: () => {
+          if (denied) { openAppSettings(); done({ result: 'blocked' }); return; }
+          markPhotos(kind); done(ensure(kind).then((result) => ({ result })));
+        } },
+      ], { cancelable: true, onDismiss: () => done({ result: 'skipped' }) });
+    } catch { done(denied ? { result: 'blocked' } : ensure(kind).then((result) => ({ result }))); }
+  });
+}
+
+/** Shows our sheet first, then the OS prompt. Resolves 'granted' / 'denied' / 'blocked' / 'skipped' (+ the chosen district). Never hangs. */
 export async function askWithIntro(kind: IntroKind): Promise<IntroResult> {
   let p: { granted: boolean; canAskAgain: boolean };
   try { if (kind === 'push') { const N = loadNotifications(); p = N ? await N.getPermissionsAsync() : { granted: false, canAskAgain: false }; } else p = kind === 'location' ? await Location.getForegroundPermissionsAsync() : kind === 'camera' ? await ImagePicker.getCameraPermissionsAsync() : await ImagePicker.getMediaLibraryPermissionsAsync(); } catch { p = { granted: false, canAskAgain: true }; }
   if (p.granted) return { result: 'granted' };
   const denied = !p.canAskAgain;
-  if (kind === 'photos' && !denied) {
+  if (denied) return introAlert(kind, true); // only Settings can change it: native Alert, shows over any screen
+  if (kind === 'photos') {
     let seen = false; try { seen = (await AsyncStorage.getItem(PHOTO_KEY)) === '1'; } catch {}
     if (seen) return { result: await ensurePhotos() };
   }
-  if (!host) return { result: kind === 'push' ? await ensurePush() : kind === 'location' ? await ensureLocation() : kind === 'camera' ? await ensureCamera() : await ensurePhotos() };
+  if (!host) return introAlert(kind, false);
   return new Promise((resolve) => host!({ kind, denied, resolve }));
 }
 
@@ -117,32 +167,44 @@ function CameraArt() {
 
 export function PermissionIntro() {
   const { t } = useTheme(); const [req, setReq] = useState<Req | null>(null); const [open, setOpen] = useState(false); const [pick, setPick] = useState(false);
-  useEffect(() => { host = (r) => { setPick(false); setReq(r); setOpen(true); }; return () => { host = null; }; }, []);
-  const close = (r: IntroResult) => { setOpen(false); req?.resolve(r); };
+  const shown = useRef(false); const settled = useRef(true); const cur = useRef<Req | null>(null);
+  useEffect(() => {
+    host = (r) => {
+      // A second request while one is open: the first is answered as dismissed, never left hanging.
+      if (cur.current && !settled.current) cur.current.resolve({ result: 'skipped' });
+      cur.current = r; settled.current = false; shown.current = false;
+      setPick(!!r.pickOnly); setReq(r); setOpen(true);
+    };
+    return () => { host = null; };
+  }, []);
+  // Watchdog: iOS did not present the root sheet (a modal screen is on top) -> close it and ask with a native Alert instead.
+  useEffect(() => {
+    if (!open || !req) return;
+    const h = setTimeout(() => {
+      if (shown.current || settled.current || cur.current !== req) return;
+      settled.current = true; setOpen(false);
+      if (req.pickOnly) req.resolve({ result: 'skipped' });
+      else void introAlert(req.kind, req.denied).then(req.resolve);
+    }, SHOW_MS);
+    return () => clearTimeout(h);
+  }, [open, req]);
+  const close = (r: IntroResult | Promise<IntroResult>) => {
+    if (!req || settled.current || cur.current !== req) return;
+    settled.current = true; setOpen(false);
+    void Promise.resolve(r).then(req.resolve);
+  };
   if (!req) return null;
   const loc = req.kind === 'location'; const cam = req.kind === 'camera'; const push = req.kind === 'push';
-  const title = push ? (req.denied ? 'Bildirişlər söndürülüb' : 'Rezervini qaçırma')
-    : loc ? (req.denied ? 'Məkan icazəsi söndürülüb' : 'Yaxınlıqda kim boşdur?')
-    : cam ? (req.denied ? 'Kameraya giriş bağlıdır' : 'İndicə şəkil çək')
-    : (req.denied ? 'Şəkillərə giriş bağlıdır' : 'Şəkillərin hazır olsun');
-  const text = push ? (req.denied ? 'Rezerv xatırlatmalarını və salonun mesajlarını almaq üçün bildirişləri Ayarlarda aça bilərsən.' : 'Rezervin təsdiqlənəndə, vaxtına az qalanda və salon sənə yazanda dərhal xəbər tuturuq. İstədiyin vaxt Ayarlardan söndürə bilərsən.')
-    : loc
-    ? (req.denied ? 'Ayarlarda məkana icazə versəniz, ən yaxın salonları və bu günün boş vaxtlarını xəritədə göstərərik.' : 'Məkanınızı bilsək, ən yaxın salonları və bu günün boş vaxtlarını xəritədə göstərərik. Yalnız tətbiq açıq olanda istifadə edirik.')
-    : cam ? (req.denied ? 'Şəkil çəkmək üçün icazəni Ayarlarda aça bilərsən. İstəmirsənsə, qalereyadan da seçə bilərsən.' : 'Rəyin və ya profilin üçün şəkli birbaşa çək. Kameranı yalnız çəkəndə işlədirik.')
-    : (req.denied ? 'Şəkil əlavə etmək üçün icazəni Ayarlarda aça bilərsən. İstəmirsənsə, şəkilsiz də davam edə bilərsən.' : 'Profil şəklin və rəy şəkillərin üçün. Yalnız seçdiyin şəkilləri görürük, qalereyana toxunmuruq. İcazə verməsən, şəkilsiz davam edə bilərsən.');
-  const hint = req.denied && !loc ? (push ? 'Ayarlar → booqi → Bildirişlər' : cam ? 'Ayarlar → booqi → Kamera' : 'Ayarlar → booqi → Şəkillər') : null;
-  const primary = req.denied ? 'Ayarlara keç' : (loc ? 'Davam et' : 'İcazə ver');
-  const secondary = push ? 'İndi yox' : loc ? 'Rayonu özüm seçim' : cam ? 'Qalereyadan seç' : (req.denied ? 'Fotosuz davam et' : 'İndi yox');
-  const go = async () => {
+  const { title, text, hint, primary, secondary } = copy(req.kind, req.denied);
+  const go = () => {
     if (req.denied) { openAppSettings(); close({ result: 'blocked' }); return; }
-    if (req.kind === 'photos') AsyncStorage.setItem(PHOTO_KEY, '1').catch(() => {});
-    setOpen(false);
-    req.resolve({ result: push ? await ensurePush() : loc ? await ensureLocation() : cam ? await ensureCamera() : await ensurePhotos() });
+    markPhotos(req.kind);
+    close(ensure(req.kind).then((result) => ({ result })));
   };
   // camera: 'skipped' means "use the gallery instead" (caller falls back to pickPhoto)
-  const no = () => { if (loc) setPick(true); else { if (req.kind === 'photos') AsyncStorage.setItem(PHOTO_KEY, '1').catch(() => {}); close({ result: 'skipped' }); } };
+  const no = () => { if (loc) setPick(true); else { markPhotos(req.kind); close({ result: 'skipped' }); } };
   return (
-    <BottomSheet open={open} onClose={() => close({ result: 'skipped' })} radius={24} handle={false} contentStyle={{ padding: 0, paddingBottom: 0 }}>
+    <BottomSheet open={open} onClose={() => close({ result: 'skipped' })} onShow={() => { shown.current = true; }} radius={24} handle={false} contentStyle={{ padding: 0, paddingBottom: 0 }}>
       {push ? <PushArt /> : loc ? <MapArt /> : cam ? <CameraArt /> : <PhotoArt locked={req.denied} />}
       <View style={{ paddingTop: 22, paddingHorizontal: 20, paddingBottom: 40 }}>
         <Text style={{ fontFamily: font.x, fontSize: 26, letterSpacing: -0.78, lineHeight: 30, color: t.ink }}>{pick ? 'Rayonu seçin' : title}</Text>
