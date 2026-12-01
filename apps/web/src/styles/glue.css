@@ -148,3 +148,7 @@ body.chat-open .mob .tabs,body.chat-open .ftw{display:none}
 .hd .nav a[data-nav-me]{display:none!important}
 .hd .rt a{white-space:nowrap}
 @media (max-width:1180px){.hd{padding-left:32px;padding-right:32px}.hd .rt{gap:12px}.nav a{padding:0 12px;gap:6px}}
+
+/* Russian: Plus Jakarta Sans has no Cyrillic glyphs -> Manrope (Cyrillic subset). The stack always ends in system sans, never serif. */
+html:lang(ru){--font-jakarta:var(--font-cyr),system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+html:lang(ru) body.prod,html:lang(ru) .prod{font-family:var(--font-cyr),system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}

@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Plus_Jakarta_Sans } from "next/font/google";
+import { Manrope, Plus_Jakarta_Sans } from "next/font/google";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getMessages } from "next-intl/server";
 
@@ -18,6 +18,8 @@ import "@/styles/glue.css";
 import "@/styles/skeleton.css";
 
 const jakarta = Plus_Jakarta_Sans({ subsets: ["latin", "latin-ext"], weight: ["400", "500", "600", "700", "800"], variable: "--font-jakarta", display: "swap" });
+/** Plus Jakarta Sans has no basic Cyrillic (only cyrillic-ext): Russian pages use Manrope, a close geometric sans (glue.css :lang(ru)). */
+const cyr = Manrope({ subsets: ["cyrillic", "latin"], weight: ["400", "500", "600", "700", "800"], variable: "--font-cyr", display: "swap", preload: false });
 const SITE = process.env.NEXT_PUBLIC_SITE_URL || "https://new-app.getbooqi.tech";
 
 export const metadata: Metadata = {
@@ -33,7 +35,7 @@ const THEME = `try{var t=localStorage.getItem('booqi.theme');if(!t&&matchMedia('
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const [locale, messages, nonce] = [await getLocale(), await getMessages(), await cspNonce()];
   return (
-    <html lang={locale} className={jakarta.variable} suppressHydrationWarning>
+    <html lang={locale} className={`${jakarta.variable} ${cyr.variable}`} suppressHydrationWarning>
       <body className="prod">
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: THEME }} />
         <Sprite />
