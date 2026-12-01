@@ -133,6 +133,27 @@ export function MobileRight() {
   return <><IconLink href="/me/notifications" icon="bell" label="Bildirişlər" n={u.bell} size={38} /><IconLink href="/me/messages" icon="chat" label="Mesajlar" n={u.chat} size={38} /></>;
 }
 
+/** Full-screen flows with their own top controls (salon hero, booking steps, search bar, sign-in): no floating bell there. */
+const NO_FLOAT = /^\/(salon|booking|search|signin|signup|forgot-password|reset-password|unsubscribe|delete-account|me\/messages\/thread)(\/|$)/;
+const shown = (el: Element | null) => !!el && (el as HTMLElement).getBoundingClientRect().width > 0;
+/**
+ * Where the phone bell goes on a page without a visible .mhd: px from the right edge, or null for none.
+ * A control the page already has in the top-right corner (the gear on /me) keeps its place; the bell sits to its left.
+ */
+function floatSpot(signedIn: boolean, path: string): number | null {
+  if (!signedIn || NO_FLOAT.test(path) || !window.matchMedia("(max-width: 899px)").matches) return null;
+  if (Array.from(document.querySelectorAll(".mhd")).some(shown)) return null;
+  let right = 16;
+  const top = -window.scrollY;
+  for (const el of Array.from(document.querySelectorAll<HTMLElement>("a,button,[role=button],.circ"))) {
+    if (el.closest("[data-hdr-float],.tabs,[role=dialog]")) continue;
+    const r = el.getBoundingClientRect();
+    if (!r.width || r.top - top > 52 || r.bottom - top < 4 || r.right < window.innerWidth - 64) continue;
+    right = Math.max(right, Math.round(window.innerWidth - r.left + 8));
+  }
+  return right;
+}
+
 /** Mounted once in the layout: runs the poller, replaces the right side of the spec frames' own (plain HTML) headers with the same React pieces, and puts an unread dot on the "Mən" tab. */
 export function HeaderChrome() {
   const { token } = useSession();
@@ -140,6 +161,8 @@ export function HeaderChrome() {
   const u = useUnread();
   const p = usePathname();
   const [mounts, setMounts] = useState<{ el: HTMLElement; kind: "d" | "m" }[]>([]);
+  /** Phone width, signed in, and the page has no .mhd of its own: the same bell + chat pinned to the top right of the page (right offset in px), or null. */
+  const [float, setFloat] = useState<number | null>(null);
   const dot = u.bell + u.chat > 0;
   useEffect(() => {
     const scan = () => {
@@ -161,10 +184,21 @@ export function HeaderChrome() {
       });
       document.querySelectorAll<HTMLElement>(".tabs .tab").forEach((t) => { if (t.querySelector("use[href='#i-user']")) { if (dot) t.setAttribute("data-unread", ""); else t.removeAttribute("data-unread"); } });
       if (changed) setMounts(next);
+      setFloat((cur) => { const f = floatSpot(!!token, p); return cur === f ? cur : f; });
     };
     scan();
     const t = setInterval(scan, 700); // the frames hydrate (and re-render) after a route change
     return () => clearInterval(t);
-  }, [mounts, dot, p]);
-  return <>{mounts.map((m, i) => createPortal(m.kind === "d" ? <HeaderRight /> : <MobileRight />, m.el, String(i)))}</>;
+  }, [mounts, dot, p, token]);
+  return (
+    <>
+      {mounts.map((m, i) => createPortal(m.kind === "d" ? <HeaderRight /> : <MobileRight />, m.el, String(i)))}
+      {float !== null && (
+        <div className="hdr-float" data-hdr-float="" style={{ right: float }}>
+          <style>{`.hdr-float{position:absolute;top:max(7px,env(safe-area-inset-top));z-index:60;display:flex;align-items:center;gap:8px}@media(min-width:900px){.hdr-float{display:none}}`}</style>
+          <MobileRight />
+        </div>
+      )}
+    </>
+  );
 }

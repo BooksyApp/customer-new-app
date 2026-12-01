@@ -118,7 +118,9 @@ export function BookingFlow({ profile: p }: { profile: PublicSalonProfile }) {
     return () => { live = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step === "time", availKey, p.id]);
-  const resolving = step === "time" && !date && avail === null;
+  // Waiting for the week strip only matters when the first day may be full (then it jumps to the next free day).
+  // When that day's own times are already here, show them; the strip's dots fill in when the range lands.
+  const resolving = step === "time" && !date && avail === null && !(slots && slots.length);
   const noWeek = !date && !!avail && Object.keys(avail).length > 0 && days.every((d) => avail[iso(d)] === false);
 
   useEffect(() => {
@@ -444,7 +446,13 @@ export function BookingFlow({ profile: p }: { profile: PublicSalonProfile }) {
 
       <SectionHead title="Hansı saat?" />
       {slots === null || resolving ? (
-        <TimeGridSkeleton />
+        <div aria-busy="true">
+          <p role="status" className="mt-2 flex items-center gap-2 text-[13px] font-semibold text-muted">
+            <span aria-hidden className="inline-block h-3.5 w-3.5 animate-spin rounded-full border-2 border-line border-t-violet" />
+            {multi ? `${svcs.length} xidmət üçün uyğun vaxtlar yoxlanılır…` : "Boş vaxtlar yoxlanılır…"}
+          </p>
+          <TimeGridSkeleton />
+        </div>
       ) : slots.length === 0 ? (
         <p className="mt-4 text-[14px] text-muted">{noWeek ? "Yaxın 7 gündə boş vaxt yoxdur. Başqa tarix seçin." : "Bu gün üçün boş vaxt yoxdur. Başqa gün seçin."}</p>
       ) : groups.filter(([, l]) => l.length).map(([label, list]) => (
