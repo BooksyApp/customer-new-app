@@ -12,6 +12,7 @@ import { USE_MOCKS } from "@/lib/mocks";
 import { purgeSamples, act, azDate, cur, emptyCard, fanEmpty, fillBox, fillCards, morph, fmt, go, hide, hideSec, km, own, section, txt } from "./dom";
 import { giftTile } from "./account";
 import { messagingApi } from "@/lib/api-messaging";
+import { onlinePaymentsOn, PAY_OFF } from "@/lib/payments";
 import { createElement } from "react";
 import { ActiveFilters, FilterChips, mountInto } from "@/components/SearchFilters";
 import { DEFAULT_CITY, cityById, salonInCity } from "@/lib/cities";
@@ -749,7 +750,9 @@ export function liveAct(k: string, v: string, a: HTMLElement, ctx: Ctx): boolean
 export async function hydrateMe(ctx: Ctx) {
   if (!ctx.token) return;
   try {
-    const [books, ids, all, wal, sl] = await Promise.all([api.myBookings(ctx.token).catch(() => []), api.savedSalons(ctx.token), loadSalons(), api.myWallet(ctx.token).catch(() => null), api.savedLooks(ctx.token).catch(() => null)]);
+    const [books, ids, all, wal, sl, payOn] = await Promise.all([api.myBookings(ctx.token).catch(() => []), api.savedSalons(ctx.token), loadSalons(), api.myWallet(ctx.token).catch(() => null), api.savedLooks(ctx.token).catch(() => null), onlinePaymentsOn()]);
+    // online payments off: «Kart al» says so instead of opening a checkout that cannot run
+    const buyCta = payOn ? `<a class="btn btn-v s" href="/gift">Kart al</a>` : `<span class="btn btn-ol s" aria-disabled="true" style="opacity:.6;cursor:not-allowed">${esc(PAY_OFF)}</span>`;
     const gifts = (wal?.giftCards ?? []).filter((g) => (g.balance ?? 0) > 0);
     const slooks = (sl as { items?: Look[] } | null)?.items ?? [];
     const saved = ids.map(String).map((id) => all.find((s) => String(s.id) === id)).filter((s): s is PublicSalon => !!s);
@@ -773,8 +776,8 @@ export async function hydrateMe(ctx: Ctx) {
       r.querySelectorAll<HTMLElement>(".h-sec").forEach((h) => { const t = txt(h);
         if (/Saxladığım görünüşlər/.test(t)) { const a = h.querySelector("a"); const box = h.nextElementSibling as HTMLElement | null; h.querySelector(".be")?.remove();
           if (!slooks.length || !box) { hide(h); hide(box); } else { go(a, "/me/saved"); if (a) a.textContent = `Hamısı · ${slooks.length}`; const ims = Array.from(box.querySelectorAll<HTMLImageElement>("img")); ims.forEach((im, i) => { const l = slooks[i]; if (l) { im.src = l.photoUrl; go(im, "/me/saved"); } else im.remove(); }); } }
-        if (/^Hədiyyə kartlarım/.test(t)) { const a = h.querySelector("a"); go(a, "/gift"); if (a) a.textContent = "Kart al"; const box = h.nextElementSibling as HTMLElement | null;
-          if (box) { box.innerHTML = gifts.length ? gifts.map((g) => giftTile(150, g.businessName ?? "Salon", realCover(assetUrl((g as { salonCoverUrl?: string | null }).salonCoverUrl ?? null)), `${fmt(g.balance)} ${cur(g.currency)}`)).join("") : `<div class="card" style="grid-column:1/-1;padding:22px"><b>Hələ hədiyyə kartınız yoxdur</b><div class="sm t-m" style="margin:4px 0 12px">Sevdiyiniz salon üçün kart alın və ya sizə göndərilən kartı burada görün.</div><a class="btn btn-v s" href="/gift">Kart al</a></div>`; const note = box.nextElementSibling; if (note && /Balans və pul kisəsi/.test(txt(note)) && !gifts.length) hide(note); } }
+        if (/^Hədiyyə kartlarım/.test(t)) { const a = h.querySelector("a"); if (payOn) { go(a, "/gift"); if (a) a.textContent = "Kart al"; } else if (a) { a.textContent = "Kart al · tezliklə"; a.title = PAY_OFF; a.setAttribute("aria-disabled", "true"); a.style.cssText += ";opacity:.6;cursor:not-allowed"; } const box = h.nextElementSibling as HTMLElement | null;
+          if (box) { box.innerHTML = gifts.length ? gifts.map((g) => giftTile(150, g.businessName ?? "Salon", realCover(assetUrl((g as { salonCoverUrl?: string | null }).salonCoverUrl ?? null)), `${fmt(g.balance)} ${cur(g.currency)}`)).join("") : `<div class="card" style="grid-column:1/-1;padding:22px"><b>Hələ hədiyyə kartınız yoxdur</b><div class="sm t-m" style="margin:4px 0 12px">Sevdiyiniz salon üçün kart alın və ya sizə göndərilən kartı burada görün.</div>${buyCta}</div>`; const note = box.nextElementSibling; if (note && /Balans və pul kisəsi/.test(txt(note)) && !gifts.length) hide(note); } }
         if (/^Sadiqlik/.test(t)) { const a = h.querySelector("a"); if (a) a.textContent = ""; const box = h.nextElementSibling as HTMLElement | null; if (box) box.innerHTML = `<div class="card" style="padding:16px"><div class="sm t-m">Sadiqlik kartlarınız burada görünür.</div><div class="btn btn-ol s" style="margin-top:10px" role="button" tabindex="0" data-act="me:loyalty">Bax</div></div>`; }
         if (/^Sevimli salonlar/.test(t)) { const a = h.querySelector("a"); if (a) a.textContent = saved.length ? `Hamısı · ${saved.length}` : ""; const box = h.nextElementSibling as HTMLElement | null;
           if (box) { if (!saved.length) { hide(h); hide(box); } else { const cards = Array.from(box.querySelectorAll<HTMLElement>(":scope > .card")); cards.forEach((c, i) => { const s = saved[i]; if (!s) { c.remove(); return; } const k = toCard(s); const bb = c.querySelector("b"); if (bb) bb.textContent = s.name; const x = c.querySelector(".xs"); if (x) x.textContent = [k.rating ? `★ ${rate(k.rating)}` : "", k.open ? "Açıqdır" : "", k.price].filter(Boolean).join(" · "); const im = c.querySelector("img"); if (im) im.src = k.photos[0]; go(c, salonPath(s)); }); } } }

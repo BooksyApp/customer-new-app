@@ -15,6 +15,7 @@ import { act, cur, fmt, go, hide, txt } from "./dom";
 import { esc, ic } from "./h";
 import { giftTile } from "./account";
 import { apiFetch } from "../apiFetch";
+import { onlinePaymentsOn, PAY_OFF } from "@/lib/payments";
 
 export type MeCtx = { id: string; tok: string; name: string; router: { push: (h: string) => void; replace: (h: string) => void }; signOut: () => void };
 
@@ -160,7 +161,9 @@ async function payments(ctx: MeCtx, r: HTMLElement) {
     catch (x) { note(cardsBox, errText(x, "Əməliyyat alınmadı."), true); }
   });
   const add = r.querySelector<HTMLElement>('[data-w="addcard"]')!;
-  click(add, async () => { busy(add, true); try { const u = `${location.origin}/me/payments`; const s = await accountApi.startCardSetup(ctx.tok, `${u}?card_setup={CHECKOUT_SESSION_ID}`, u); location.href = s.url; } catch (x) { note(add, errText(x, "Kart əlavə etmə açılmadı."), true); busy(add, false); } });
+  // online payments off: saving a card (Stripe) is not offered yet
+  if (!(await onlinePaymentsOn())) { add.textContent = PAY_OFF; add.setAttribute("aria-disabled", "true"); add.removeAttribute("role"); add.removeAttribute("tabindex"); add.style.cssText += ";opacity:.6;cursor:not-allowed;pointer-events:none"; }
+  else click(add, async () => { busy(add, true); try { const u = `${location.origin}/me/payments`; const s = await accountApi.startCardSetup(ctx.tok, `${u}?card_setup={CHECKOUT_SESSION_ID}`, u); location.href = s.url; } catch (x) { note(add, errText(x, "Kart əlavə etmə açılmadı."), true); busy(add, false); } });
   await drawCards();
   const payRow = (p: Payment) => `<div class="row gap12" style="padding:14px 0"><div style="flex:1;min-width:0"><b class="ell" style="display:block">${esc(p.salonName)}</b><div class="xs t-m b7">${dShort(p.paidAt)} · ${esc(p.serviceName ?? "")}</div></div><div style="text-align:right"><b>${fmt(p.amount)} ${cur(p.currency ?? undefined)}</b><div class="xs t-m b7">${{ SALON: "Salonda ödənilib", CARD_DEPOSIT: "Kartla ödənilib", GIFT_CARD: "Hədiyyə kartı ilə", POINTS: "Xallarla" }[p.method] ?? ""}</div><div class="xs vt" role="button" tabindex="0" data-receipt="${esc(p.receiptUrl)}" style="cursor:pointer;margin-top:2px">Qəbz</div></div></div>`;
   let page = 0; const rows: string[] = [];

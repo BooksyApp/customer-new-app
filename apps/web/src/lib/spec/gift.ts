@@ -8,9 +8,10 @@ import { brandFallback } from "@/lib/brandFallback";
 import { cur, fmt, hide, own, txt } from "./dom";
 import { esc } from "./h";
 import { loadSalons, type Ctx } from "./live";
+import { onlinePaymentsOn, PAY_OFF, PAY_OFF_NOTE } from "@/lib/payments";
 
-type S = { salons: { s: PublicSalon; o: OnlineSales }[]; sel: number; amount: number; design: number; name: string; email: string; msg: string; err: string; busy: boolean };
-const st: S = { salons: [], sel: 0, amount: 0, design: 0, name: "", email: "", msg: "", err: "", busy: false };
+type S = { salons: { s: PublicSalon; o: OnlineSales }[]; sel: number; amount: number; design: number; name: string; email: string; msg: string; err: string; busy: boolean; pay: boolean };
+const st: S = { salons: [], sel: 0, amount: 0, design: 0, name: "", email: "", msg: "", err: "", busy: false, pay: false };
 const pic = (s: PublicSalon) => [realCover(s.coverImageUrl), ...(s.photos ?? []).map((p) => realCover(assetUrl(p)))].filter(Boolean) as string[];
 const NAMES = ["Salon", "Baxım", "Görünüş"];
 
@@ -61,6 +62,13 @@ function render(ctx: Ctx) {
     // totals + CTA
     r.querySelectorAll<HTMLElement>(".card .row.sp > b").forEach((b) => { if (/₼/.test(txt(b)) && b.previousElementSibling === null && !b.closest("[style*='radial']")) b.textContent = tot; });
     r.querySelectorAll<HTMLElement>(".card .row.sp").forEach((row) => { if (/^Cəmi/.test(txt(row))) { const t = row.querySelectorAll("b")[1]; if (t) t.textContent = tot; } });
+    if (!st.pay) {
+      // online payments off: say so up front and turn the CTA into a disabled notice (no checkout that fails)
+      if (main && !main.querySelector("[data-payoff]")) main.insertAdjacentHTML("afterbegin", `<div data-payoff role="status" class="card" style="grid-column:1/-1;padding:14px 18px;margin:0 0 16px;background:var(--vsoft);color:var(--vtext);font-weight:700">${esc(PAY_OFF)}. ${esc(PAY_OFF_NOTE)}</div>`);
+      r.querySelectorAll<HTMLElement>(".payn span").forEach((p) => { p.textContent = PAY_OFF_NOTE; });
+      r.querySelectorAll<HTMLElement>(".btn.btn-v.w").forEach((b) => { if (/Sifarişi salona göndər|Ödənişə keç|Hələ aktiv deyil/.test(txt(b))) { b.textContent = PAY_OFF; b.removeAttribute("data-act"); b.setAttribute("aria-disabled", "true"); b.removeAttribute("tabindex"); b.style.cssText += ";opacity:.55;cursor:not-allowed;box-shadow:none;pointer-events:none"; } });
+      continue;
+    }
     r.querySelectorAll<HTMLElement>(".payn span").forEach((p) => { p.textContent = "Kart təhlükəsiz ödəniş səhifəsində ödənilir. Ödənişdən sonra alıcıya e-poçtla gedir və yalnız bu salonda keçərlidir."; });
     r.querySelectorAll<HTMLElement>(".be").forEach((e) => hide(e));
     r.querySelectorAll<HTMLElement>(".btn.btn-v.w").forEach((b) => { if (/Sifarişi salona göndər/.test(txt(b))) { b.textContent = st.busy ? "Gözləyin…" : r.closest(".mob") || r.classList.contains("mob") || b.closest(".mw") ? `Ödənişə keç · ${tot}` : "Ödənişə keç"; b.setAttribute("data-act", "gpay"); b.setAttribute("role", "button"); b.setAttribute("tabindex", "0"); b.style.cursor = "pointer"; } });
@@ -70,6 +78,7 @@ function render(ctx: Ctx) {
 }
 
 export async function hydrateGift(ctx: Ctx) {
+  st.pay = await onlinePaymentsOn();
   const want = new URLSearchParams(location.search).get("salon");
   const all = await loadSalons().catch(() => [] as PublicSalon[]);
   const pool = all.filter((s) => !/^QA |TEST/i.test(s.name)).slice(0, 16);
@@ -92,6 +101,7 @@ export function giftAct(k: string, v: string, _a: HTMLElement, ctx: Ctx): boolea
   if (k === "gdesign") { st.design = Number(v); render(ctx); return true; }
   if (k === "gamt") { const o = st.salons[st.sel]?.o; st.amount = v === "custom" ? (o?.giftCards.max ? Math.min(100, o.giftCards.max) : 100) : Number(v); render(ctx); return true; }
   if (k !== "gpay") return false;
+  if (!st.pay) return true;
   const cur0 = st.salons[st.sel]; if (!cur0 || st.busy) return true;
   if (!ctx.token) { ctx.router.push(`/signin?next=${encodeURIComponent("/gift?salon=" + cur0.s.id)}`); return true; }
   const g = cur0.o.giftCards;
