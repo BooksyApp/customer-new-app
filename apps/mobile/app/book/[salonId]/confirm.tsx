@@ -14,6 +14,7 @@ import { AuthForm } from '@/components/AuthForm';
 import { Button, Photo, Ring } from '@/components/ui';
 import { BookNav, Steps, addMin, dateLabel, fill, fmtDur, fmtPrice } from '@/components/booking-ui';
 import { ApiError, basketSlots, bookingErrorText, clearSlotCache, createBooking, listBookings, slotUnits, type BasketSlot } from '@/lib/api-booking';
+import { noteBookingCreated } from '@/lib/rate';
 import { useBooking } from '@/lib/booking-state';
 import { getSession, onSession } from '@/lib/session';
 import { font } from '@/theme/tokens';
@@ -89,6 +90,7 @@ export default function Confirm() {
     try {
       clearSlotCache();
       const res = await createBooking(sess.token, { salonId, date: bk.date, time: bk.time, items, notes: note.trim() || undefined });
+      void noteBookingCreated();
       // PENDING = the salon still has to confirm. Read it from the response, else from the list right after.
       const isPending = (x?: string) => String(x ?? '').toUpperCase() === 'PENDING';
       let status = res.items?.some((i) => isPending(i.status)) ? 'PENDING' : String(res.items?.[0]?.status ?? res.status ?? '');

@@ -19,6 +19,7 @@ import { bookingEta, bookingStatusTag, groupVisits, listBookings, packageTitle, 
 import { getSession, isSessionReady, loadSession, onSession } from '@/lib/session';
 import { api, type Salon } from '@/lib/api';
 import { font } from '@/theme/tokens';
+import { noteVisits } from '@/lib/rate';
 
 type Tab = 'upcoming' | 'past';
 type Filter = 'all' | 'done' | 'cancelled';
@@ -43,7 +44,7 @@ export default function Bookings() {
   const load = () => {
     if (!sess?.token) return Promise.resolve();
     setFail(null);
-    return listBookings(sess.token).then(setRows).catch((e) => setFail(isOffline(e) ? 'offline' : 'error'));
+    return listBookings(sess.token).then((r) => { setRows(r); void noteVisits(r); }).catch((e) => setFail(isOffline(e) ? 'offline' : 'error'));
   };
   const pull = () => { setPulling(true); void load().finally(() => setPulling(false)); };
   useEffect(() => { setRows(null); void load(); }, [sess?.token]); // eslint-disable-line react-hooks/exhaustive-deps

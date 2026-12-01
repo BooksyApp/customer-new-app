@@ -1,4 +1,5 @@
 import { useDockInset } from '@/lib/dock';
+import { noteVisits } from '@/lib/rate';
 import React, { useCallback, useEffect, useState } from 'react';
 import { FlatList, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { Pressable } from '@/components/Pressable';
@@ -51,14 +52,14 @@ export default function Home() {
     api.stories(sess?.token).then(setStories), api.weeklyTopLook().then(setLook), api.trending(8).then(setTop), api.showcase(60).then(setShow),
     api.campaigns('discount', 8).then(setCamp), api.campaigns('sponsored', 6).then(setSpon), api.campaigns('ilk100', 12).then(setIlk), api.featuredReviews(6).then(setRevs),
     sess?.token ? api.recommendations(sess.token).then(setRec) : Promise.resolve(setRec([])),
-    sess?.token ? listBookings(sess.token).then(setBooks).catch(() => setBooks([])) : Promise.resolve(setBooks([])),
+    sess?.token ? listBookings(sess.token).then((r) => { setBooks(r); void noteVisits(r); }).catch(() => setBooks([])) : Promise.resolve(setBooks([])),
     sess?.token ? inboxUnread(sess.token).then((n) => setNavBadges({ notif: n })) : Promise.resolve(setNavBadges({ notif: 0 })),
   ]), [sess?.token]);
   useEffect(() => { loadAll(); }, [loadAll]);
   // Upcoming visit + inbox badge follow bookings made, cancelled or confirmed anywhere; a block/unblock reloads the content blocks.
   useLive(['bookings', 'notifications'], () => {
     const tk = getSession()?.token; if (!tk) return;
-    return Promise.allSettled([listBookings(tk).then(setBooks), inboxUnread(tk).then((n) => setNavBadges({ notif: n }))]);
+    return Promise.allSettled([listBookings(tk).then((r) => { setBooks(r); void noteVisits(r); }), inboxUnread(tk).then((n) => setNavBadges({ notif: n }))]);
   });
   useLive(['feed'], loadAll);
   const blocked = useBlocks().salons;

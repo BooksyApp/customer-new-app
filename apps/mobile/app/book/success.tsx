@@ -12,6 +12,7 @@ import { Button, Photo } from '@/components/ui';
 import { dayLong, fill, fmtPrice, monthName, parseIso } from '@/components/booking-ui';
 import { useBooking } from '@/lib/booking-state';
 import { usePushPerm } from '@/lib/push';
+import { afterBookingSuccess } from '@/lib/rate';
 import { useSession } from '@/components/acct';
 import { aura, font } from '@/theme/tokens';
 
@@ -41,7 +42,7 @@ export default function Success() {
   // Leave the whole booking flow (service list, time, confirm) in one step and land on the Bookings tab, so "back" cannot reopen the
   // finished flow. The selection is not reset here: the /book stack unmounts with it, and emptying it while the earlier steps are still
   // mounted made the time step redirect to the service list (build 46 bug). Bookings reloads itself through the 'bookings' invalidation.
-  const done = useCallback(() => { router.dismissTo('/(tabs)/bookings' as any); }, []);
+  const done = useCallback(() => { router.dismissTo('/(tabs)/bookings' as any); void afterBookingSuccess(); }, []);
   // Android back / iOS swipe on this screen do the same: never back into the time or confirm step of a booking that is already made.
   useEffect(() => { if (Platform.OS !== 'android') return; const sub = BackHandler.addEventListener('hardwareBackPress', () => { done(); return true; }); return () => sub.remove(); }, [done]);
   return (
