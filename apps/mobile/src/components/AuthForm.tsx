@@ -9,7 +9,8 @@ import { useI18n, type Lang } from '@/i18n';
 import { Wordmark } from './Wordmark';
 import { Icon } from './Icon';
 import { Button } from './ui';
-import { api, ApiError } from '@/lib/api';
+import { api, ApiError, isVerifyNeeded } from '@/lib/api';
+import { OtpCode, useCountdown } from './OtpCode';
 import { saveSession } from '@/lib/session';
 import { clearRef, getRef } from '@/lib/referral';
 import { font } from '@/theme/tokens';
@@ -45,6 +46,27 @@ const S: Record<string, L3> = {
   create: { az: 'Hesab yarat', en: 'Create account', ru: 'Создать аккаунт' },
   intro: { az: 'Rezerv etmək üçün hesab lazımdır. Salonlara qonaq kimi baxa bilərsiniz.', en: 'You need an account to book. You can browse salons as a guest.', ru: 'Для записи нужен аккаунт. Салоны можно смотреть и без него.' },
   s1: { az: 'Zəif', en: 'Weak', ru: 'Слабый' }, s2: { az: 'Orta', en: 'Okay', ru: 'Средний' }, s3: { az: 'Güclü', en: 'Strong', ru: 'Надёжный' },
+  // Email OTP (sign-up verification and password reset by code)
+  vTitle: { az: 'E-poçtunuzu təsdiqləyin', en: 'Confirm your email', ru: 'Подтвердите почту' },
+  vLead: { az: '{e} ünvanına 6 rəqəmli kod göndərdik. Kodu aşağıya daxil edin.', en: 'We sent a 6-digit code to {e}. Enter it below.', ru: 'Мы отправили 6-значный код на {e}. Введите его ниже.' },
+  vNeeded: { az: 'Daxil olmaq üçün əvvəlcə e-poçtunuzu təsdiqləyin.', en: 'Confirm your email to sign in.', ru: 'Чтобы войти, подтвердите почту.' },
+  vCta: { az: 'Təsdiqlə', en: 'Confirm', ru: 'Подтвердить' },
+  codeLbl: { az: '6 rəqəmli kod', en: '6-digit code', ru: '6-значный код' },
+  resend: { az: 'Kodu yenidən göndər', en: 'Send the code again', ru: 'Отправить код ещё раз' },
+  resendIn: { az: 'Yeni kodu {s} saniyədən sonra istəyə bilərsiniz', en: 'You can ask for a new code in {s} s', ru: 'Новый код можно запросить через {s} с' },
+  resent: { az: 'Yeni kod göndərildi.', en: 'A new code is on its way.', ru: 'Новый код отправлен.' },
+  spam: { az: 'Məktub gəlmədisə, spam qovluğunu yoxlayın.', en: 'No email? Check your spam folder.', ru: 'Нет письма? Проверьте папку «Спам».' },
+  chEmail: { az: 'E-poçtu dəyiş', en: 'Change email', ru: 'Изменить почту' },
+  cWrong: { az: 'Kod səhvdir. {n} cəhd qaldı.', en: 'Wrong code. {n} attempts left.', ru: 'Неверный код. Осталось попыток: {n}.' },
+  cExpired: { az: 'Kodun vaxtı bitib. Yeni kod istəyin.', en: 'The code has expired. Ask for a new one.', ru: 'Срок действия кода истёк. Запросите новый.' },
+  cLocked: { az: 'Çox səhv cəhd oldu. Yeni kod istəyin.', en: 'Too many wrong attempts. Ask for a new one.', ru: 'Слишком много неверных попыток. Запросите новый код.' },
+  cShort: { az: '6 rəqəmli kodu daxil edin.', en: 'Enter the 6-digit code.', ru: 'Введите 6-значный код.' },
+  sendCode: { az: 'Kod göndər', en: 'Send code', ru: 'Отправить код' },
+  fLead: { az: 'E-poçtunuzu yazın, şifrəni yeniləmək üçün kod göndərək.', en: 'Enter your email and we will send a code to reset your password.', ru: 'Укажите почту — пришлём код для сброса пароля.' },
+  rTitle: { az: 'Yeni şifrə təyin edin', en: 'Set a new password', ru: 'Задайте новый пароль' },
+  rLead: { az: '{e} ünvanına göndərdiyimiz kodu və yeni şifrəni daxil edin.', en: 'Enter the code we sent to {e} and your new password.', ru: 'Введите код, отправленный на {e}, и новый пароль.' },
+  newPw: { az: 'Yeni şifrə', en: 'New password', ru: 'Новый пароль' },
+  rCta: { az: 'Şifrəni yenilə', en: 'Update password', ru: 'Обновить пароль' },
   showPw: { az: 'Şifrəni göstər', en: 'Show password', ru: 'Показать пароль' }, hidePw: { az: 'Şifrəni gizlət', en: 'Hide password', ru: 'Скрыть пароль' },
 };
 const ph = (l: Lang, k: string) => S[k]?.[l] ?? k;
@@ -87,8 +109,14 @@ function Check({ on, onPress, children, error }: { on: boolean; onPress: () => v
 }
 
 /** `onAuthed` / `onGuest` keep the user inside a flow (booking) instead of routing away. Without them it returns to `?next=` (same-app paths only), else back. */
+type Mode = 'signin' | 'signup' | 'forgot' | 'verify' | 'reset';
 export function AuthForm({ mode: initialMode, intro, onAuthed, onGuest, variant = 'page' }: { mode: 'signin' | 'signup' | 'forgot'; intro?: string; onAuthed?: () => void; onGuest?: () => void; variant?: 'page' | 'sheet' }) {
-  const [mode, setMode] = useState(initialMode);
+  const [mode, setMode] = useState<Mode>(initialMode);
+  // Email OTP: which form sent us to the code screen, the code, and when "send again" opens.
+  const [from, setFrom] = useState<'signup' | 'signin'>('signup');
+  const [code, setCode] = useState(''); const [codeErr, setCodeErr] = useState<string | null>(null);
+  const [resendAt, setResendAt] = useState(0); const wait = useCountdown(resendAt);
+  const otp = mode === 'verify' || mode === 'reset';
   const { t } = useTheme(); const { t: tr, lang } = useI18n(); const ins = useSafeAreaInsets(); const sp = useLocalSearchParams<{ next?: string }>();
   const s = (k: string) => ph(lang, k);
   const [v, setV] = useState({ first: '', last: '', email: '', pw: '', phone: '', ref: '' });
@@ -107,7 +135,8 @@ export function AuthForm({ mode: initialMode, intro, onAuthed, onGuest, variant 
   // Client rules mirror RegisterRequest/AuthService: email required+valid, password 8-128, names <=100, phone <=40 (we need 6-12 digits to be a plausible number), consent required in the app.
   const errs: Record<string, string> = {};
   if (!v.email.trim()) errs.email = s('eEmpty'); else if (!EMAIL.test(v.email.trim())) errs.email = s('eBad');
-  if (mode !== 'forgot') { if (signup ? v.pw.length < 8 : !v.pw) errs.pw = s('pShort'); else if (v.pw.length > 128) errs.pw = s('pLong'); }
+  if (mode === 'reset') { if (v.pw.length < 8) errs.pw = s('pShort'); else if (v.pw.length > 128) errs.pw = s('pLong'); }
+  else if (mode !== 'forgot' && mode !== 'verify') { if (signup ? v.pw.length < 8 : !v.pw) errs.pw = s('pShort'); else if (v.pw.length > 128) errs.pw = s('pLong'); }
   if (signup) {
     if (v.first.length > 100) errs.first = s('nLong'); if (v.last.length > 100) errs.last = s('nLong');
     if (v.phone.trim() && (digits.length < 6 || digits.length > 12)) errs.phone = s('phBad');
@@ -120,21 +149,62 @@ export function AuthForm({ mode: initialMode, intro, onAuthed, onGuest, variant 
     const n = safeNext(sp.next);
     if (n) router.replace(n as any); else if (router.canGoBack()) router.dismissAll(); else router.replace('/');
   };
+  const toCode = (m: 'verify' | 'reset', after: number, origin?: 'signup' | 'signin') => {
+    if (origin) setFrom(origin);
+    setCode(''); setCodeErr(null); setBanner(null); setMsg(null); setResendAt(Date.now() + after * 1000); setMode(m);
+    if (m === 'reset') { setV((p) => ({ ...p, pw: '' })); setTouched({}); }
+  };
+  const codeError = (e: unknown) => {
+    if (!(e instanceof ApiError) || e.status === 0 || e.status >= 500) { setBanner({ text: s('net') }); return; }
+    const c = e.code; const left = (e.data as any)?.attemptsLeft;
+    if (c === 'OTP_INVALID') setCodeErr(s('cWrong').replace('{n}', String(left ?? '')));
+    else if (c === 'OTP_EXPIRED') setCodeErr(s('cExpired'));
+    else if (c === 'OTP_TOO_MANY_ATTEMPTS') setCodeErr(s('cLocked'));
+    else if (c === 'OTP_RESEND_COOLDOWN') setResendAt(Date.now() + Number((e.data as any)?.retryAfterSeconds ?? 60) * 1000);
+    else setBanner({ text: tr('error') });
+  };
+  const resend = async () => {
+    if (busy || wait > 0) return;
+    setBusy(true); setCodeErr(null); setMsg(null);
+    try {
+      const after = mode === 'reset' ? await api.forgotCode(v.email.trim()) : await api.resendCode(v.email.trim());
+      setCode(''); setResendAt(Date.now() + after * 1000); setMsg(s('resent'));
+    } catch (e) { codeError(e); } finally { setBusy(false); }
+  };
+  const confirm = async (c = code) => {
+    if (busy) return;
+    setTouched((p) => ({ ...p, pw: true })); setBanner(null); setMsg(null);
+    if (c.length !== 6) { setCodeErr(s('cShort')); return; }
+    if (mode === 'reset' && errs.pw) { pwR.current?.focus(); return; }
+    setBusy(true); setCodeErr(null);
+    try {
+      const email = v.email.trim();
+      let r;
+      if (mode === 'reset') { await api.resetWithCode(email, c, v.pw); r = await api.login(email, v.pw); }
+      else { r = await api.verifyEmail(email, c); if (from === 'signup') clearRef(); }
+      await saveSession({ token: r.token, refresh: r.refreshToken, name: r.fullName, email: r.email });
+      done();
+    } catch (e) { codeError(e); } finally { setBusy(false); }
+  };
   const submit = async () => {
+    if (otp) return confirm();
     if (busy) return;
     setTouched({ _all: true, email: true, pw: true, phone: true, first: true, last: true, terms: true }); setBanner(null); setMsg(null);
     if (Object.keys(errs).length) { if (errs.first || errs.last) lastR.current?.focus(); else if (errs.email) emailR.current?.focus(); else if (errs.phone) phoneR.current?.focus(); else if (errs.pw) pwR.current?.focus(); return; }
     setBusy(true); setSrv({});
     try {
-      if (mode === 'forgot') { await api.forgot(v.email.trim()); setMsg(tr('linkSent')); }
+      if (mode === 'forgot') { const after = await api.forgotCode(v.email.trim()); toCode('reset', after); }
       else {
         const r = mode === 'signin' ? await api.login(v.email.trim(), v.pw)
           : await api.register({ email: v.email.trim(), password: v.pw, firstName: v.first.trim() || undefined, lastName: v.last.trim() || undefined, phone: digits ? `${dial}${digits}` : undefined, marketingOptIn: mkt, referralCode: v.ref.trim() || undefined });
+        if (isVerifyNeeded(r)) { toCode('verify', r.resendAfterSeconds, 'signup'); return; }
         if (signup) clearRef();
         await saveSession({ token: r.token, refresh: r.refreshToken, name: r.fullName, email: r.email });
         done();
       }
     } catch (e) {
+      if (mode === 'forgot' && e instanceof ApiError && e.code === 'OTP_RESEND_COOLDOWN') { toCode('reset', Number((e.data as any)?.retryAfterSeconds ?? 60)); return; }
+      if (mode === 'signin' && e instanceof ApiError && e.code === 'EMAIL_NOT_VERIFIED') { toCode('verify', Number((e.data as any)?.resendAfterSeconds ?? 60), 'signin'); setMsg(s('vNeeded')); return; }
       if (mode === 'signin') setBanner(!(e instanceof ApiError) || e.status === 0 ? { text: s('net'), retry: true } : e.status === 401 ? { text: s('badLogin') } : e.status === 429 ? { text: s('tooMany') } : { text: s('loginFail') });
       else if (!(e instanceof ApiError) || e.status === 0 || e.status >= 500) setBanner({ text: s('net'), retry: true });
       else if (e.status === 409) setSrv({ email: s('taken') });
@@ -146,12 +216,33 @@ export function AuthForm({ mode: initialMode, intro, onAuthed, onGuest, variant 
     } finally { setBusy(false); }
   };
 
-  const title = mode === 'signin' ? tr('signIn') : signup ? tr('signUp') : tr('forgot');
-  const cta = mode === 'forgot' ? tr('sendLink') : signup ? s('create') : tr('signIn');
+  const title = mode === 'signin' ? tr('signIn') : signup ? tr('signUp') : mode === 'verify' ? s('vTitle') : mode === 'reset' ? s('rTitle') : tr('forgot');
+  const cta = mode === 'forgot' ? s('sendCode') : signup ? s('create') : mode === 'verify' ? s('vCta') : mode === 'reset' ? s('rCta') : tr('signIn');
   const sc = strength(v.pw); const scCol = sc >= 3 ? t.ok : sc === 2 ? t.star : t.gink;
   const link = (path: string, label: string) => <Text onPress={() => Linking.openURL(`${WEB}${path}`).catch(() => {})} accessibilityRole="link" style={{ color: t.vtext, fontFamily: font.b, textDecorationLine: 'underline' }}>{label}</Text>;
 
-  const body = (
+  const codeBody = otp && (
+    <View style={{ gap: 14 }}>
+      <Text style={{ fontFamily: font.s, fontSize: 14.5, lineHeight: 20, color: t.muted }}>{s(mode === 'reset' ? 'rLead' : 'vLead').replace('{e}', v.email.trim())}</Text>
+      <OtpCode value={code} onChange={(x) => { setCode(x); if (codeErr) setCodeErr(null); }} onComplete={mode === 'verify' ? (x) => confirm(x) : undefined} error={!!codeErr} label={s('codeLbl')} />
+      {codeErr ? <Text accessibilityRole="alert" style={{ fontFamily: font.s, fontSize: 12.5, lineHeight: 17, color: t.gink, paddingHorizontal: 4 }}>{codeErr}</Text> : null}
+      {mode === 'reset' && (
+        <Field icon="lock" value={v.pw} onChange={set('pw')} placeholder={s('newPw')} secure show={show} onToggle={() => setShow((x) => !x)} eyeLabels={[s('showPw'), s('hidePw')]} error={show_('pw')} onBlur={blur('pw')} inputRef={pwR} last onNext={() => confirm()}
+          props={{ autoCapitalize: 'none', autoComplete: 'new-password', textContentType: 'newPassword', passwordRules: 'minlength: 8; maxlength: 128;' }} />
+      )}
+      {banner && <View accessibilityRole="alert" style={{ padding: 12, borderRadius: 14, backgroundColor: t.gsoft }}><Text style={{ fontFamily: font.s, fontSize: 13.5, lineHeight: 19, color: t.gink }}>{banner.text}</Text></View>}
+      {msg && <Text style={{ fontFamily: font.s, fontSize: 13, color: t.ok }}>{msg}</Text>}
+      <Button label={busy ? '…' : cta} onPress={() => confirm()} disabled={busy} />
+      <Text onPress={wait > 0 ? undefined : resend} accessibilityRole="button" accessibilityState={{ disabled: wait > 0 }}
+        style={{ fontFamily: wait > 0 ? font.s : font.b, fontSize: 14, color: wait > 0 ? t.muted : t.vtext, textAlign: 'center', paddingVertical: 6 }}>
+        {wait > 0 ? s('resendIn').replace('{s}', String(wait)) : s('resend')}</Text>
+      <Text style={{ fontFamily: font.s, fontSize: 12.5, color: t.muted, textAlign: 'center' }}>{s('spam')}</Text>
+      <Text onPress={() => { setMsg(null); setBanner(null); setCodeErr(null); setMode(mode === 'reset' ? 'forgot' : from); }} accessibilityRole="button"
+        style={{ fontFamily: font.b, fontSize: 14, color: t.vtext, textAlign: 'center', paddingVertical: 6 }}>{s('chEmail')}</Text>
+    </View>
+  );
+
+  const body = otp ? codeBody : (
     <View style={{ gap: 14 }}>
       {signup && (
         <View style={{ flexDirection: 'row', gap: 10 }}>
@@ -203,7 +294,7 @@ export function AuthForm({ mode: initialMode, intro, onAuthed, onGuest, variant 
     </View>
   );
 
-  const switchLink = mode !== 'forgot' && (
+  const switchLink = (mode === 'signin' || mode === 'signup') && (
     <Text onPress={() => (variant === 'sheet' || onAuthed ? setMode(mode === 'signin' ? 'signup' : 'signin') : router.replace({ pathname: mode === 'signin' ? '/auth/signup' : '/auth', params: sp.next ? { next: sp.next } : {} } as any))}
       accessibilityRole="button" style={{ fontFamily: font.s, fontSize: 14, color: t.muted, textAlign: 'center', paddingVertical: 6 }}>
       {mode === 'signin' ? tr('noAccount') : tr('haveAccount')} <Text style={{ color: t.vtext, fontFamily: font.b }}>{mode === 'signin' ? tr('signUp') : tr('signIn')}</Text></Text>
@@ -214,7 +305,8 @@ export function AuthForm({ mode: initialMode, intro, onAuthed, onGuest, variant 
   if (variant === 'sheet') {
     return (
       <View style={{ gap: 12 }}>
-        {intro ? <Text style={{ fontFamily: font.s, fontSize: 14.5, lineHeight: 20, color: t.muted }}>{intro}</Text> : null}
+        {intro && !otp ? <Text style={{ fontFamily: font.s, fontSize: 14.5, lineHeight: 20, color: t.muted }}>{intro}</Text> : null}
+        {otp ? <Text style={{ fontFamily: font.x, fontSize: 20, color: t.ink }}>{title}</Text> : null}
         {body}{forgotLink}{switchLink}
       </View>
     );
@@ -224,7 +316,7 @@ export function AuthForm({ mode: initialMode, intro, onAuthed, onGuest, variant 
       <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={{ padding: 16, paddingTop: ins.top + 32, paddingBottom: ins.bottom + 40, gap: 14 }}>
         <Wordmark height={30} color={t.dark ? '#f5f2fa' : undefined} />
         <Text style={{ fontFamily: font.x, fontSize: 28, letterSpacing: -0.8, color: t.ink, marginTop: 20 }}>{title}</Text>
-        {intro || signup ? <Text style={{ fontFamily: font.s, fontSize: 14.5, lineHeight: 20, color: t.muted }}>{intro ?? s('intro')}</Text> : null}
+        {!otp && (intro || signup || mode === 'forgot') ? <Text style={{ fontFamily: font.s, fontSize: 14.5, lineHeight: 20, color: t.muted }}>{mode === 'forgot' ? s('fLead') : intro ?? s('intro')}</Text> : null}
         {body}{forgotLink}{switchLink}
         <Text onPress={() => (onGuest ? onGuest() : router.dismissAll())} accessibilityRole="button" style={{ fontFamily: font.s, fontSize: 14, color: t.muted, textAlign: 'center', marginTop: 4 }}>{tr('continueGuest')}</Text>
       </ScrollView>

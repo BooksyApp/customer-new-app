@@ -252,14 +252,16 @@ export async function request<T>(
 
   if (!res.ok) {
     let message = `Request failed (${res.status})`;
+    let data: unknown = null;
     try {
       const payload = await res.json();
+      data = payload;
       // The API answers RFC 7807 problem details; the human sentence is `detail`.
       message = payload?.detail || payload?.message || payload?.error || message;
     } catch {
       // A non-JSON error body is still an error; keep the status message.
     }
-    throw new ApiError(message, res.status);
+    throw new ApiError(message, res.status, data);
   }
   // 204 has no body: calling .json() on it throws, which is how the app used to report a
   // successful delete as a failure.
@@ -724,6 +726,14 @@ export type CustomerBooking = {
 };
 
 export type AuthResponse = { token: string; fullName: string; email: string; refreshToken?: string };
+/** Sign-up answered "prove the address first" (email OTP): no session yet, a six-digit code is in the inbox. */
+export type VerifyNeeded = { verify: true; email: string; resendAfterSeconds: number };
+export const isVerifyNeeded = (r: AuthResponse | VerifyNeeded): r is VerifyNeeded => (r as VerifyNeeded).verify === true;
+function signupResult(raw: unknown, email: string): AuthResponse | VerifyNeeded {
+  const r = (raw ?? {}) as Record<string, unknown>;
+  if (r.verificationRequired === true) return { verify: true, email: str(r.email) ?? email, resendAfterSeconds: num(r.resendAfterSeconds) ?? 60 };
+  return normalizeAuth(raw, email);
+}
 
 /**
  * The auth endpoints answer with `accessToken` and a flat name, not `token`.
@@ -1393,7 +1403,19 @@ export const api = {
       referralCode: payload.referralCode || undefined,
       // The form says "by continuing you agree": the server writes down what, which wording, when.
       consent: { acceptTerms: true, termsVersion: TERMS_VERSION, source: "web_signup" },
-    }).then((raw) => normalizeAuth(raw, payload.email)),
+    }).then((raw) => signupResult(raw, payload.email)),
+
+  /** Email OTP: the sign-up code → session. 400 OTP_INVALID (attemptsLeft) / OTP_EXPIRED, 429 OTP_TOO_MANY_ATTEMPTS. */
+  verifyEmail: (email: string, code: string) =>
+    request<unknown>("/api/public/auth/email/verify", "POST", { email, code, app: APP_AUDIENCE.WEB_CUSTOMER }).then((raw) => normalizeAuth(raw, email)),
+  /** Another sign-up code; 429 OTP_RESEND_COOLDOWN carries retryAfterSeconds. Returns the wait before the next one. */
+  resendEmailCode: (email: string) =>
+    request<{ resendAfterSeconds?: number }>("/api/public/auth/email/resend", "POST", { email }).then((r) => num(r?.resendAfterSeconds) ?? 60),
+  /** Password reset by a six-digit code (the emailed link keeps working through resetPassword). */
+  forgotPasswordCode: (email: string) =>
+    request<{ resendAfterSeconds?: number }>("/api/public/auth/password/forgot", "POST", { email, method: "code" }).then((r) => num(r?.resendAfterSeconds) ?? 60),
+  resetPasswordWithCode: (email: string, code: string, newPassword: string) =>
+    request<unknown>("/api/public/auth/password/reset-code", "POST", { email, code, newPassword }),
 
   /**
    * A salon owner signing up.
@@ -1415,7 +1437,7 @@ export const api = {
     request<unknown>("/api/public/auth/register", "POST", {
       ...payload,
       role: "BUSINESS_OWNER",
-    }).then((raw) => normalizeAuth(raw, payload.email)),
+    }).then((raw) => signupResult(raw, payload.email)),
 
   login: (payload: { email: string; password: string }) =>
     request<unknown>("/api/public/auth/login", "POST", {

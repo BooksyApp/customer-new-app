@@ -9,9 +9,18 @@ export type Id = string;
 export class ApiError extends Error {
   constructor(
     message: string,
-    readonly status: number
+    readonly status: number,
+    /** The parsed error body (ProblemDetail: detail, code, and extras such as retryAfterSeconds). */
+    readonly data: unknown = null
   ) {
     super(message);
+  }
+  /** Machine code from the body: `code`, else a code-like `detail` (e.g. EMAIL_NOT_VERIFIED). */
+  get code(): string | null {
+    const d = this.data as any;
+    if (!d || typeof d !== "object") return null;
+    if (typeof d.code === "string" && d.code) return d.code;
+    return typeof d.detail === "string" && /^[A-Z][A-Z0-9_]+$/.test(d.detail) ? d.detail : null;
   }
 }
 
@@ -88,7 +97,7 @@ export function createApi({ baseUrl, getSession, renewSession, platform }: ApiOp
     }
     if (!res.ok) {
       const msg = (data && typeof data === "object" && (str((data as any).message) || str((data as any).error))) || `HTTP ${res.status}`;
-      throw new ApiError(msg as string, res.status);
+      throw new ApiError(msg as string, res.status, data);
     }
     return data as T;
   }

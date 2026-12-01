@@ -3,7 +3,7 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 
-import { api, ApiError, wrongAccount } from "@/lib/api";
+import { api, ApiError, isVerifyNeeded, wrongAccount, type AuthResponse } from "@/lib/api";
 import { accountApi } from "@/lib/api-account";
 import { safeNext } from "@/lib/safe-next";
 import { useSession } from "@/lib/session";
@@ -12,6 +12,7 @@ import d16 from "@/spec-html/W16.desktop.html";
 import m16 from "@/spec-html/W16.mobile.html";
 import d17 from "@/spec-html/W17.desktop.html";
 import m17 from "@/spec-html/W17.mobile.html";
+import { EmailCodeForm } from "./EmailCodeForm";
 import { SpecPage } from "./SpecPage";
 
 const own = (el: Element) => (el.textContent ?? "").trim();
@@ -28,22 +29,36 @@ export function AuthForm() {
   const [v, setV] = useState({ email: sp.get("email") ?? "", pw: "", first: "", last: "", phone: "", ref: (sp.get("ref") ?? "").toUpperCase().slice(0, 40) });
   const [err, setErr] = useState(""), [busy, setBusy] = useState(false), [show, setShow] = useState(false);
   const next = safeNext(sp.get("next"), "/");
+  // Email OTP: the code step after sign-up, or after signing in to an unverified account.
+  const [verify, setVerify] = useState<{ from: "in" | "up"; resendAfter: number; notice?: string } | null>(null);
+
+  /** Signed in: the sign-up's name/phone go onto the profile (sent after the session exists). */
+  const finish = async (r: AuthResponse, fromSignup: boolean) => {
+    let fullName = r.fullName;
+    if (fromSignup && (v.first.trim() || v.last.trim() || v.phone.trim())) { const prof = await accountApi.updateProfile(r.token, { firstName: v.first.trim() || undefined, lastName: v.last.trim() || undefined, phone: v.phone.trim() || undefined }).catch(() => undefined); fullName = prof?.fullName || [v.first.trim(), v.last.trim()].filter(Boolean).join(" ") || fullName; }
+    signIn({ ...r, fullName });
+    router.replace(next);
+  };
 
   const submit = async () => {
     if (busy) return;
     setBusy(true); setErr("");
     try {
       const r = mode === "in" ? await api.login({ email: v.email.trim(), password: v.pw }) : await api.register({ email: v.email.trim(), password: v.pw, referralCode: v.ref.trim() || undefined });
-      let fullName = r.fullName;
-      if (mode === "up" && (v.first.trim() || v.last.trim() || v.phone.trim())) { const prof = await accountApi.updateProfile(r.token, { firstName: v.first.trim() || undefined, lastName: v.last.trim() || undefined, phone: v.phone.trim() || undefined }).catch(() => undefined); fullName = prof?.fullName || [v.first.trim(), v.last.trim()].filter(Boolean).join(" ") || fullName; }
-      signIn({ ...r, fullName });
-      router.replace(next);
+      if (isVerifyNeeded(r)) { setVerify({ from: "up", resendAfter: r.resendAfterSeconds }); return; }
+      await finish(r, mode === "up");
     } catch (x) {
+      if (x instanceof ApiError && x.code === "EMAIL_NOT_VERIFIED") {
+        const d = (x.data ?? {}) as { resendAfterSeconds?: number };
+        setVerify({ from: "in", resendAfter: d.resendAfterSeconds ?? 60, notice: "Daxil olmaq üçün əvvəlcə e-poçtunuzu təsdiqləyin." });
+        return;
+      }
       setErr(wrongAccount(x) ? "Bu e-poçt biznes hesabıdır. Müştəri hesabı ilə daxil olun." : x instanceof ApiError && [400, 401, 403].includes(x.status) ? "E-poçt və ya şifrə yanlışdır." : x instanceof ApiError && x.message ? x.message : "Alınmadı, yenidən cəhd edin.");
     } finally { setBusy(false); }
   };
 
   useEffect(() => {
+    if (verify) return;
     const keys = mode === "in" ? ["email", "pw"] : ["first", "last", "email", "pw", "phone"] as const;
     for (const r of Array.from(document.querySelectorAll<HTMLElement>(`[data-spec="${mode === "in" ? "W16" : "W17"}"]`))) {
       r.querySelectorAll<HTMLElement>("label.fld").forEach((l, i) => {
@@ -77,6 +92,7 @@ export function AuthForm() {
     }
   });
   useEffect(() => {
+    if (verify) return;
     const click = (e: Event) => {
       const el = (e.target as Element | null)?.closest<HTMLElement>("[data-act]"); if (!el) return;
       const a = el.dataset.act;
@@ -87,5 +103,9 @@ export function AuthForm() {
     document.addEventListener("click", click); document.addEventListener("input", input); document.addEventListener("keydown", key);
     return () => { document.removeEventListener("click", click); document.removeEventListener("input", input); document.removeEventListener("keydown", key); };
   });
+  if (verify) {
+    return <EmailCodeForm email={v.email.trim()} mode="verify" resendAfter={verify.resendAfter} notice={verify.notice}
+      onDone={(r) => finish(r, verify.from === "up")} onChangeEmail={() => { setVerify(null); setMode(verify.from); }} />;
+  }
   return mode === "in" ? <SpecPage plain key="in" id="W16" desktop={d16} mobile={m16} /> : <SpecPage plain key="up" id="W17" desktop={d17} mobile={m17} />;
 }

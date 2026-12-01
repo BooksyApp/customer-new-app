@@ -71,12 +71,25 @@ function auth(raw: any, email: string): AuthResult {
   return { token, fullName: full, email: str(raw?.email) ?? email, refreshToken: str(raw?.refreshToken) ?? undefined };
 }
 
+/** Sign-up answered "prove the address first": no tokens yet, a six-digit code is in the inbox. */
+export type VerifyNeeded = { verify: true; email: string; resendAfterSeconds: number };
+const signupResult = (raw: any, email: string): AuthResult | VerifyNeeded =>
+  raw?.verificationRequired === true ? { verify: true, email: str(raw.email) ?? email, resendAfterSeconds: num(raw.resendAfterSeconds) ?? 60 } : auth(raw, email);
+export const isVerifyNeeded = (r: AuthResult | VerifyNeeded): r is VerifyNeeded => (r as VerifyNeeded).verify === true;
+
 export const api = {
   login: (email: string, password: string) => request('/api/public/auth/login', 'POST', { emailOrPhone: email, password, app: CLIENT_AUDIENCE }).then((r) => auth(r, email)),
   /** /register/customer takes firstName/lastName/phone (all optional for a customer), consent and role is forced to CUSTOMER server-side. Password 8-128. */
   register: (b: { email: string; password: string; firstName?: string; lastName?: string; phone?: string; marketingOptIn?: boolean; referralCode?: string }) =>
     request('/api/public/auth/register/customer', 'POST', { email: b.email, password: b.password, role: 'CUSTOMER', ...(b.firstName ? { firstName: b.firstName } : {}), ...(b.lastName ? { lastName: b.lastName } : {}), ...(b.phone ? { phone: b.phone } : {}), ...(b.referralCode ? { referralCode: b.referralCode } : {}),
-      consent: { acceptTerms: true, termsVersion: 'app', marketingOptIn: b.marketingOptIn === true, source: 'app_signup' } }).then((r) => auth(r, b.email)),
+      consent: { acceptTerms: true, termsVersion: 'app', marketingOptIn: b.marketingOptIn === true, source: 'app_signup' } }).then((r) => signupResult(r, b.email)),
+  /** Email OTP: the sign-up code → tokens. Errors: 400 OTP_INVALID (attemptsLeft) / OTP_EXPIRED, 429 OTP_TOO_MANY_ATTEMPTS. */
+  verifyEmail: (email: string, code: string) => request('/api/public/auth/email/verify', 'POST', { email, code, app: CLIENT_AUDIENCE }).then((r) => auth(r, email)),
+  /** Another sign-up code. 429 OTP_RESEND_COOLDOWN carries retryAfterSeconds. */
+  resendCode: (email: string) => request<any>('/api/public/auth/email/resend', 'POST', { email }).then((r) => num(r?.resendAfterSeconds) ?? 60),
+  /** Password reset by code (the link still works from the website). */
+  forgotCode: (email: string) => request<any>('/api/public/auth/password/forgot', 'POST', { email, method: 'code' }).then((r) => num(r?.resendAfterSeconds) ?? 60),
+  resetWithCode: (email: string, code: string, newPassword: string) => request('/api/public/auth/password/reset-code', 'POST', { email, code, newPassword }),
   forgot: (email: string) => request('/api/public/auth/password/forgot', 'POST', { email }),
   showcase: (limit = 8) => request<unknown[]>(`/api/public/salons/showcase?limit=${limit}`).then(salons).catch(() => [] as Salon[]),
   campaigns: (kind: string, limit = 8) => request<unknown[]>(`/api/public/salons/campaigns?kind=${kind}&limit=${limit}`).then(salons).catch(() => [] as Salon[]),
