@@ -19,6 +19,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${base}/legal/terms`, priority: 0.1 },
     { url: `${base}/legal/privacy`, priority: 0.1 },
     { url: `${base}/legal/cookies`, priority: 0.1 },
+    { url: `${base}/delete-account`, priority: 0.1 },
     ...salons.map((salon) => ({
       url: `${base}${salonPath(salon)}`,
       changeFrequency: "weekly" as const,

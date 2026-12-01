@@ -27,13 +27,13 @@ const TEXT: Record<string, string> = {
   // footer + me + bookings
   "Salon tap": "/search", "Görünüşlər": "/feed", "Rezervlərim": "/bookings", "Hədiyyə kartları": "/gift", "Hədiyyə kartlarım": "/me/gift-cards", "Kart al": "/gift", "Kömək mərkəzi": "/help", "Dəstəyə yaz": "/help", "Dəstək": "/me/support", "Mesajlar": "/me/messages",
   "Saxlanılanlar": "/me/saved", "Sevimli salonlar": "/me/saved", "Hamısı · 5": "/me/saved", "Yenidən yazıl": "/search", "Foto ilə rəy": "/bookings", "Rezerv et": "/search", "Salon aç": "/for-business", "Qeydiyyat": "/for-business",
-  "Gecikirəm": "/bookings/current", "Vaxtı dəyiş": "/bookings/current", "Ləğv et": "/bookings/current", "Təqvim": "/bookings", "Biznes girişi": "/for-business", "Salonunu əlavə et": "/for-business", "Salon əlavə et": "/for-business", "Şərtlər": "/legal/terms", "Məxfilik": "/legal/privacy", "Cookie-lər": "/legal/cookies", "← Kəşfə qayıt": "/", "Yenidən yoxla": "/",
+  "Gecikirəm": "/bookings/current", "Vaxtı dəyiş": "/bookings/current", "Ləğv et": "/bookings/current", "Təqvim": "/bookings", "Biznes girişi": "/for-business", "Salonunu əlavə et": "/for-business", "Salon əlavə et": "/for-business", "Şərtlər": "/legal/terms", "Məxfilik": "/legal/privacy", "Cookie-lər": "/legal/cookies", "Hesabın silinməsi": "/delete-account", "← Kəşfə qayıt": "/", "Yenidən yoxla": "/",
 };
 /** W23 accordion contents at 390 (the desktop footer's columns). */
 const ACC: Record<string, [string, string][]> = {
   "Müştərilər üçün": [["Salon tap", "/search"], ["Görünüşlər", "/feed"], ["Rezervlərim", "/bookings"], ["Hədiyyə kartları", "/gift"], ["Kömək mərkəzi", "/help"], ["Dəstəyə yaz", "/help"]],
   "Biznes üçün": [["Biznes üçün səhifəsi", "/for-business"], ["Salon əlavə et", "/for-business"], ["Salon panelinə giriş", "hub"]],
-  "Hüquqi": [["Şərtlər", "/legal/terms"], ["Məxfilik", "/legal/privacy"], ["Cookie-lər", "/legal/cookies"]],
+  "Hüquqi": [["Şərtlər", "/legal/terms"], ["Məxfilik", "/legal/privacy"], ["Cookie-lər", "/legal/cookies"], ["Hesabın silinməsi", "/delete-account"]],
 };
 const num = (v: number) => v.toFixed(1).replace(".", ",");
 const own = (e: Element) => Array.from(e.childNodes).filter((n) => n.nodeType === 3).map((n) => n.textContent).join("").trim();

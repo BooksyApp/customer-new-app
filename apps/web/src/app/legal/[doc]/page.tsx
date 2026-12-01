@@ -43,7 +43,7 @@ export default async function LegalPage({ params }: { params: Promise<{ doc: str
       </article>
       <p className="mt-10 border-t border-line pt-6 text-[14px] text-muted">
         {email && <>{t("questions")} <a href={`mailto:${email}`} className="font-bold text-ink">{email}</a>. </>}
-        <Link href="/legal/terms" className="font-bold text-ink">{t("terms")}</Link> · <Link href="/legal/privacy" className="font-bold text-ink">{t("privacy")}</Link> · <Link href="/legal/cookies" className="font-bold text-ink">{t("cookies")}</Link>
+        <Link href="/legal/terms" className="font-bold text-ink">{t("terms")}</Link> · <Link href="/legal/privacy" className="font-bold text-ink">{t("privacy")}</Link> · <Link href="/legal/cookies" className="font-bold text-ink">{t("cookies")}</Link> · <Link href="/delete-account" className="font-bold text-ink">{({ az: "Hesabın silinməsi", ru: "Удаление аккаунта" } as Record<string, string>)[locale] ?? "Account deletion"}</Link>
       </p>
     </div>
   );
