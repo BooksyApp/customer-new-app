@@ -6,6 +6,7 @@ import { router } from 'expo-router';
 import { useTheme } from '@/theme/ThemeContext';
 import { Icon } from './Icon';
 import { font } from '@/theme/tokens';
+import { formatServicePrice, formatTotal } from '@booqi/shared/price';
 
 /** Artifact .circ back button: 40px round, 44px touch area. */
 export function BackCircle({ onPress, label = 'Back' }: { onPress?: () => void; label?: string }) {
@@ -61,13 +62,16 @@ export function fmtDur(min: number) {
   const h = Math.floor(min / 60); const m = min % 60;
   return [h ? `${h} saat` : '', m ? `${m} dəq` : ''].filter(Boolean).join(' ') || '0 dəq';
 }
-/** `35 ₼`; for a "from" price (`priceType` FROM, or a total that includes one) `35 ₼-dan`. */
-export const fmtPrice = (n: number | null | undefined, priceType?: string | boolean | null, priceMax?: number | null) => {
-  if (n == null) return '';
-  if (priceType === 'RANGE' && priceMax != null && priceMax > n) return `${Math.round(n)}–${Math.round(priceMax)} ₼`;
-  return `${Math.round(n)} ₼${priceType === 'FROM' || priceType === 'RANGE' || priceType === true ? '-dan' : ''}`;
-};
-/** Does a list of services contain a price that is not exact (a total over it reads "…-dan")? */
+/**
+ * A service / booking price as the customer reads it: `35 ₼`, `Pulsuz`, `35 ₼-dan` (FROM), `30–50 ₼` (RANGE). Passing `true` as
+ * the type means "a total that includes a from-price". For a total over several lines use `fmtTotal`.
+ */
+export const fmtPrice = (n: number | null | undefined, priceType?: string | boolean | null, priceMax?: number | null, lang?: string, currency?: string | null) =>
+  formatServicePrice({ price: n, priceType: priceType === true ? 'FROM' : priceType === false ? null : priceType, priceMax, currency }, lang);
+/** Total of price lines (`from: true` = a FROM line without a type): `80 ₼` when exact, else an estimate `80 ₼-dan` / `80–120 ₼`. */
+export const fmtTotal = (xs: { price: number | null | undefined; priceType?: string | null; priceMax?: number | null; from?: boolean }[], lang?: string, currency?: string | null) =>
+  formatTotal(xs.map((x) => ({ price: x.price, priceType: x.priceType ?? (x.from ? 'FROM' : null), priceMax: x.priceMax })), lang, currency);
+/** Does a list of services contain a price that is not exact (a total over it is an estimate)? */
 export const isInexact = (xs: { priceType?: string | null }[]) => xs.some((x) => x.priceType === 'FROM' || x.priceType === 'RANGE');
 
 /** Replaces {key} placeholders in an i18n string. */

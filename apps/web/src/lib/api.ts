@@ -4,6 +4,7 @@ import { TERMS_VERSION } from "./legal";
 import { clientMarket } from "./market";
 import { renewSession } from "./sessionStore";
 import { ApiError, num, str } from "@booqi/shared/api/core";
+import { formatTotal } from "@booqi/shared/price";
 import { APP_AUDIENCE } from "@booqi/shared/api/audience";
 import { apiFetch } from "./apiFetch";
 import { soonText, onFeatureDisabled } from "./features";
@@ -155,7 +156,7 @@ export type PayLinkView = {
 };
 
 /** UI2-WEBA-044: an extra a customer can add to a service. Price in the salon's currency. */
-export type SalonAddon = { id: Id; name: string; description?: string | null; price: number; duration: number };
+export type SalonAddon = { id: Id; name: string; description?: string | null; price: number; /** FIXED | FROM; add-ons have no top. */ priceType?: string | null; duration: number };
 /** UI2-WEBA-045: what a salon sells at the counter (no online purchase). */
 export type SalonMembershipPlan = {
   id: Id; name: string; description?: string | null; price: number; billingPeriodMonths: number;
@@ -708,6 +709,9 @@ export type CustomerBooking = {
   endAt: string;
   status: string;
   price: number | null;
+  /** FIXED once the visit is paid (the price is final); FROM / RANGE before. Missing = FIXED. */
+  priceType?: string | null;
+  priceMax?: number | null;
   priceAfterDiscount: number | null;
   paymentStatus: string | null;
   coverImageUrl: string | null;
@@ -973,6 +977,8 @@ function normalizeBooking(raw: unknown): CustomerBooking | null {
     endAt,
     status: str(r?.status) ?? "BOOKED",
     price: num(r?.price),
+    priceType: str(r?.priceType),
+    priceMax: num(r?.priceMax),
     priceAfterDiscount: num(r?.priceAfterDiscount),
     paymentStatus: str(r?.paymentStatus),
     coverImageUrl: assetUrl(str(r?.coverImageUrl)),
@@ -1013,6 +1019,12 @@ export type SavedSalon = {
  * joined, the money added up. The rows stay on `visitItems` for the detail page and for
  * cancelling the whole visit.
  */
+/** priceType / priceMax of a visit made of several rows: FROM when any row is open, RANGE when every variable row has a top. */
+function visitPriceKind(rows: CustomerBooking[]): { priceType: string; priceMax: number | null } {
+  const t = formatTotal(rows.map((r) => ({ price: r.priceAfterDiscount ?? r.price, priceType: r.priceType, priceMax: r.priceMax })));
+  return { priceType: t.kind, priceMax: t.kind === "RANGE" ? t.max : null };
+}
+
 export function mergeVisits(rows: CustomerBooking[]): CustomerBooking[] {
   const byVisit = new Map<string, CustomerBooking[]>();
   for (const b of rows) if (b.visitId) byVisit.set(b.visitId, [...(byVisit.get(b.visitId) ?? []), b]);
@@ -1056,6 +1068,7 @@ export function mergeVisits(rows: CustomerBooking[]): CustomerBooking[] {
       // Some service of a visit that goes ahead was cancelled by the salon.
       updatedBySalon: open.length > 0 && items.some((i) => i.status === "CANCELLED" && i.cancelledBy === "SALON"),
       price: sum((i) => i.price),
+      ...visitPriceKind(basis),
       priceAfterDiscount: basis.some((i) => i.priceAfterDiscount != null) ? sum((i) => i.priceAfterDiscount ?? i.price) : basis[0].priceAfterDiscount,
       prepaidAmount: sum((i) => i.prepaidAmount),
       depositAmount: sum((i) => i.depositAmount),

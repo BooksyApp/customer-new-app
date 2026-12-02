@@ -12,7 +12,7 @@ import { BottomSheet } from '@/components/BottomSheet';
 import { Icon } from '@/components/Icon';
 import { AuthForm } from '@/components/AuthForm';
 import { Button, Photo, Ring } from '@/components/ui';
-import { BookNav, Steps, addMin, dateLabel, fill, fmtDur, fmtPrice } from '@/components/booking-ui';
+import { BookNav, Steps, addMin, dateLabel, fill, fmtDur, fmtPrice, fmtTotal } from '@/components/booking-ui';
 import { ApiError, basketSlots, bookingErrorText, clearSlotCache, createBooking, listBookings, slotUnits, type BasketSlot } from '@/lib/api-booking';
 import { noteBookingCreated } from '@/lib/rate';
 import { useBooking } from '@/lib/booking-state';
@@ -29,7 +29,7 @@ const FORM_LEGAL = 'Davam etməklə İstifadə şərtləri və Məxfilik siyasə
 const FORM_LEGAL_BAR = 'Rezerv etməklə İstifadə şərtləri və Məxfilik siyasəti ilə razılaşırsınız.';
 export default function Confirm() {
   const { salonId = '' } = useLocalSearchParams<{ salonId: string }>();
-  const { t } = useTheme(); const { t: tr } = useI18n(); const ins = useSafeAreaInsets();
+  const { t } = useTheme(); const { t: tr, lang } = useI18n(); const ins = useSafeAreaInsets();
   const bk = useBooking();
   const [sess, setSess] = useState(getSession());
   const [note, setNote] = useState('');
@@ -57,6 +57,8 @@ export default function Confirm() {
   const units = slotUnits(bk.salon, bk.services, slot, bk.staffByService, start);
   const price = units.reduce((a, u) => a + (u.price ?? 0), 0);
   const anyFrom = units.some((u) => u.from);
+  const cur = bk.salon?.currency;
+  const totalTxt = fmtTotal(units, lang, cur).text;
   const cancelH = bk.salon?.cancellationWindowHours ?? 0;
   const answerOf = (sid: string, q: string) => bk.answers[sid]?.[q] ?? '';
   const setAnswer = (sid: string, q: string, v: string) => {
@@ -148,7 +150,7 @@ export default function Confirm() {
                     <Text numberOfLines={2} style={{ fontFamily: font.b, fontSize: 14.5, color: t.ink }}>{u.title}</Text>
                     {!u.combo && u.steps[0] ? <Text numberOfLines={1} style={{ fontFamily: font.s, fontSize: 12.5, color: t.muted, marginTop: 1 }}>{[u.steps[0].staff ?? tr('bkAnyStaff'), u.steps[0].from ? (u.steps[0].to ? `${u.steps[0].from}–${u.steps[0].to}` : u.steps[0].from) : null].filter(Boolean).join(' · ')}</Text> : null}
                   </View>
-                  <Text style={{ fontFamily: font.s, fontSize: 14, color: t.ink, flexShrink: 0 }}>{fmtPrice(u.price, u.priceType ?? u.from, u.priceMax)}</Text>
+                  <Text style={{ fontFamily: font.s, fontSize: 14, color: t.ink, flexShrink: 0 }}>{fmtPrice(u.price, u.priceType ?? u.from, u.priceMax, lang, cur)}</Text>
                 </View>
                 {u.combo && u.steps.map((x, i) => (
                   <Text key={i} numberOfLines={2} style={{ fontFamily: font.s, fontSize: 12.5, color: t.muted, marginTop: 2, paddingLeft: 10 }}>{[x.name, x.staff, x.from ? (x.to ? `${x.from}–${x.to}` : x.from) : null].filter(Boolean).join(' · ')}</Text>
@@ -157,7 +159,7 @@ export default function Confirm() {
             ))}
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', borderTopWidth: 1, borderTopColor: t.line, marginTop: 6, paddingTop: 10, paddingBottom: 6 }}>
               <Text style={{ fontFamily: font.b, fontSize: 18, color: t.ink }}>{tr('bkTotal')}</Text>
-              <Text style={{ fontFamily: font.b, fontSize: 18, color: t.ink }}>{fmtPrice(price, anyFrom)}</Text>
+              <Text style={{ fontFamily: font.b, fontSize: 18, color: t.ink }}>{totalTxt}</Text>
             </View>
           </View>
           {slot?.reordered ? <Text style={{ fontFamily: font.s, fontSize: 12.5, lineHeight: 17, color: t.muted, paddingHorizontal: 18, paddingTop: 6 }}>Xidmətlərin ardıcıllığı boş vaxta görə dəyişdirildi</Text> : null}
@@ -204,7 +206,7 @@ export default function Confirm() {
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, borderRadius: 20, backgroundColor: '#f6f2ff' }}>
               <Ring uri={null} name={crew[0] ?? bk.salon?.name ?? ''} size={52} />
               <View style={{ flex: 1, minWidth: 0 }}>
-                <Text style={{ fontFamily: font.b, fontSize: 14, color: t.ink }}>{`${bk.services.map((x) => x.name).join(' + ')} · ${fmtPrice(price, anyFrom)}`}</Text>
+                <Text style={{ fontFamily: font.b, fontSize: 14, color: t.ink }}>{`${bk.services.map((x) => x.name).join(' + ')} · ${totalTxt}`}</Text>
                 <Text style={{ fontFamily: font.s, fontSize: 12, lineHeight: 17, color: t.muted }}>{`${crewText || tr('bkAnyStaff')} · ${bk.date ? dateLabel(bk.date) : ''}, ${start}`}</Text>
               </View>
               <View style={{ position: 'absolute', top: -11, right: 12, height: 24, paddingHorizontal: 10, borderRadius: 999, backgroundColor: '#1f9d5c', flexDirection: 'row', alignItems: 'center', gap: 4 }}>
@@ -229,7 +231,7 @@ export default function Confirm() {
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, borderRadius: 16, backgroundColor: t.surface, marginTop: 16 }}>
               <Ring uri={null} name={crew[0] ?? bk.salon?.name ?? ''} size={52} />
               <View style={{ flex: 1, minWidth: 0 }}>
-                <Text style={{ fontFamily: font.b, fontSize: 14, color: t.ink }}>{`${bk.services.map((x) => x.name).join(' + ')} · ${fmtPrice(price, anyFrom)}`}</Text>
+                <Text style={{ fontFamily: font.b, fontSize: 14, color: t.ink }}>{`${bk.services.map((x) => x.name).join(' + ')} · ${totalTxt}`}</Text>
                 <Text style={{ fontFamily: font.s, fontSize: 12, lineHeight: 17, color: t.muted }}>{`${crewText || tr('bkAnyStaff')} · ${bk.date ? dateLabel(bk.date) : ''}`}</Text>
               </View>
               <View style={{ position: 'absolute', top: -11, right: 12, height: 24, paddingHorizontal: 10, borderRadius: 999, backgroundColor: '#1f9d5c', flexDirection: 'row', alignItems: 'center', gap: 4 }}>

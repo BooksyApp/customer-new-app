@@ -7,15 +7,17 @@ import { font } from '@/theme/tokens';
 import { Icon } from '@/components/Icon';
 import { Photo } from '@/components/ui';
 import { km, money, PROOF_MIN } from '@/lib/format';
+import { fmtPrice } from '@/components/booking-ui';
+import { useI18n } from '@/i18n';
 import type { SearchSalon } from '@/lib/api-search';
 
 /** Artifact F04 result card: 3 real photos (2fr + 1fr grid), rating, weekly bookings. No free-time chips. */
 export const SearchResultCard = memo(function SearchResultCard({ s, distanceKm, liked, onToggleLike, onPress }: {
   s: SearchSalon; distanceKm?: number; liked: boolean; onToggleLike: (id: string) => void; onPress: (id: string) => void;
 }) {
-  const { t } = useTheme();
+  const { t } = useTheme(); const { lang } = useI18n();
   const photos = [0, 1, 2].map((i) => s.photos[i] ?? (i === 0 ? s.coverImageUrl : null));
-  const price = s.matchedService ? money(s.matchedService.price, s.currency) : s.minPrice != null ? money(s.minPrice, s.currency) : null;
+  const price = s.matchedService ? money(s.matchedService.price, s.currency) : s.minPrice != null ? fmtPrice(s.minPrice, 'FROM', null, lang, s.currency) : null;
   const meta =[s.city, distanceKm != null ? km(distanceKm) : null, s.matchedService?.name ?? null].filter(Boolean).join(' · ');
   return (
     <View style={{ backgroundColor: t.surface, borderRadius: 26, marginBottom: 14, boxShadow: t.dark ? undefined : '0 14px 30px -20px rgba(29,23,48,.45)' } as any}>

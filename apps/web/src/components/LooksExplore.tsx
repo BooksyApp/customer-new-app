@@ -7,6 +7,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { api, type Look, type StoryRing } from "@/lib/api";
 import { salonLooks } from "@/lib/api-looks";
 import { realCover } from "@/lib/format";
+import { formatServicePrice } from "@booqi/shared/price";
 import { useSession } from "@/lib/session";
 import { lookBookUrl } from "@/lib/spec/live";
 import "@/styles/looks-explore.css";
@@ -29,7 +30,7 @@ const ago = (iso: string | null) => { if (!iso) return ""; const h = Math.floor(
 const lookTitle = (l: Look) => l.title?.trim() || l.serviceName || l.salonName;
 const lookCaption = (l: Look) => l.title?.trim() || l.serviceName || "";
 const salonHref = (l: Look) => `/salon/${l.salonSlug || l.salonId}`;
-const priceLine = (l: Look) => (l.priceFrom != null ? `${l.priceFrom} ${!l.currency || l.currency === "AZN" ? "₼" : l.currency}-dan` : "");
+const priceLine = (l: Look) => (l.priceFrom != null ? formatServicePrice({ price: l.priceFrom, priceType: "FROM", currency: l.currency }, "az") : "");
 
 function usePhone() {
   const [m, setM] = useState(false);

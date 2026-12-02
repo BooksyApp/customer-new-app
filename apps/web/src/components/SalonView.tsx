@@ -9,7 +9,7 @@ import { messagingApi } from "@/lib/api-messaging";
 import { TOKEN_KEY } from "@/lib/sessionStore";
 import { api, assetUrl, type BusinessHoursItem, type PublicSalonProfile, type PublicService, type StaffWorkPhoto } from "@/lib/api";
 import { openStatus } from "@/lib/api-discovery";
-import { fmtPrice } from "@/lib/booking-pricing";
+import { fmtPrice, fmtTotal } from "@/lib/booking-pricing";
 import { PROOF_MIN, realCover } from "@/lib/format";
 import { Block, CircleBtn, Cta, Pill, Ring, SectionHead } from "./blocks";
 import { Icon } from "./Icon";
@@ -58,9 +58,8 @@ export function SalonView({ profile: p, portfolio, hours }: { profile: PublicSal
     return next;
   });
   const sumMin = chosen.reduce((a, s) => a + (s.durationMinutes ?? 0), 0);
-  const sumPrice = chosen.reduce((a, s) => a + (s.price ?? 0), 0);
-  const anyFrom = chosen.some((s) => s.priceFrom || s.priceType === "FROM" || s.priceType === "RANGE");
-  const totalPrice = fmtPrice(sumPrice, cur, null, null, anyFrom);
+  // A total over FROM / RANGE lines is an estimate: `80 ₼-dan`, or a range sum when every variable line has a top.
+  const totalPrice = fmtTotal(chosen.map((s) => ({ price: s.price, priceType: s.priceType ?? (s.priceFrom ? "FROM" : null), priceMax: s.priceMax })), cur).text;
   const [cat, setCat] = useState<string>("");
   const [slots, setSlots] = useState<string[] | null>(null);
   const [gallery, setGallery] = useState(false);

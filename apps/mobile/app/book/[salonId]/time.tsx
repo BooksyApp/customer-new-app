@@ -9,7 +9,7 @@ import { useTheme } from '@/theme/ThemeContext';
 import { useI18n } from '@/i18n';
 import { Icon } from '@/components/Icon';
 import { Button, Ring } from '@/components/ui';
-import { BookNav, Steps, dateLabel, dayLong, dayShort, fmtDur, fmtPrice, isoDate, monthName, parseIso } from '@/components/booking-ui';
+import { BookNav, Steps, dateLabel, dayLong, dayShort, fmtDur, fmtTotal, isoDate, monthName, parseIso } from '@/components/booking-ui';
 import { basketDay, basketSlotsRange, basketIssueCodes, cachedDay, prefetchSlots, salonProfile, slotUnits, type BasketSlot, type BookService, type BookStaff } from '@/lib/api-booking';
 import { useBooking } from '@/lib/booking-state';
 import { font } from '@/theme/tokens';
@@ -20,7 +20,7 @@ const group = (time: string) => { const h = Number(time.slice(0, 2)); return h <
 
 /** F20: month view for a date outside the six-day strip. Past days are closed. */
 function CalendarSheet({ open, value, onPick, onClose }: { open: boolean; value: string; onPick: (iso: string) => void; onClose: () => void }) {
-  const { t } = useTheme(); const { t: tr } = useI18n(); const ins = useSafeAreaInsets();
+  const { t } = useTheme(); const { t: tr, lang } = useI18n(); const ins = useSafeAreaInsets();
   const today = useMemo(() => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; }, []);
   const [month, setMonth] = useState(() => parseIso(value));
   const [sel, setSel] = useState(value);
@@ -71,7 +71,7 @@ function CalendarSheet({ open, value, onPick, onClose }: { open: boolean; value:
 /** F07: master per service, day and time. */
 export default function TimeStep() {
   const { salonId = '', serviceIds } = useLocalSearchParams<{ salonId: string; serviceIds?: string }>();
-  const { t } = useTheme(); const { t: tr } = useI18n(); const ins = useSafeAreaInsets();
+  const { t } = useTheme(); const { t: tr, lang } = useI18n(); const ins = useSafeAreaInsets();
   const bk = useBooking();
   // The salon page hands its picked services over as ?serviceIds=a,b; load the profile here and seed the basket, so the list is never shown again.
   const [ready, setReady] = useState(!serviceIds);
@@ -151,8 +151,7 @@ export default function TimeStep() {
   // Masters of the chosen chain (the picked ones, or the ones the slot assigned for "any").
   // Price of the chosen chain: the slot's items (a combo's steps grouped), their own price, else master override / list price.
   const chosenUnits = slotUnits(bk.salon, bk.services, chosen, bk.staffByService);
-  const chosenTotal = chosenUnits.reduce((a, u) => a + (u.price ?? 0), 0);
-  const chosenFrom = chosenUnits.some((u) => u.from);
+  const chosenTotal = fmtTotal(chosenUnits, lang, bk.salon?.currency).text;
   // Why a basket has no times at all (combo without steps, too many steps, online booking off).
   const codes = basketIssueCodes(salonId, items);
   const issueText = codes.includes('COMBO_NO_STEPS') ? 'Bu dəstin xidmətləri tapılmadı. Salonla əlaqə saxlayın.'
@@ -276,7 +275,7 @@ export default function TimeStep() {
       <View style={{ position: 'absolute', left: 12, right: 12, bottom: ins.bottom + 12, height: 70, borderRadius: 24, backgroundColor: t.surface, borderWidth: 1, borderColor: t.line, flexDirection: 'row', alignItems: 'center', paddingLeft: 16, paddingRight: 8, gap: 12 }}>
         <View style={{ flex: 1 }}>
           <Text numberOfLines={1} style={{ fontFamily: font.b, fontSize: 15, color: t.ink }}>{chosen ? `${dateLabel(date)}, ${chosen.startTime}` : dateLabel(date)}</Text>
-          <Text numberOfLines={1} style={{ fontFamily: font.s, fontSize: 12.5, color: t.muted, marginTop: 2 }}>{chosen ? fmtPrice(chosenTotal, chosenFrom) : tr('bkPickTime')}</Text>
+          <Text numberOfLines={1} style={{ fontFamily: font.s, fontSize: 12.5, color: t.muted, marginTop: 2 }}>{chosen ? chosenTotal : tr('bkPickTime')}</Text>
         </View>
         <Button label={tr('bkContinue')} disabled={!chosen} onPress={() => router.push(`/book/${salonId}/confirm` as any)} style={{ height: 52, paddingHorizontal: 20 }} />
       </View>

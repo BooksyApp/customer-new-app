@@ -31,7 +31,7 @@ const CONFETTI = [
 /** F10: booking confirmed. */
 export default function Success() {
   const { status = '', from = '', salon = '', date = '', time = '', staff = '', total = '', services = '', lines = '' } = useLocalSearchParams<{ status?: string; from?: string; salon: string; date: string; time: string; staff: string; total: string; services: string; lines?: string }>();
-  const { t } = useTheme(); const { t: tr } = useI18n(); const ins = useSafeAreaInsets();
+  const { t } = useTheme(); const { t: tr, lang } = useI18n(); const ins = useSafeAreaInsets();
   const bk = useBooking(); const push = usePushPerm(useSession()?.email);
   const when = useMemo(() => { if (!date) return ''; const d = parseIso(date); return `${dayLong(date)}, ${d.getDate()} ${monthName(d)}`; }, [date]);
 
@@ -65,7 +65,7 @@ export default function Success() {
             <Photo uri={bk.salon?.coverUrl} name={salon} w={92} style={{ width: 48, height: 48, borderRadius: 24, flexShrink: 0 }} />
             <View style={{ flex: 1, minWidth: 0 }}>
               <Text numberOfLines={2} style={{ fontFamily: font.b, fontSize: 15, color: t.ink }}>{salon}</Text>
-              <Text numberOfLines={2} style={{ fontFamily: font.s, fontSize: 12.5, color: t.muted, marginTop: 2 }}>{rows.length ? `${fmtPrice(Number(total), from === '1')}, ${tr('bkPayAtSalonShort')}` : `${services} · ${fmtPrice(Number(total), from === '1')}, ${tr('bkPayAtSalonShort')}`}</Text>
+              <Text numberOfLines={2} style={{ fontFamily: font.s, fontSize: 12.5, color: t.muted, marginTop: 2 }}>{rows.length ? `${fmtPrice(Number(total), from === '1', null, lang)}, ${tr('bkPayAtSalonShort')}` : `${services} · ${fmtPrice(Number(total), from === '1', null, lang)}, ${tr('bkPayAtSalonShort')}`}</Text>
             </View>
           </View>
           {rows.length > 0 && (
