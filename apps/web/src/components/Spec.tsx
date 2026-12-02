@@ -19,7 +19,7 @@ export const SPEC_PAGES = /^\/(search|me(\/(profile|payments|gift-cards|loyalty|
 /** Every /me page shares one shell (app/me/layout.tsx), so the desktop header is the global one on all of them, not each frame's own copy. */
 const ME_ALL = /^\/me(\/|$)/;
 const FOCUSED = /^\/(booking\/|signin|forgot-password)/;
-const FOCUSED_M = /^\/(booking\/|signin|forgot-password|salon\/)/;
+const FOCUSED_M = /^\/(booking\/|signin|forgot-password|salon\/|business$)/;
 
 /** hd() of the spec: wordmark, pill nav, bell + chat + avatar menu (or more-menu + "Daxil ol"). Desktop only (.dsk). */
 export function DesktopHeader() {

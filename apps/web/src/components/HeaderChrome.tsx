@@ -134,7 +134,7 @@ export function MobileRight() {
 }
 
 /** Full-screen flows with their own top controls (salon hero, booking steps, search bar, sign-in): no floating bell there. */
-const NO_FLOAT = /^\/(salon|booking|search|signin|signup|forgot-password|reset-password|unsubscribe|delete-account|me\/messages\/thread)(\/|$)/;
+const NO_FLOAT = /^\/(salon|booking|search|signin|signup|forgot-password|reset-password|unsubscribe|delete-account|business|me\/messages\/thread)(\/|$)/;
 const shown = (el: Element | null) => !!el && (el as HTMLElement).getBoundingClientRect().width > 0;
 /**
  * Where the phone bell goes on a page without a visible .mhd: px from the right edge, or null for none.

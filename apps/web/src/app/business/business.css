@@ -1,0 +1,40 @@
+/* /business — salon-owner landing. Tokens come from spec.css (:root / .dk); only the hero gradient is local. */
+.bz { --bz-deep: #1d1730; --bz-grad: radial-gradient(70% 60% at 85% 10%, rgba(232, 62, 99, .55) 0%, transparent 60%), radial-gradient(80% 70% at 0% 100%, rgba(111, 82, 237, .9) 0%, transparent 65%), linear-gradient(160deg, #2a1d63 0%, #4a2fb8 55%, #8a3a9e 100%); }
+.bz-hero { background: var(--bz-grad); color: #fff; position: relative; overflow: hidden; }
+.bz-hero::after { content: ""; position: absolute; inset: auto 0 0 0; height: 64px; background: linear-gradient(transparent, rgba(0, 0, 0, .12)); pointer-events: none; }
+.bz-hero a:focus-visible, .bz-hero button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+.bz-grad-text { background: linear-gradient(90deg, #ffd1dc, #ffc2cf 40%, #e0d6ff); -webkit-background-clip: text; background-clip: text; color: transparent; }
+
+/* Phone mockup: a real screenshot in a thin dark bezel. */
+.bz-phone { position: relative; border-radius: 38px; padding: 7px; background: #0e0b17; box-shadow: 0 30px 60px -20px rgba(14, 8, 40, .65), 0 0 0 1px rgba(255, 255, 255, .08) inset; }
+.bz-phone img { display: block; width: 100%; height: auto; border-radius: 31px; }
+.bz-phone::before { content: ""; position: absolute; top: 15px; left: 50%; width: 30%; height: 18px; transform: translateX(-50%); border-radius: 12px; background: #0e0b17; z-index: 1; }
+.bz-stage { position: relative; }
+.bz-stage .bz-back { position: absolute; width: 74%; right: 0; top: 9%; transform: rotate(6deg); opacity: .96; }
+.bz-stage .bz-front { position: relative; width: 74%; transform: rotate(-3deg); }
+.bz-toast { position: absolute; z-index: 2; left: -4%; bottom: 16%; background: #fff; color: #1d1730; border-radius: 16px; padding: 10px 12px; box-shadow: 0 18px 36px -14px rgba(14, 8, 40, .55); display: flex; gap: 10px; align-items: center; max-width: 230px; }
+@media (prefers-reduced-motion: no-preference) {
+  .bz-front { animation: bz-rise .7s cubic-bezier(.2, .8, .2, 1) both; }
+  .bz-back { animation: bz-rise .7s .08s cubic-bezier(.2, .8, .2, 1) both; }
+  .bz-toast { animation: bz-pop .5s .55s cubic-bezier(.3, 1.4, .5, 1) both; }
+  .bz-sticky { transition: transform .25s ease, opacity .25s ease; }
+}
+@keyframes bz-rise { from { opacity: 0; translate: 0 24px; } to { opacity: 1; translate: 0 0; } }
+@keyframes bz-pop { from { opacity: 0; scale: .85; } to { opacity: 1; scale: 1; } }
+
+/* Primary CTA: white on the gradient, violet on the canvas. */
+.bz-btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; height: 56px; padding: 0 28px; border-radius: 999px; font-weight: 800; font-size: 17px; white-space: nowrap; }
+.bz-btn-w { background: #fff; color: #3a22a8; box-shadow: 0 14px 30px -12px rgba(14, 8, 40, .6); }
+.bz-btn-v { background: var(--violet); color: #fff; box-shadow: var(--cta); }
+.bz-btn-ghost { background: rgba(255, 255, 255, .14); color: #fff; border: 1px solid rgba(255, 255, 255, .35); }
+.bz-btn:active { transform: scale(.98); }
+
+.bz-sticky { position: fixed; left: 12px; right: 12px; bottom: max(12px, env(safe-area-inset-bottom)); z-index: 40; }
+.bz-sticky[data-on="false"] { transform: translateY(140%); opacity: 0; pointer-events: none; }
+
+.bz-faq summary { list-style: none; cursor: pointer; }
+.bz-faq summary::-webkit-details-marker { display: none; }
+.bz-faq details[open] .bz-chev { transform: rotate(180deg); }
+.bz-shots { scroll-snap-type: x mandatory; scrollbar-width: none; }
+.bz-shots::-webkit-scrollbar { display: none; }
+.bz-shots > * { scroll-snap-align: center; }
