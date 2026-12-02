@@ -8,16 +8,16 @@ import { Empty, HSec, Page, SignedOut, Title, useLoad, useSession } from '@/comp
 import { useTheme } from '@/theme/ThemeContext';
 import { useI18n } from '@/i18n';
 import { cardShadow, font, ringColors } from '@/theme/tokens';
+import { FlagGate } from '@/components/Soon';
 import * as A from '@/lib/api-account';
 import { fill } from '@/components/booking-ui';
 import { money } from '@/lib/format';
 
 /** F43 Sadiqlik: a stamp pass per salon card (real visits), then points per salon. */
-export default function Loyalty() {
+function LoyaltyScreen() {
   const { t } = useTheme(); const { t: tr } = useI18n(); const s = useSession();
-  const cards = useLoad(A.loyaltyCards); const w = useLoad(A.wallet); const feat = A.useFeatures();
+  const cards = useLoad(A.loyaltyCards); const w = useLoad(A.wallet);
   if (!s) return <SignedOut title={tr('acLoyTitle')} />;
-  if (feat?.flag('loyalty_cards') === false) return <Page title={tr('acLoyTitle')}><Empty icon="crown" title={tr('acSoonBadge')} text={tr('acSoonFeat')} /></Page>;
   const pts = (w.d?.points ?? []).filter((p) => p.points > 0);
   const list = cards.d ?? [];
   const empty = !cards.loading && !w.loading && list.length === 0 && pts.length === 0;
@@ -65,3 +65,5 @@ export default function Loyalty() {
     </Page>
   );
 }
+
+export default function Loyalty() { return <FlagGate flag="loyalty_cards"><LoyaltyScreen /></FlagGate>; }

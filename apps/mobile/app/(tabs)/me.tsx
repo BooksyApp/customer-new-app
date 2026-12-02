@@ -73,7 +73,7 @@ export default function Me() {
           </View>
           <Text style={{ textAlign: 'center', fontFamily: font.x, fontSize: 26, letterSpacing: -0.8, lineHeight: 30, color: t.ink }}>{tr('acGuestTitle')}</Text>
           <View style={{ marginTop: 12 }}>
-            {([['cal', 'acGuestB1', t.dark ? t.vsoft : '#ece6ff', t.vtext], ['heart', 'acGuestB2', t.dark ? t.gsoft : '#ffe4ea', t.gink], ['gift', 'acGuestB3', t.dark ? 'rgba(138,90,0,.3)' : '#fbecd6', t.dark ? '#ffcf8a' : '#8a5a00']] as const).map(([ic, k, bg, fg]) => (
+            {([['cal', 'acGuestB1', t.dark ? t.vsoft : '#ece6ff', t.vtext], ['heart', 'acGuestB2', t.dark ? t.gsoft : '#ffe4ea', t.gink], ['gift', 'acGuestB3', t.dark ? 'rgba(138,90,0,.3)' : '#fbecd6', t.dark ? '#ffcf8a' : '#8a5a00']] as const).filter(([, k]) => k !== 'acGuestB3' || !!feat?.flag('gift_cards')).map(([ic, k, bg, fg]) => (
               <View key={k} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 }}>
                 <View style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }}><Icon name={ic} size={20} color={fg} /></View>
                 <View style={{ flex: 1 }}><Text style={{ fontFamily: font.b, fontSize: 14.5, color: t.ink }}>{tr(k)}</Text><Text style={{ fontFamily: font.s, fontSize: 12.5, lineHeight: 17, color: t.muted }}>{tr(k + 's')}</Text></View>
@@ -82,7 +82,7 @@ export default function Me() {
           </View>
           <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
             <Button label={tr('signIn')} onPress={() => go('/auth')} style={{ flex: 1, paddingHorizontal: 0 }} />
-            <Button label={tr('signUp')} kind="outline" onPress={() => go('/auth/signup')} style={{ flex: 1, paddingHorizontal: 0 }} />
+            {feat?.customerSignupsOpen ? <Button label={tr('signUp')} kind="outline" onPress={() => go('/auth/signup')} style={{ flex: 1, paddingHorizontal: 0 }} /> : null}
           </View>
           <Group style={{ marginTop: 14 }}>
             <Row icon="globe" label={tr('acLanguage')} value={langName} onPress={() => go('/account/settings')} />
@@ -96,7 +96,7 @@ export default function Me() {
 
   const name = prof?.fullName || s.name || s.email;
   const since = prof?.createdAt ? new Date(prof.createdAt) : null;
-  const gift = wallet?.giftCards.find((g) => (g.status ?? 'ACTIVE').toUpperCase() === 'ACTIVE' && g.balance > 0) ?? null;
+  const gift = !feat?.flag('gift_cards') ? null : wallet?.giftCards.find((g) => (g.status ?? 'ACTIVE').toUpperCase() === 'ACTIVE' && g.balance > 0) ?? null;
   const cell = (n: number, l: string) => (
     <View key={l} style={[{ flex: 1, backgroundColor: t.surface, borderRadius: 16, paddingVertical: 10, alignItems: 'center' }, cardShadow as any]}>
       <Text style={{ fontFamily: font.x, fontSize: 20, color: t.ink }}>{n}</Text><Text style={{ fontFamily: font.s, fontSize: 12, color: t.muted }}>{l}</Text>
@@ -133,7 +133,7 @@ export default function Me() {
               <Text style={{ fontFamily: font.x, fontSize: 22, color: '#fff' }}>{money(gift.balance, gift.currency)}</Text>
             </Pressable>
           </View>
-        ) : wallet && wallet.totalPoints > 0 ? (
+        ) : wallet && wallet.totalPoints > 0 && feat?.flag('loyalty_cards') ? (
           <Group style={{ marginTop: 18 }}><Row icon="spark" label={tr('acPoints')} value={`${wallet.totalPoints} ${tr('acPointsAt')}`} onPress={() => go('/account/loyalty')} /></Group>
         ) : null}
 
@@ -141,9 +141,9 @@ export default function Me() {
           <Row icon="user" label={tr('acPersonal')} onPress={() => go('/account/personal')} />
           <Row icon="heart" label={tr('acSaved')} value={saved ? String(saved.length) : undefined} onPress={() => go('/account/saved')} />
           <Row icon="chat" label={tr('acMessages')} badge={unread} onPress={() => go('/account/messages')} />
-          <Row icon="gift" label={tr('acGifts')} onPress={() => go('/account/gifts')} />
-          <Row icon="crown" label={tr('acPoints')} soon={feat?.flag('loyalty_cards') === false} onPress={() => go('/account/loyalty')} />
-          <Row icon="users" label={tr('acInvite')} soon={feat?.flag('platform_referral') === false} onPress={() => go('/account/invite')} />
+          {feat?.flag('gift_cards') && <Row icon="gift" label={tr('acGifts')} onPress={() => go('/account/gifts')} />}
+          {feat?.flag('loyalty_cards') && <Row icon="crown" label={tr('acPoints')} onPress={() => go('/account/loyalty')} />}
+          {feat?.flag('platform_referral') && <Row icon="users" label={tr('acInvite')} onPress={() => go('/account/invite')} />}
           <Row icon="cash" label={tr('acPayments')} onPress={() => go('/account/payments')} />
         </Group>
         <Group style={{ marginTop: 12 }}>

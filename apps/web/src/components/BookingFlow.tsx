@@ -558,7 +558,7 @@ export function BookingFlow({ profile: p }: { profile: PublicSalonProfile }) {
           className="h-12 w-full rounded-[16px] border border-line bg-surface px-4 text-[15px] outline-none" />
       </label>
       <Cta onClick={() => act("signin")} className="w-full">Davam et</Cta>
-      <button type="button" onClick={() => act("signup")} className="h-12 w-full rounded-full border border-line bg-surface text-[15px] font-bold text-ink">Hesab yarat</button>
+      <button type="button" data-flag="nosignup" onClick={() => act("signup")} className="h-12 w-full rounded-full border border-line bg-surface text-[15px] font-bold text-ink">Hesab yarat</button>
       <p className="text-center text-[12.5px] leading-relaxed text-muted">Davam etməklə <Link href="/legal" className="font-bold text-vtext">İstifadə şərtləri</Link> və <Link href="/legal" className="font-bold text-vtext">Məxfilik siyasəti</Link> ilə razılaşırsınız.</p>
     </>
   );

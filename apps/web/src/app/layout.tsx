@@ -12,6 +12,7 @@ import { StoryHost } from "@/components/StoryViewer";
 import { BookingSourceTracker } from "@/components/BookingSourceTracker";
 import { LocationPrompt } from "@/components/LocationPrompt";
 import { RouteProgress } from "@/components/RouteProgress";
+import { FlagsRoot } from "@/components/FlagsRoot";
 import "./globals.css";
 import "@/styles/spec.css";
 import "@/styles/glue.css";
@@ -30,7 +31,8 @@ export const metadata: Metadata = {
 };
 export const viewport: Viewport = { themeColor: "#6f52ed", width: "device-width", initialScale: 1 };
 
-const THEME = `try{var t=localStorage.getItem('booqi.theme');if(!t&&matchMedia('(prefers-color-scheme: dark)').matches)t='dark';if(t==='dark')document.body.classList.add('dk')}catch(e){}`;
+/** Before first paint: mirror the last good /api/public/platform read on <html data-off> (strict: no persisted value = everything off), then the theme (dark only while dark_mode is on). */
+const THEME = `try{var K=${JSON.stringify(["memberships","packages","recurring","group_booking","loyalty_cards","gift_cards","platform_referral","waitlist","dark_mode","ilk100_home","booqi_wallet"])},P=null;try{P=JSON.parse(localStorage.getItem('booqi.platform.v1')||'null')}catch(e){}var F=(P&&P.flags)||{},o=K.filter(function(k){return F[k]!==true});if(!(P&&P.onlinePayments===true))o.push('nopay');if(!(P&&P.customerSignupsOpen===true))o.push('nosignup');if(!(P&&(P.walletEnabled===true||F.booqi_wallet===true)))o.push('nowallet');document.documentElement.setAttribute('data-off',o.join(' '));var t=localStorage.getItem('booqi.theme');if(!t&&matchMedia('(prefers-color-scheme: dark)').matches)t='dark';if(t==='dark'&&F.dark_mode===true)document.body.classList.add('dk')}catch(e){}`;
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const [locale, messages, nonce] = [await getLocale(), await getMessages(), await cspNonce()];
@@ -41,6 +43,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <Sprite />
         <NextIntlClientProvider locale={locale} messages={messages}>
           <RouteProgress />
+          <FlagsRoot />
           <DesktopHeader />
           <HeaderChrome />
           <main>{children}</main>

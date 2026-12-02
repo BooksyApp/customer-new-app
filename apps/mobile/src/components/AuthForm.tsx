@@ -10,6 +10,7 @@ import { Wordmark } from './Wordmark';
 import { Icon } from './Icon';
 import { Button } from './ui';
 import { api, ApiError, isVerifyNeeded } from '@/lib/api';
+import { useFeatures } from '@/lib/api-account';
 import { OtpCode, useCountdown } from './OtpCode';
 import { saveSession } from '@/lib/session';
 import { clearRef, getRef } from '@/lib/referral';
@@ -111,7 +112,7 @@ function Check({ on, onPress, children, error }: { on: boolean; onPress: () => v
 /** `onAuthed` / `onGuest` keep the user inside a flow (booking) instead of routing away. Without them it returns to `?next=` (same-app paths only), else back. */
 type Mode = 'signin' | 'signup' | 'forgot' | 'verify' | 'reset';
 export function AuthForm({ mode: initialMode, intro, onAuthed, onGuest, variant = 'page' }: { mode: 'signin' | 'signup' | 'forgot'; intro?: string; onAuthed?: () => void; onGuest?: () => void; variant?: 'page' | 'sheet' }) {
-  const [mode, setMode] = useState<Mode>(initialMode);
+  const [mode, setMode] = useState<Mode>(initialMode); const feat = useFeatures();
   // Email OTP: which form sent us to the code screen, the code, and when "send again" opens.
   const [from, setFrom] = useState<'signup' | 'signin'>('signup');
   const [code, setCode] = useState(''); const [codeErr, setCodeErr] = useState<string | null>(null);
@@ -274,7 +275,7 @@ export function AuthForm({ mode: initialMode, intro, onAuthed, onGuest, variant 
           )}
         </View>
       )}
-      {signup && <Field icon="gift" value={v.ref} onChange={set('ref')} placeholder={s('refLbl')} props={{ autoCapitalize: 'characters', autoCorrect: false, maxLength: 40 }} />}
+      {signup && feat?.flag('platform_referral') && <Field icon="gift" value={v.ref} onChange={set('ref')} placeholder={s('refLbl')} props={{ autoCapitalize: 'characters', autoCorrect: false, maxLength: 40 }} />}
       {signup && (
         <View style={{ gap: 12 }}>
           <Check on={terms} onPress={() => { setTerms((x) => !x); setTouched((p) => ({ ...p, terms: true })); }} error={show_('terms')}>
@@ -294,7 +295,7 @@ export function AuthForm({ mode: initialMode, intro, onAuthed, onGuest, variant 
     </View>
   );
 
-  const switchLink = (mode === 'signin' || mode === 'signup') && (
+  const switchLink = (mode === 'signup' || (mode === 'signin' && !!feat?.customerSignupsOpen)) && (
     <Text onPress={() => (variant === 'sheet' || onAuthed ? setMode(mode === 'signin' ? 'signup' : 'signin') : router.replace({ pathname: mode === 'signin' ? '/auth/signup' : '/auth', params: sp.next ? { next: sp.next } : {} } as any))}
       accessibilityRole="button" style={{ fontFamily: font.s, fontSize: 14, color: t.muted, textAlign: 'center', paddingVertical: 6 }}>
       {mode === 'signin' ? tr('noAccount') : tr('haveAccount')} <Text style={{ color: t.vtext, fontFamily: font.b }}>{mode === 'signin' ? tr('signUp') : tr('signIn')}</Text></Text>

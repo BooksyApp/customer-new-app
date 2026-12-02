@@ -6,7 +6,7 @@ import { renewSession } from "./sessionStore";
 import { ApiError, num, str } from "@booqi/shared/api/core";
 import { APP_AUDIENCE } from "@booqi/shared/api/audience";
 import { apiFetch } from "./apiFetch";
-import { soonText } from "./features";
+import { soonText, onFeatureDisabled } from "./features";
 
 /** UUID migration: a public id is the row's UUID string — never a number. */
 export type Id = string;
@@ -264,6 +264,7 @@ export async function request<T>(
     }
     // Backend "Tezliklə" refusals: the localized coming-soon line, never a generic error.
     const code = res.status === 403 && data && typeof data === "object" ? (data as { code?: unknown }).code : null;
+    if (code === "ONLINE_PAYMENT_DISABLED" || code === "FEATURE_DISABLED") onFeatureDisabled(); // re-read the flags now: the UI hides the feature
     if (code === "ONLINE_PAYMENT_DISABLED") message = soonText("pay");
     else if (code === "FEATURE_DISABLED") message = soonText((data as { flag?: unknown }).flag === "promotions" ? "promo" : "feat");
     throw new ApiError(message, res.status, data);
@@ -1831,6 +1832,8 @@ export const api = {
   /** Where the IP says the visitor is. Never throws. */
   geo: () =>
     request<{ country: string | null; suggestedLocale: string | null; active?: boolean }>("/api/public/geo").catch(() => null),
+  /** Throws when unreachable: the flag reader keeps its last good value instead of guessing. */
+  platformStrict: () => request<PlatformSettings>("/api/public/platform"),
   /** Never throws: an unreachable settings endpoint must not black out the site. */
   platform: () =>
     request<PlatformSettings>("/api/public/platform")

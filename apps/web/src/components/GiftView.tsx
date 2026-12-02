@@ -1,11 +1,11 @@
 "use client";
 
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 
 import { api, ApiError, type OnlineSales, type PublicSalon } from "@/lib/api";
-import { giftBuyOn, PAY_OFF, PAY_OFF_NOTE } from "@/lib/payments";
+import { giftBuyOn } from "@/lib/payments";
 import { useSession } from "@/lib/session";
 import { Icon } from "./Icon";
 import { SignInGate } from "./SignInGate";
@@ -21,13 +21,14 @@ export function GiftView() {
   const [sales, setSales] = useState<OnlineSales | null>(null);
   const [amount, setAmount] = useState(0), [name, setName] = useState(""), [email, setEmail] = useState(""), [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false), [err, setErr] = useState("");
-  const [payOn, setPayOn] = useState(false);
+  const router = useRouter(); const [payOn, setPayOn] = useState<boolean | null>(null);
+  useEffect(() => { if (payOn === false) router.replace("/"); }, [payOn, router]); // online payments off: gift cards cannot be bought here, so the page is not offered
   useEffect(() => { api.salons().then(setSalons).catch(() => {}); void giftBuyOn().then(setPayOn); }, []);
   useEffect(() => {
     setSales(null);
     if (salonId) api.salonOnlineSales(salonId).then((s) => { setSales(s); setAmount(s.giftCards.presets?.[1] ?? s.giftCards.presets?.[0] ?? s.giftCards.min ?? 50); }).catch(() => setSales({ enabled: false, currency: "", giftCards: { enabled: false }, wallet: { enabled: false }, shop: { enabled: false, products: [] } }));
   }, [salonId]);
-  if (!ready) return null;
+  if (!ready || payOn === false) return null;
   if (!token) return <SignInGate title={t("gateTitle")} body={t("gateBody")} />;
   const gc = sales?.giftCards;
   const pay = async (e: React.FormEvent) => {
@@ -43,7 +44,6 @@ export function GiftView() {
   return (
     <div className="wrap max-w-xl py-5 md:py-8">
       <h1 className="h1">{t("title")}</h1><p className="sub mt-1">{t("sub")}</p>
-      {!payOn && <p role="status" className="mt-5 rounded-2xl bg-vsoft p-4 text-[14px] font-bold text-vtext">{PAY_OFF}. {PAY_OFF_NOTE}</p>}
       <label className="mt-6 block"><span className="mb-1 block text-[13px] font-bold text-muted">{t("salon")}</span>
         <select value={salonId} onChange={(e) => setSalonId(e.target.value)} className={field}><option value="">{t("pickSalon")}</option>{salons.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
       {salonId && sales && !gc?.enabled && <p className="mt-4 rounded-2xl bg-fill p-4 text-[14px]">{t("notAvailable")}</p>}
@@ -55,7 +55,7 @@ export function GiftView() {
           <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder={t("recipientEmail")} aria-label={t("recipientEmail")} className={field} />
           <textarea value={msg} onChange={(e) => setMsg(e.target.value)} rows={3} maxLength={300} placeholder={t("message")} aria-label={t("message")} className="w-full rounded-2xl bg-surface p-4 text-[16px] shadow-[inset_0_0_0_1px_var(--line)] outline-none focus:shadow-[inset_0_0_0_2px_var(--violet)]" />
           {err && <p role="alert" className="rounded-2xl bg-gsoft p-3.5 text-[14px] font-bold text-gink">{err}</p>}
-          <button disabled={busy || !payOn} aria-disabled={!payOn} className="h-[52px] w-full rounded-full bg-violet text-[16px] font-bold text-white shadow-cta disabled:cursor-not-allowed disabled:opacity-60">{payOn ? t("pay", { n: amount, c: sales?.currency ?? "" }) : PAY_OFF}</button>
+          <button disabled={busy || !payOn} aria-disabled={!payOn} className="h-[52px] w-full rounded-full bg-violet text-[16px] font-bold text-white shadow-cta disabled:cursor-not-allowed disabled:opacity-60">{t("pay", { n: amount, c: sales?.currency ?? "" })}</button>
           <p className="text-center text-[12px] text-muted">{t("note")}</p>
         </form>
       )}

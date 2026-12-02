@@ -62,7 +62,7 @@ function NRow({ icon, title, sub, right, extra, last }: { icon: string; title: s
 
 /** Ayarlar: account, notifications (per type and channel + phone push), appearance and language, privacy and legal, help, sign out, delete account, version. Signed out: appearance, language, legal, help. */
 export default function Settings() {
-  const { t, mode, setMode } = useTheme(); const { t: tr, lang, setLang } = useI18n(); const s = useSession();
+  const { t, mode, setMode } = useTheme(); const { t: tr, lang, setLang } = useI18n(); const s = useSession(); const feat = A.useFeatures();
   const prefs = useLoad(A.notifPrefs); const cons = useLoad(A.consent); const prof = useLoad(A.profile);
   const [sheet, setSheet] = useState<null | 'pw' | 'privacy' | 'licenses' | 'out' | 'del'>(null);
   const [cur, setCur] = useState(''); const [nw, setNw] = useState(''); const [m, setM] = useState<string | null>(null);
@@ -138,6 +138,7 @@ export default function Settings() {
       ) : null}
 
       <GLbl>{tr('stLangTheme')}</GLbl>
+      {feat?.flag('dark_mode') ? (
       <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }} accessibilityRole="radiogroup">
         {themes.map(([k, label]) => { const on = mode === k; return (
           <Pressable key={k} onPress={() => setMode(k)} accessibilityRole="radio" accessibilityState={{ selected: on }} accessibilityLabel={tr(label)} noScale style={{ flex: 1, alignItems: 'center' }}>
@@ -147,6 +148,7 @@ export default function Settings() {
             <Text style={{ fontFamily: font.b, fontSize: 12.5, color: on ? t.vtext : t.ink, marginTop: 6 }}>{tr(label)}</Text>
           </Pressable>); })}
       </View>
+      ) : null}
       <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }} accessibilityRole="radiogroup">
         {langs.map(([k, n]) => { const on = lang === k; return (
           <Pressable key={k} onPress={() => setLang(k)} accessibilityRole="radio" accessibilityState={{ selected: on }} accessibilityLabel={n} style={{ flex: 1, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? t.ink : t.surface, borderWidth: on ? 0 : 1, borderColor: t.line }}>

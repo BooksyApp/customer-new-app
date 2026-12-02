@@ -60,13 +60,12 @@ export function Group({ children, style }: { children: React.ReactNode; style?: 
   const kids = React.Children.toArray(children).filter(Boolean);
   return <View style={[{ backgroundColor: t.surface, borderRadius: 16, borderWidth: 0.5, borderColor: t.line, paddingHorizontal: 14, marginTop: 8 }, style]}>{kids.map((c, i) => <View key={i} style={{ borderBottomWidth: i === kids.length - 1 ? 0 : 1, borderBottomColor: t.line }}>{c}</View>)}</View>;
 }
-export function Row({ icon, label, sub: subIn, value, onPress: onPressIn, danger, right: rightIn, badge, loading, soon }: { icon?: string; label: string; sub?: string; value?: string; onPress?: () => void; danger?: boolean; right?: React.ReactNode; badge?: number; loading?: boolean; soon?: boolean }) {
+export function Row({ icon, label, sub: subIn, value, onPress: onPressIn, danger, right: rightIn, badge, loading }: { icon?: string; label: string; sub?: string; value?: string; onPress?: () => void; danger?: boolean; right?: React.ReactNode; badge?: number; loading?: boolean }) {
   const { t } = useTheme(); const { t: tr } = useI18n();
-  /** "Tezliklə": visible, not pressable, badge + one line (admin switch off). */
-  const sub = soon ? tr('acSoonFeat') : subIn; const onPress = soon ? undefined : onPressIn; const right = soon ? <Tag kind="s" label={tr('acSoonBadge')} /> : rightIn;
+  const sub = subIn; const onPress = onPressIn; const right = rightIn;
   const dng = t.dark ? '#ff8a80' : '#b42318'; const col = danger ? dng : t.ink;
   const inner = (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52, opacity: loading ? 0.5 : soon ? 0.6 : 1 }} accessibilityState={soon ? { disabled: true } : undefined}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52, opacity: loading ? 0.5 : 1 }}>
       {icon ? <Icon name={icon} size={20} color={danger ? dng : t.vtext} /> : null}
       <View style={{ flex: 1, paddingVertical: sub ? 8 : 0 }}>
         <Text style={{ fontFamily: font.s, fontSize: 14.5, color: col }}>{label}</Text>

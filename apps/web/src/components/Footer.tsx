@@ -9,7 +9,7 @@ export async function Footer() {
     <div>
       <h3 className="mb-3 text-[13px] font-extrabold uppercase tracking-wider text-muted">{title}</h3>
       <ul className="space-y-2 text-[14px] font-medium">
-        {links.map(([label, href, ext]) => <li key={label}>{ext ? <a href={href} className="hover:text-vtext">{label}</a> : <Link href={href} className="hover:text-vtext">{label}</Link>}</li>)}
+        {links.map(([label, href, ext]) => <li key={label} data-flag={href.startsWith("/gift") ? "gift_cards" : undefined}>{ext ? <a href={href} className="hover:text-vtext">{label}</a> : <Link href={href} className="hover:text-vtext">{label}</Link>}</li>)}
       </ul>
     </div>
   );

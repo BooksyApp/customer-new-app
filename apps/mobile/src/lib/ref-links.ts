@@ -1,13 +1,14 @@
 import { useEffect } from 'react';
 import * as Linking from 'expo-linking';
 import { getSession } from './session';
-import { referral } from './api-account';
+import { platformFeatures, referral } from './api-account';
 import { refFromUrl, saveRef } from './referral';
 
 let mine: { tk: string; code: string } | null = null;
 /** The signed-in user's own referral code (cached per session), or null when signed out / unreachable. */
 export async function myRefCode(): Promise<string | null> {
   const s = getSession(); if (!s) return null;
+  if (!(await platformFeatures()).flag('platform_referral')) return null; // admin switch off: share links carry no referral code
   if (mine?.tk === s.token) return mine.code;
   try { const r = await referral(s.token); if (r.code) { mine = { tk: s.token, code: r.code }; return r.code; } } catch {}
   return null;

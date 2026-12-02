@@ -1,26 +1,69 @@
-import { api } from "./api";
+import { api, type PlatformSettings } from "./api";
 
 /**
- * Runtime admin switches ("Tezliklə" contract). One short-lived read of /api/public/platform, shared by every caller,
- * re-read after FEAT_TTL and when the tab becomes visible again — an admin flip applies without a rebuild.
- * Payments and wallet fail closed; a missing flag keeps the caller's default; `flags[k] === false` is off.
+ * Runtime admin switches. ONE read of /api/public/platform shared by every caller: cached <= 60 s, re-read on tab focus /
+ * visibility, after a backend FEATURE_DISABLED, last good value persisted in localStorage. A feature is ON only when
+ * flags[key] === true; an absent key or a never-loaded value is OFF (hidden). `applyFlags` mirrors the state on <html data-off="...">
+ * so CSS can hide every flagged control (see glue.css), including the static spec frames.
  */
-export type Features = { onlinePayments: boolean; walletEnabled: boolean; flags: Record<string, boolean>; flag: (key: string, dflt?: boolean) => boolean };
-const FEAT_TTL = 45_000;
-let cache: { at: number; p: Promise<Features> } | null = null;
+export type Features = {
+  onlinePayments: boolean; walletEnabled: boolean; flags: Record<string, boolean>; flag: (key: string) => boolean;
+  customerSignupsOpen: boolean; announcement: string; webMaintenance: boolean; webMaintenanceMessage: string;
+  supportEmail: string; supportWhatsapp: string; oauth: { google: boolean; apple: boolean };
+};
+/** Every admin key a customer surface reacts to; the CSS in glue.css hides by `html[data-off~=key]`. */
+export const FLAG_KEYS = ["memberships", "packages", "recurring", "group_booking", "loyalty_cards", "gift_cards", "platform_referral", "waitlist", "dark_mode", "ilk100_home", "booqi_wallet"] as const;
+const FEAT_TTL = 60_000;
+const KEY = "booqi.platform.v1";
+let raw: Partial<PlatformSettings> | null = null; let at = 0; let cache: Promise<Features> | null = null; let hydrated = false;
+export const featureSubs = new Set<(f: Features) => void>();
+
+export function makeFeatures(r: Partial<PlatformSettings> | null): Features {
+  const flags: Record<string, boolean> = r?.flags && typeof r.flags === "object" ? r.flags : {};
+  const s = (v: unknown) => (typeof v === "string" ? v.trim() : "");
+  return {
+    onlinePayments: r?.onlinePayments === true, walletEnabled: r?.walletEnabled === true || flags.booqi_wallet === true, flags, flag: (k) => flags[k] === true,
+    customerSignupsOpen: r?.customerSignupsOpen === true, announcement: s(r?.announcement), webMaintenance: r?.webMaintenance === true, webMaintenanceMessage: s(r?.webMaintenanceMessage),
+    supportEmail: s(r?.supportEmail), supportWhatsapp: s(r?.supportWhatsapp), oauth: { google: !!r?.oauth?.google, apple: !!r?.oauth?.apple },
+  };
+}
+/** Off-list written on <html>: flag keys plus nopay / nosignup / nowallet / nomaint. */
+export function offList(f: Features): string {
+  const off: string[] = FLAG_KEYS.filter((k) => !f.flag(k));
+  if (!f.onlinePayments) off.push("nopay");
+  if (!f.customerSignupsOpen) off.push("nosignup");
+  if (!f.walletEnabled) off.push("nowallet");
+  return off.join(" ");
+}
+function apply(f: Features) {
+  if (typeof document === "undefined") return;
+  document.documentElement.setAttribute("data-off", offList(f));
+  if (!f.flag("dark_mode")) document.body?.classList.remove("dk");
+  else if (raw) { try { const t = localStorage.getItem("booqi.theme"); if (t === "dark" || (!t && matchMedia("(prefers-color-scheme: dark)").matches)) document.body.classList.add("dk"); } catch { /* none */ } }
+}
+function publish() { const f = makeFeatures(raw); apply(f); featureSubs.forEach((fn) => fn(f)); return f; }
 
 export function platformFeatures(force = false): Promise<Features> {
-  if (!force && cache && Date.now() - cache.at < FEAT_TTL) return cache.p;
-  const p = api.platform().then((s): Features => {
-    const flags = s.flags && typeof s.flags === "object" ? s.flags : {};
-    return { onlinePayments: s.onlinePayments === true, walletEnabled: s.walletEnabled === true, flags, flag: (k, d = true) => (flags[k] === false ? false : flags[k] === true ? true : d) };
-  });
-  cache = { at: Date.now(), p };
+  if (!force && cache && Date.now() - at < FEAT_TTL) return cache;
+  at = Date.now();
+  const p = (async () => {
+    if (!hydrated && typeof localStorage !== "undefined") { hydrated = true; try { const v = localStorage.getItem(KEY); if (v && !raw) raw = JSON.parse(v); } catch { /* none */ } }
+    try {
+      const r = await api.platformStrict();
+      if (r && typeof r === "object") { raw = r; try { localStorage.setItem(KEY, JSON.stringify(r)); } catch { /* private mode */ } }
+    } catch { at = Date.now() - FEAT_TTL + 5_000; /* retry soon, keep the last good value */ }
+    return publish();
+  })();
+  cache = p;
   return p;
 }
-if (typeof document !== "undefined") document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") cache = null; });
-
-export const flagOn = (key: string, dflt = true) => platformFeatures().then((f) => f.flag(key, dflt));
+export const onFeatureDisabled = () => { void platformFeatures(true); };
+if (typeof document !== "undefined") {
+  const again = () => { if (document.visibilityState === "visible") void platformFeatures(false); };
+  document.addEventListener("visibilitychange", again);
+  window.addEventListener("focus", again);
+}
+export const flagOn = (key: string) => platformFeatures().then((f) => f.flag(key));
 
 type L = "az" | "en" | "ru";
 export const SOON_TEXT: Record<"badge" | "feat" | "pay" | "promo", Record<L, string>> = {
@@ -36,6 +79,3 @@ export function soonLocale(): L {
   } catch { return "az"; }
 }
 export const soonText = (k: keyof typeof SOON_TEXT) => SOON_TEXT[k][soonLocale()];
-
-/** The "Tezliklə" card for a whole page whose feature is switched off. */
-export const soonCardHtml = (title: string) => `<div class="card" data-soon role="status" aria-disabled="true" style="padding:22px;opacity:.85"><span style="display:inline-block;margin-bottom:8px;padding:2px 10px;border-radius:999px;background:var(--vsoft);color:var(--vtext);font-size:12px;font-weight:800">${soonText("badge")}</span><div><b style="font-size:17px">${title}</b></div><div class="sm t-m" style="margin-top:6px">${soonText("feat")}</div></div>`;

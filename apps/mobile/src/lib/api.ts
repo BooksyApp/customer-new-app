@@ -19,9 +19,13 @@ const SOON: Record<string, Record<string, string>> = {
   promo: { az: 'Reklam (önə çıxarma) tezliklə aktiv olacaq.', en: 'Paid promotion is coming soon.', ru: 'Платное продвижение скоро будет доступно.' },
 };
 export const isComingSoon = (e: unknown) => e instanceof ApiError && e.status === 403 && (e.code === 'ONLINE_PAYMENT_DISABLED' || e.code === 'FEATURE_DISABLED');
+let onFeatureDisabled: () => void = () => {};
+/** Registered by api-account: a backend FEATURE_DISABLED / ONLINE_PAYMENT_DISABLED re-reads the platform flags at once so the UI hides the feature. */
+export const setFeatureDisabledHandler = (fn: () => void) => { onFeatureDisabled = fn; };
 export const request: typeof client.request = async (...a) => {
   try { return await client.request(...a); } catch (e) {
     if (isComingSoon(e)) {
+      try { onFeatureDisabled(); } catch { /* best effort */ }
       const err = e as ApiError; const flag = (err.data as any)?.flag;
       let lang = 'az'; try { lang = (await AsyncStorage.getItem('booqi.lang')) || 'az'; } catch { /* default az */ }
       const k = err.code === 'ONLINE_PAYMENT_DISABLED' ? 'pay' : flag === 'promotions' ? 'promo' : 'feat';

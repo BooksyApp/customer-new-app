@@ -152,3 +152,21 @@ body.chat-open .mob .tabs,body.chat-open .ftw{display:none}
 /* Russian: Plus Jakarta Sans has no Cyrillic glyphs -> Manrope (Cyrillic subset). The stack always ends in system sans, never serif. */
 html:lang(ru){--font-jakarta:var(--font-cyr),system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
 html:lang(ru) body.prod,html:lang(ru) .prod{font-family:var(--font-cyr),system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+
+/* Admin feature switches (lib/features.ts writes the OFF keys on <html data-off>; the inline script in layout.tsx sets them before first paint).
+   Off = HIDDEN: React controls carry data-flag, spec frames are matched by their route targets. */
+html[data-off~="memberships"] [data-flag~="memberships"],
+html[data-off~="packages"] [data-flag~="packages"],
+html[data-off~="recurring"] [data-flag~="recurring"],
+html[data-off~="group_booking"] [data-flag~="group_booking"],
+html[data-off~="waitlist"] [data-flag~="waitlist"],
+html[data-off~="booqi_wallet"] [data-flag~="booqi_wallet"],
+html[data-off~="nowallet"] [data-flag~="nowallet"],
+html[data-off~="nopay"] [data-flag~="nopay"],
+html[data-off~="nosignup"] [data-flag~="nosignup"],
+html[data-off~="gift_cards"] :is([data-flag~="gift_cards"],[data-go^="/gift"],[data-go^="/me/gift-cards"],a[href^="/gift"],a[href^="/me/gift-cards"]),
+html[data-off~="loyalty_cards"] :is([data-flag~="loyalty_cards"],[data-go^="/me/loyalty"],a[href^="/me/loyalty"]),
+html[data-off~="platform_referral"] :is([data-flag~="platform_referral"],[data-go^="/me/invite"],a[href^="/me/invite"]),
+html[data-off~="ilk100_home"] [data-flag~="ilk100_home"],
+html[data-off~="dark_mode"] :is([data-flag~="dark_mode"],[data-act="theme"]),
+html[data-off~="nosignup"] :is([data-go*="mode=up"],a[href*="mode=up"]){display:none!important}

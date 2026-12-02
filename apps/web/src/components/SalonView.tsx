@@ -157,7 +157,7 @@ export function SalonView({ profile: p, portfolio, hours }: { profile: PublicSal
       <button type="button" onClick={openChat} disabled={msgBusy} className="mt-4 flex w-full items-center justify-center gap-2 border-t border-line pt-4 text-[14px] font-bold text-vtext">
         <Icon n="chat" s={18} />Salona yaz
       </button>
-      <Link href={`/gift?salon=${p.id}`} className="mt-3 flex items-center justify-center gap-2 text-[14px] font-bold text-vtext"><Icon n="gift" s={18} />Bu salonun hədiyyə kartı</Link>
+      <Link href={`/gift?salon=${p.id}`} data-flag="gift_cards" className="mt-3 flex items-center justify-center gap-2 text-[14px] font-bold text-vtext"><Icon n="gift" s={18} />Bu salonun hədiyyə kartı</Link>
     </Block>
   );
 

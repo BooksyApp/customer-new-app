@@ -13,6 +13,7 @@ import { useTheme } from '@/theme/ThemeContext';
 import { useI18n } from '@/i18n';
 import { Icon } from '@/components/Icon';
 import * as Location from 'expo-location';
+import { useFeatures } from '@/lib/api-account';
 import { Button, MeshBg, Photo, Ring, Skeleton } from '@/components/ui';
 import { dateLabel, fill, fmtPrice, isoDate, monthName, parseIso } from '@/components/booking-ui';
 import { bookingEta, bookingStatusTag, groupVisits, listBookings, packageTitle, salonProfile, type Booking, type BookingEta } from '@/lib/api-booking';
@@ -426,7 +427,7 @@ function StaleBanner({ kind, onRetry }: { kind: 'offline' | 'error'; onRetry: ()
 
 /** F70: signed out. No list, no private API call: a ghost preview of the next-visit card, three benefits, sign in (returns here), sign up, browse. */
 function Guest({ dockPad, top }: { dockPad: number; top: number }) {
-  const { t } = useTheme(); const { t: tr } = useI18n();
+  const { t } = useTheme(); const { t: tr } = useI18n(); const feat = useFeatures();
   const [busy, setBusy] = useState(false);
   const fade = t.dark ? 'rgba(20,17,29,0)' : 'rgba(251,247,242,0)';
   const ben = (icon: string, bg: string, fg: string, h: string, p: string) => (
@@ -463,7 +464,7 @@ function Guest({ dockPad, top }: { dockPad: number; top: number }) {
         </View>
         <View style={{ marginTop: 12, gap: 8 }}>
           <Button label={tr('signIn')} onPress={() => router.push('/auth?next=%2Fbookings' as any)} style={{ width: '100%' }} />
-          <Button kind="outline" label={tr('bkSignUp')} onPress={() => router.push('/auth/signup?next=%2Fbookings' as any)} style={{ width: '100%' }} />
+          {feat?.customerSignupsOpen ? <Button kind="outline" label={tr('bkSignUp')} onPress={() => router.push('/auth/signup?next=%2Fbookings' as any)} style={{ width: '100%' }} /> : null}
         </View>
         <Pressable onPress={() => router.navigate('/search')} accessibilityRole="link" style={{ minHeight: 44, alignItems: 'center', justifyContent: 'center', marginTop: 4 }}>
           <Text style={{ fontFamily: font.b, fontSize: 15, color: t.vtext }}>{tr('bkBrowse')}</Text>

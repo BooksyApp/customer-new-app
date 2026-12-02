@@ -14,6 +14,8 @@ import d17 from "@/spec-html/W17.desktop.html";
 import m17 from "@/spec-html/W17.mobile.html";
 import { EmailCodeForm } from "./EmailCodeForm";
 import { SpecPage } from "./SpecPage";
+import { SoonCard } from "./FlagsRoot";
+import { useFeatures } from "@/lib/useFeatures";
 
 const own = (el: Element) => (el.textContent ?? "").trim();
 
@@ -22,7 +24,7 @@ const own = (el: Element) => (el.textContent ?? "").trim();
  * Email login; returns to ?next= (same-site paths only), e.g. the booking the guest left.
  */
 export function AuthForm() {
-  const sp = useSearchParams();
+  const sp = useSearchParams(); const feat = useFeatures();
   const router = useRouter();
   const { signIn } = useSession();
   const [mode, setMode] = useState<"in" | "up">(sp.get("mode") === "up" ? "up" : "in");
@@ -72,7 +74,7 @@ export function AuthForm() {
         const labels = r.querySelectorAll<HTMLElement>("label.fld"); const last = labels[labels.length - 1];
         const b = last?.querySelector("b");
         if (last && b) {
-          const c = last.cloneNode(true) as HTMLElement; c.querySelectorAll("span").forEach((x) => x.remove());
+          const c = last.cloneNode(true) as HTMLElement; c.setAttribute("data-flag", "platform_referral"); c.querySelectorAll("span").forEach((x) => x.remove());
           const cb = c.querySelector("b"); if (cb) { cb.classList.remove("ph"); cb.innerHTML = `<input data-k="ref" value="${esc(v.ref)}" placeholder="Tövsiyə kodu (istəyə görə)" autocomplete="off" autocapitalize="characters" maxlength="40" style="width:100%;background:transparent;font:inherit;color:inherit;border:0;outline:0">`; }
           last.after(c);
         }
@@ -81,7 +83,7 @@ export function AuthForm() {
       r.querySelectorAll<HTMLElement>(".btn, .vt").forEach((b) => {
         const t = own(b);
         const set = (a: string) => { b.setAttribute("data-act", a); b.style.cursor = "pointer"; };
-        if (t === "Daxil ol") set("submit"); else if (t === "Hesab yarat və rezervə qayıt") set("submit"); else if (t === "Hesab yarat") set(mode === "in" ? "toup" : "submit");
+        if (t === "Daxil ol") set("submit"); else if (t === "Hesab yarat və rezervə qayıt") set("submit"); else if (t === "Hesab yarat") { set(mode === "in" ? "toup" : "submit"); if (mode === "in") b.setAttribute("data-flag", "nosignup"); }
         else if (t === "Şifrəni unutmusunuz?") set("forgot"); else if (t.startsWith("Qonaq")) set("guest");
         if (b.getAttribute("data-act") === "submit") { b.style.opacity = busy ? ".6" : ""; }
       });
@@ -107,5 +109,6 @@ export function AuthForm() {
     return <EmailCodeForm email={v.email.trim()} mode="verify" resendAfter={verify.resendAfter} notice={verify.notice}
       onDone={(r) => finish(r, verify.from === "up")} onChangeEmail={() => { setVerify(null); setMode(verify.from); }} />;
   }
+  if (mode === "up" && feat && !feat.customerSignupsOpen) return <SoonCard title="Qeydiyyat müvəqqəti bağlıdır" text="Mövcud hesabla daxil ola bilərsiniz."><button type="button" onClick={() => setMode("in")} className="h-11 rounded-full bg-violet px-6 font-bold text-white">Daxil ol</button></SoonCard>;
   return mode === "in" ? <SpecPage plain key="in" id="W16" desktop={d16} mobile={m16} /> : <SpecPage plain key="up" id="W17" desktop={d17} mobile={m17} />;
 }

@@ -17,7 +17,8 @@ import { api, Look, Salon, StoryRing, FeaturedReview } from '@/lib/api';
 import { listBookings, type Booking } from '@/lib/api-booking';
 import { Block, SalonRail, RankedList, NextVisit, Rebook, Ilk100, Reviews, HomeEnd } from '@/components/home-blocks';
 import { getSession, onSession } from '@/lib/session';
-import { inboxUnread } from '@/lib/api-account';
+import { inboxUnread, useFeatures } from '@/lib/api-account';
+import { Announcement } from '@/components/Soon';
 import { setNavBadges, useNavBadges } from '@/lib/nav-badges';
 import { circShadow, font, photoShadow } from '@/theme/tokens';
 import { PROOF_MIN } from '@/lib/format';
@@ -33,7 +34,7 @@ const CATS = [
 
 export default function Home() {
   const { t } = useTheme(); const { t: tr } = useI18n(); const ins = useSafeAreaInsets(); const dockPad = useDockInset();
-  const nb = useNavBadges();
+  const nb = useNavBadges(); const feat = useFeatures();
   const [sess, setSess] = useState(getSession());
   const [stories, setStories] = useState<StoryRing[] | null>(null);
   const [look, setLook] = useState<Look | null | undefined>(undefined);
@@ -84,6 +85,7 @@ export default function Home() {
   const first = sess?.name?.split(' ')[0];
   return (
     <ScrollView refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={t.violet} colors={[t.violet]} progressViewOffset={ins.top} />} overScrollMode="never" style={{ flex: 1, backgroundColor: t.canvas }} contentContainerStyle={{ paddingTop: ins.top, paddingHorizontal: 16, paddingBottom: dockPad }} showsVerticalScrollIndicator={false}>
+      <Announcement />
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 10, paddingBottom: 14 }}>
         <View style={{ flex: 1 }}>
           <Text style={{ fontFamily: font.s, fontSize: 14, color: t.muted }}>{first ? `${tr('hello')}, ${first}` : tr('hello')}</Text>
@@ -150,7 +152,7 @@ export default function Home() {
       <Block title={tr('topRated')} more={tr('all')} onMore={() => goSearch(undefined, { rated: '1' })} rows={rated} h={248}>
         <RankedList rows={rated ?? []} line={(x) => [x.city, `${x.reviewCount}`].filter(Boolean).join(' · ')} /></Block>
       <Block title={tr('hNew')} more={tr('all')} onMore={() => goSearch()} rows={fresh}><SalonRail rows={fresh ?? []} /></Block>
-      <Ilk100 rows={ilk && keep(ilk)} />
+      {feat?.flag('ilk100_home') && <Ilk100 rows={ilk && keep(ilk)} />}
       <Block title={tr('hTrending')} rows={trending} h={200}><RankedList rows={trending ?? []} line={(x) => (x.weeklyBookings >= PROOF_MIN ? `+${x.weeklyBookings} ${tr('hWeekly')}` : '')} /></Block>
       <Reviews rows={revs} />
       <HomeEnd onAll={() => goSearch()} />

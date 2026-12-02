@@ -7,17 +7,17 @@ import { Empty, HSec, Page, SignedOut, Tag, useLoad, useSession } from '@/compon
 import { useTheme } from '@/theme/ThemeContext';
 import { useI18n } from '@/i18n';
 import { font } from '@/theme/tokens';
+import { FlagGate } from '@/components/Soon';
 import * as A from '@/lib/api-account';
 import { copyText, shareText } from '@/lib/share';
 import { inviteUrl } from '@/lib/referral';
 import { fill } from '@/components/booking-ui';
 
 /** F46 Dəvət et: code, copy, share sheet, invites with status. */
-export default function Invite() {
+function InviteScreen() {
   const { t } = useTheme(); const { t: tr } = useI18n(); const s = useSession();
-  const r = useLoad(A.referral); const [done, setDone] = useState(false); const feat = A.useFeatures();
+  const r = useLoad(A.referral); const [done, setDone] = useState(false);
   if (!s) return <SignedOut title={tr('acInvite')} />;
-  if (feat?.flag('platform_referral') === false) return <Page title={tr('acInvite')}><Empty icon="users" title={tr('acSoonBadge')} text={tr('acSoonFeat')} /></Page>;
   const code = r.d?.code ?? '';
   const msg = `${fill(tr('acInvShare'), { c: code })}\n${inviteUrl(code)}`;
   return (
@@ -46,3 +46,5 @@ export default function Invite() {
     </Page>
   );
 }
+
+export default function Invite() { return <FlagGate flag="platform_referral"><InviteScreen /></FlagGate>; }

@@ -13,6 +13,7 @@ import { PermissionIntro } from '@/components/PermissionIntro';
 import { ModerationHost } from '@/components/ModerationSheet';
 import { Opening } from '@/components/Opening';
 import { useRefLinks } from '@/lib/ref-links';
+import { PlatformGate } from '@/components/Soon';
 import { invalidate, topicsOfPush } from '@/lib/live';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -70,7 +71,7 @@ export default function Root() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
-        <ThemeProvider><I18nProvider><Shell /></I18nProvider></ThemeProvider>
+        <ThemeProvider><I18nProvider><PlatformGate><Shell /></PlatformGate></I18nProvider></ThemeProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );

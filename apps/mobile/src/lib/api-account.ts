@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { AppState } from 'react-native';
-import { ApiError, assetUrl, num, request, str, type Id } from './api';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { ApiError, assetUrl, num, request, setFeatureDisabledHandler, str, type Id } from './api';
 import { API_BASE } from './config';
 import { getSession, renewSession } from './session';
 import { apiFetch } from './platform';
@@ -58,19 +59,51 @@ export const cards = (tk: string) => get<SavedCard[]>('/api/customer/payment-met
 export const removeCard = (tk: string, id: string) => request<void>(`/api/customer/payment-methods/${encodeURIComponent(id)}`, 'DELETE', undefined, tk);
 export const makeCardDefault = (tk: string, id: string) => request<void>(`/api/customer/payment-methods/${encodeURIComponent(id)}/default`, 'PUT', undefined, tk);
 export type OnlineSales = { enabled: boolean; currency: string; giftCards: { enabled: boolean; min?: number; max?: number; presets?: number[] }; wallet: { enabled: boolean } };
-export type Features = { onlinePayments: boolean; walletEnabled: boolean; flags: Record<string, boolean>; flag: (key: string, dflt?: boolean) => boolean };
-const FEAT_TTL = 45_000;
-let featCache: { at: number; p: Promise<Features> } | null = null;
-/** Runtime platform switches from the admin. Short TTL, no rebuild: payments/wallet fail closed, a missing flag keeps `dflt`, `flags[k] === false` is off. */
+export type Features = {
+  onlinePayments: boolean; walletEnabled: boolean; flags: Record<string, boolean>;
+  customerSignupsOpen: boolean; announcement: string; supportWhatsapp: string; supportEmail: string; appMaintenance: boolean; appMaintenanceMessage: string; minAppVersion: string; appStoreUrls: { ios: string; android: string };
+  oauth: { google: boolean; apple: boolean };
+  /** Strict: only an explicit `true` is on. A missing key or a failed first read is OFF (the last good value is used before that). */
+  flag: (key: string) => boolean;
+};
+const FEAT_TTL = 60_000;
+const FEAT_KEY = 'booqi.platform.v1';
+const OFF_RAW: any = { flags: {} };
+export const makeFeatures = (r: any): Features => {
+  const flags: Record<string, boolean> = r?.flags && typeof r.flags === 'object' ? r.flags : {};
+  const s = (v: any) => (typeof v === 'string' ? v.trim() : '');
+  return {
+    onlinePayments: r?.onlinePayments === true, walletEnabled: r?.walletEnabled === true || flags.booqi_wallet === true, flags,
+    customerSignupsOpen: r?.customerSignupsOpen === true, announcement: s(r?.announcement), supportWhatsapp: s(r?.supportWhatsapp), supportEmail: s(r?.supportEmail),
+    appMaintenance: r?.appMaintenance === true, appMaintenanceMessage: s(r?.appMaintenanceMessage),
+    minAppVersion: s(r?.minAppVersion), appStoreUrls: { ios: s(r?.appStoreUrls?.ios), android: s(r?.appStoreUrls?.android) },
+    oauth: { google: !!r?.oauth?.google, apple: !!r?.oauth?.apple },
+    flag: (k: string) => flags[k] === true,
+  };
+};
+let featRaw: any = null; let featAt = 0; let featP: Promise<Features> | null = null; let featHydrated = false;
+const featSubs = new Set<(f: Features) => void>();
+const emit = () => { const f = makeFeatures(featRaw ?? OFF_RAW); featSubs.forEach((fn) => fn(f)); };
+/** Runtime platform switches from the admin: <= 60 s cache, last good value persisted, re-read on foreground and after a backend FEATURE_DISABLED. */
 export function platformFeatures(force = false): Promise<Features> {
-  if (!force && featCache && Date.now() - featCache.at < FEAT_TTL) return featCache.p;
-  const p = request<{ onlinePayments?: boolean; walletEnabled?: boolean; flags?: Record<string, boolean> }>('/api/public/platform').then((r) => {
-    const flags = r?.flags && typeof r.flags === 'object' ? r.flags : {};
-    return { onlinePayments: r?.onlinePayments === true, walletEnabled: r?.walletEnabled === true, flags, flag: (k: string, d = true) => (flags[k] === false ? false : flags[k] === true ? true : d) };
-  }).catch((): Features => ({ onlinePayments: false, walletEnabled: false, flags: {}, flag: (_k: string, d = true) => d }));
-  featCache = { at: Date.now(), p };
+  if (!force && featP && Date.now() - featAt < FEAT_TTL) return featP;
+  featAt = Date.now();
+  const p = (async () => {
+    if (!featHydrated) { featHydrated = true; try { const v = await AsyncStorage.getItem(FEAT_KEY); if (v && !featRaw) featRaw = JSON.parse(v); } catch { /* none */ } }
+    try {
+      const r = await request<any>('/api/public/platform');
+      if (r && typeof r === 'object') { featRaw = r; AsyncStorage.setItem(FEAT_KEY, JSON.stringify(r)).catch(() => {}); }
+    } catch { featAt = Date.now() - FEAT_TTL + 5_000; /* retry soon, keep the last good value */ }
+    const f = makeFeatures(featRaw ?? OFF_RAW); featSubs.forEach((fn) => fn(f)); return f;
+  })();
+  featP = p;
   return p;
 }
+setFeatureDisabledHandler(() => { platformFeatures(true); });
+/** Non-hook consumers (the theme): called with every fresh read, and once now. */
+export const featuresSubscribe = (fn: (f: Features) => void) => { featSubs.add(fn); platformFeatures(false).then(fn); };
+export const featuresUnsubscribe = (fn: (f: Features) => void) => { featSubs.delete(fn); };
+AppState.addEventListener('change', (st) => { if (st === 'active') platformFeatures(false); });
 /** Platform-wide online payment switch (/api/public/platform onlinePayments). Missing or failing = off. */
 export const onlinePaymentsOn = () => platformFeatures().then((f) => f.onlinePayments);
 /** Live features for a screen: null until loaded, re-read when the app returns to the foreground. */
@@ -78,10 +111,10 @@ export function useFeatures(): Features | null {
   const [f, setF] = useState<Features | null>(null);
   useEffect(() => {
     let live = true;
-    const load = (force: boolean) => { platformFeatures(force).then((x) => live && setF(x)); };
-    load(false);
-    const sub = AppState.addEventListener('change', (st) => { if (st === 'active') load(false); });
-    return () => { live = false; sub.remove(); };
+    const fn = (x: Features) => live && setF(x);
+    featSubs.add(fn);
+    platformFeatures(false).then(fn);
+    return () => { live = false; featSubs.delete(fn); };
   }, []);
   return f;
 }

@@ -79,6 +79,7 @@ function render(ctx: Ctx) {
 
 export async function hydrateGift(ctx: Ctx) {
   st.pay = await giftBuyOn();
+  if (!st.pay) { ctx.router.replace("/"); return; } // gift cards are bought online only: with payments (or gift_cards) off the page is not offered
   const want = new URLSearchParams(location.search).get("salon");
   const all = await loadSalons().catch(() => [] as PublicSalon[]);
   const pool = all.filter((s) => !/^QA |TEST/i.test(s.name)).slice(0, 16);

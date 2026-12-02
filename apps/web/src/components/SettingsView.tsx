@@ -191,7 +191,7 @@ export function SettingsView() {
       <Section title="Görünüş və dil">
         <Card>
           <div className="px-4 py-3.5"><b className="mb-2 block text-[15px]">Dil</b><Segmented label="Dil" value={lang} options={LANGS} onChange={pickLang} /></div>
-          <div className="px-4 py-3.5"><b className="mb-2 block text-[15px]">Görünüş</b><Segmented label="Görünüş" value={theme} options={THEMES} onChange={pickTheme} /></div>
+          <div data-flag="dark_mode" className="px-4 py-3.5"><b className="mb-2 block text-[15px]">Görünüş</b><Segmented label="Görünüş" value={theme} options={THEMES} onChange={pickTheme} /></div>
         </Card>
       </Section>
 

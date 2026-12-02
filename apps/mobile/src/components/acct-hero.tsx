@@ -121,7 +121,7 @@ export function InfoCard({ icon, title, text, tint }: { icon: string; title: str
 
 function AuthButtons({ onIn, onUp }: { onIn: () => void; onUp: () => void }) {
   const { t: tr } = useI18n();
-  return <View style={{ marginTop: 16, gap: 8 }}><Button label={tr('signIn')} onPress={onIn} style={{ width: '100%' }} /><Button kind="outline" label={tr('signUp')} onPress={onUp} style={{ width: '100%' }} /></View>;
+  return <View style={{ marginTop: 16, gap: 8 }}><Button label={tr('signIn')} onPress={onIn} style={{ width: '100%' }} />{A.useFeatures()?.customerSignupsOpen ? <Button kind="outline" label={tr('signUp')} onPress={onUp} style={{ width: '100%' }} /> : null}</View>;
 }
 
 /* ---------- Mesajlar ---------- */
@@ -330,14 +330,14 @@ export function GiftGuestBody({ salons, onIn, onUp }: { salons: Salon[]; onIn: (
     </View>
   );
 }
-export function GiftEmptyBody({ salons, sellers, onBuy, onAddCode, onSalon }: { salons: Salon[]; sellers: Salon[]; onBuy: () => void; onAddCode: () => void; onSalon: (s: Salon) => void }) {
+export function GiftEmptyBody({ salons, sellers, onBuy, onAddCode, onSalon }: { salons: Salon[]; sellers: Salon[]; onBuy?: () => void; onAddCode: () => void; onSalon: (s: Salon) => void }) {
   const { t } = useTheme(); const { t: tr } = useI18n();
   return (
     <View>
       <GiftHero salons={salons} />
       <Head h={tr('acGiftEmpty')} p={tr('acGiftEmptyS')} />
       <View style={{ flexDirection: 'row', gap: 8, marginTop: 14 }}>
-        <Button label={tr('acGiftBuy')} onPress={onBuy} style={{ flex: 1.2, paddingHorizontal: 14 }} />
+        {onBuy ? <Button label={tr('acGiftBuy')} onPress={onBuy} style={{ flex: 1.2, paddingHorizontal: 14 }} /> : null}
         <Button kind="outline" label={tr('hxAddCode')} onPress={onAddCode} style={{ flex: 1, paddingHorizontal: 14 }} />
       </View>
       {sellers.length > 0 ? (

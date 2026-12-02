@@ -1,30 +1,31 @@
 import React, { useEffect, useState } from 'react';
 import { Linking, View } from 'react-native';
-import { router } from 'expo-router';
+import { Redirect, router } from 'expo-router';
 import { Text } from '@/components/Text';
 import { Button } from '@/components/ui';
 import { Chip, Empty, Field, GLbl, Page, SignedOut, Tag, useLoad, useSession } from '@/components/acct';
 import { useTheme } from '@/theme/ThemeContext';
 import { useI18n } from '@/i18n';
 import { font } from '@/theme/tokens';
+import { FlagGate } from '@/components/Soon';
 import * as A from '@/lib/api-account';
 import { isComingSoon } from '@/lib/api';
 import { fill } from '@/components/booking-ui';
 
 const BACK = 'https://getbooqi.tech/me/gift-cards';
 /** F42 Hədiyyə kartı al: pick a saved salon, amount, recipient; ends at the checkout call. Unavailable state when the salon or platform has online sales off. */
-export default function GiftBuy() {
+function GiftBuyScreen() {
   const { t } = useTheme(); const { t: tr, lang } = useI18n(); const s = useSession();
   const fav = useLoad(A.favorites);
   const [salon, setSalon] = useState<A.SavedSalon | null>(null);
   const [sales, setSales] = useState<A.OnlineSales | null | 'off'>(null);
   const [amount, setAmount] = useState<number | null>(null); const [custom, setCustom] = useState('');
   const [to, setTo] = useState(''); const [mail, setMail] = useState(''); const [note, setNote] = useState(''); const [err, setErr] = useState(false); const [soonMsg, setSoonMsg] = useState(''); const [busy, setBusy] = useState(false);
-  const feat = A.useFeatures(); const pay: boolean | null = feat ? feat.onlinePayments && feat.flag('gift_cards', true) : null;
+  const feat = A.useFeatures(); const pay: boolean | null = feat ? feat.onlinePayments : null;
   useEffect(() => { if (!salon) return; setSales(null); setAmount(null); A.onlineSales(salon.id).then(setSales).catch(() => setSales('off')); }, [salon]);
   if (!s) return <SignedOut title={tr('acGiftBuy')} />;
   if (pay === null) return <Page title={tr('acGiftBuy')}><View /></Page>;
-  if (!pay) return <Page title={tr('acGiftBuy')}><Empty icon="gift" title={tr('acGiftSoon')} text={tr('acGiftSoonS')} cta={tr('acGiftClose')} onCta={() => router.back()} /></Page>;
+  if (!pay) return <Redirect href={'/account/gifts' as any} />;
   const on = sales && sales !== 'off' && sales.enabled && sales.giftCards.enabled ? sales : null;
   const presets = on?.giftCards.presets?.length ? on.giftCards.presets : [30, 50, 100];
   const value = amount ?? (Number(custom) || 0);
@@ -58,3 +59,5 @@ export default function GiftBuy() {
     </Page>
   );
 }
+
+export default function GiftBuy() { return <FlagGate flag="gift_cards"><GiftBuyScreen /></FlagGate>; }

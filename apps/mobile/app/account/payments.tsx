@@ -16,7 +16,7 @@ import { openReceipt } from '@/lib/share';
 
 /** F36 Ödəniş. Online payments may be off (staging): saved cards route is then empty or 404, and the honest pay-at-salon state shows. */
 export default function Payments() {
-  const { t } = useTheme(); const { t: tr } = useI18n(); const s = useSession();
+  const { t } = useTheme(); const { t: tr } = useI18n(); const s = useSession(); const feat = A.useFeatures();
   const pay = useLoad((tk) => A.payments(tk, 0));
   const cards = useLoad((tk) => A.cards(tk).catch(() => [] as A.SavedCard[]));
   const [more, setMore] = useState<A.Payment[]>([]); const [page, setPage] = useState(0); const [hasMore, setHasMore] = useState(false);
@@ -25,7 +25,7 @@ export default function Payments() {
   const rows = [...(pay.d?.items ?? []), ...more];
   const loadMore = async () => { const p = page + 1; const r = await A.payments(s.token, p).catch(() => null); if (r) { setMore((m) => [...m, ...r.items]); setPage(p); setHasMore(r.hasMore); } };
   const receipt = async (p: A.Payment) => { try { openReceipt(await A.receiptHtml(s.token, p.receiptUrl), `${tr('acReceipt')} · ${p.salonName}`); } catch {} };
-  if (!pay.loading && !pay.err && rows.length === 0 && !cards.loading && (cards.d?.length ?? 0) === 0) return <Page title={tr('acPayments')} mesh><PayEmptyBody onBrowse={() => router.push('/(tabs)/search' as any)} /></Page>;
+  if (!pay.loading && !pay.err && rows.length === 0 && (!feat?.onlinePayments || (!cards.loading && (cards.d?.length ?? 0) === 0))) return <Page title={tr('acPayments')} mesh><PayEmptyBody onBrowse={() => router.push('/(tabs)/search' as any)} /></Page>;
   return (
     <Page title={tr('acPayments')}>
       <View style={[{ borderRadius: 24, overflow: 'hidden', height: 210, marginTop: 6, backgroundColor: '#1d1730', justifyContent: 'flex-end' }, photoShadow as any]}>
@@ -45,6 +45,7 @@ export default function Payments() {
         ))}
       </View>
 
+      {feat?.onlinePayments ? <>
       <HSec title={tr('acCardsTitle')} style={{ marginTop: 22 }} />
       {cards.d && cards.d.length > 0 ? (
         <Group style={{ marginTop: 0 }}>{cards.d.map((c) => (
@@ -52,6 +53,7 @@ export default function Payments() {
             right={c.is_default ? <Tag kind="v" label={tr('acDefault')} /> : <Pressable onPress={async () => { await A.removeCard(s.token, c.id).catch(() => {}); cards.reload(); }}><Text style={{ fontFamily: font.s, fontSize: 13, color: '#b42318' }}>{tr('acRemove')}</Text></Pressable>} />
         ))}</Group>
       ) : <Card><Text style={{ fontFamily: font.s, fontSize: 13.5, lineHeight: 19, color: t.muted }}>{cards.loading ? '…' : `${tr('acNoCards')}. ${tr('acOnlineOff')}.`}</Text></Card>}
+      </> : null}
 
       <HSec title={tr('acHistory')} style={{ marginTop: 22 }} />
       {pay.loading ? <Skeleton w="100%" h={64} r={16} /> : pay.err ? <Empty icon="cash" title={tr('acLoadFail')} cta={tr('acRetry')} onCta={pay.reload} />

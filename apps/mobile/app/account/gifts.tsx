@@ -11,14 +11,15 @@ import { Empty, Field, HSec, Page, SignedOut, Tag, Title, useLoad, useSession } 
 import { useTheme } from '@/theme/ThemeContext';
 import { useI18n } from '@/i18n';
 import { font, photoShadow } from '@/theme/tokens';
+import { FlagGate } from '@/components/Soon';
 import * as A from '@/lib/api-account';
 import { money } from '@/lib/format';
 import { fill } from '@/components/booking-ui';
 
 /** F41 Hədiyyə kartlarım: each card a photo tile with the salon's name, balance, expiry. */
-export default function Gifts() {
+function GiftsScreen() {
   const { t } = useTheme(); const { t: tr } = useI18n(); const s = useSession();
-  const w = useLoad(A.wallet);
+  const w = useLoad(A.wallet); const feat = A.useFeatures(); const canBuy = !!feat?.onlinePayments;
   const [code, setCode] = useState(''); const [m, setM] = useState<{ ok: boolean; t: string } | null>(null);
   const none = !!w.d && (w.d.giftCards ?? []).length === 0;
   const salons = useShowcase(8, none);
@@ -34,7 +35,7 @@ export default function Gifts() {
   </>);
   if (none) return (
     <Page title={tr('acGiftTitle')} mesh>
-      <GiftEmptyBody salons={salons} sellers={sellers} onBuy={() => router.push('/account/gift-buy' as any)} onAddCode={() => setSheet(true)} onSalon={() => router.push('/account/gift-buy' as any)} />
+      <GiftEmptyBody salons={salons} sellers={canBuy ? sellers : []} onBuy={canBuy ? () => router.push('/account/gift-buy' as any) : undefined} onAddCode={() => setSheet(true)} onSalon={() => { if (canBuy) router.push('/account/gift-buy' as any); }} />
       <BottomSheet open={sheet} onClose={() => setSheet(false)} contentStyle={{ paddingHorizontal: 18, paddingBottom: 28, gap: 8 }}>
         <Text style={{ fontFamily: font.x, fontSize: 18, color: t.ink }}>{tr('acGiftCode')}</Text>
         {codeField}
@@ -44,7 +45,7 @@ export default function Gifts() {
   return (
     <Page title={tr('acGiftTitle')} sub={tr('acGiftSub')}>
       {w.loading ? <Skeleton w="100%" h={216} r={20} /> : w.err ? <Empty icon="gift" title={tr('acLoadFail')} cta={tr('acRetry')} onCta={w.reload} />
-        : cards.length === 0 ? <Empty icon="gift" title={tr('acGiftEmpty')} text={tr('acGiftEmptyS')} cta={tr('acGiftBuy')} onCta={() => router.push('/account/gift-buy' as any)} />
+        : cards.length === 0 ? <Empty icon="gift" title={tr('acGiftEmpty')} text={tr('acGiftEmptyS')} cta={canBuy ? tr('acGiftBuy') : undefined} onCta={() => router.push('/account/gift-buy' as any)} />
         : cards.map((g, i) => (
           <View key={g.code} style={[{ height: i === 0 ? 216 : 150, borderRadius: 20, overflow: 'hidden', marginTop: i ? 12 : 4 }, photoShadow as any]}>
             <Photo uri={null} name={g.businessName ?? 'booqi'} style={{ position: 'absolute', inset: 0 }} />
@@ -61,7 +62,9 @@ export default function Gifts() {
       <Field label={tr('acGiftCodePh')} value={code} onChangeText={setCode} autoCapitalize="characters" autoCorrect={false}
         trailing={<Button label={tr('saveLbl')} size="sm" kind="soft" disabled={code.trim().length < 4} onPress={claim} />} />
       {m ? <Text style={{ fontFamily: font.s, fontSize: 12, color: m.ok ? t.ok : '#b42318', marginTop: 6, marginHorizontal: 4 }}>{m.t}</Text> : null}
-      <Button label={tr('acGiftBuy')} onPress={() => router.push('/account/gift-buy' as any)} style={{ marginTop: 14, width: '100%' }} />
+      {canBuy ? <Button label={tr('acGiftBuy')} onPress={() => router.push('/account/gift-buy' as any)} style={{ marginTop: 14, width: '100%' }} /> : null}
     </Page>
   );
 }
+
+export default function Gifts() { return <FlagGate flag="gift_cards"><GiftsScreen /></FlagGate>; }
