@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import Link from "next/link";
-import { getLocale } from "next-intl/server";
 
 import { apiBase } from "@/lib/api";
 import { apiFetch } from "@/lib/apiFetch";
@@ -18,8 +17,8 @@ import "./business.css";
 
 const pick = async (q?: string): Promise<Lang> => {
   if (q && (LANGS as string[]).includes(q)) return q as Lang;
-  const l = await getLocale();
-  return (LANGS as string[]).includes(l) ? (l as Lang) : "az";
+  // The salon landing is for Baku: Azerbaijani unless the link says otherwise (?lang=en|ru).
+  return "az";
 };
 
 const FALLBACK_MAIL = "mailto:support@getbooqi.tech";
