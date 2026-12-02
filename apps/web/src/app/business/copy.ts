@@ -63,7 +63,7 @@ export const COPY: Record<Lang, Copy> = {
     finalH: "Bu gün başlayın", finalSub: "Yükləmək və başlamaq pulsuzdur.",
     faqH: "Tez-tez verilən suallar",
     faq: [
-      ["Pulsuzdur?", "Bəli, yükləmək və başlamaq pulsuzdur, kart tələb olunmur. Şərtlər dəyişsə, əvvəlcədən xəbər veririk."],
+      ["Pulsuzdur?", "Bəli, yükləmək və başlamaq pulsuzdur, kart tələb olunmur."],
       ["Telefon lazımdır?", "Tətbiq hazırda iPhone üçündür, Android versiyası tezliklə. Kompüterdən işləmək istəsəniz, eyni hesabla brauzerdə new-business.getbooqi.tech ünvanında işləyə bilərsiniz."],
       ["Müştərilər necə rezerv edir?", "Salonunuzun booqi-də öz səhifəsi və linki olur. Müştəri linki Instagram-dan açır və ya salonu booqi-də tapır, xidməti, ustanı və boş vaxtı seçib yazılır. Ödəniş salonda, xidmətdən sonra olur."],
     ],
@@ -105,7 +105,7 @@ export const COPY: Record<Lang, Copy> = {
     finalH: "Start today", finalSub: "Free to download and to start.",
     faqH: "Questions",
     faq: [
-      ["Is it free?", "Yes — downloading and starting is free and no card is needed. If terms ever change, we tell you in advance."],
+      ["Is it free?", "Yes — downloading and starting is free and no card is needed."],
       ["Do I need a phone?", "The app is for iPhone today; Android is coming soon. Prefer a computer? Use the same account in your browser at new-business.getbooqi.tech."],
       ["How do clients book?", "Your salon gets its own booqi page and link. Clients open it from Instagram or find you on booqi, pick a service, a team member and a free time, and book. Payment happens at the salon, after the service."],
     ],
@@ -147,7 +147,7 @@ export const COPY: Record<Lang, Copy> = {
     finalH: "Начните сегодня", finalSub: "Скачать и начать — бесплатно.",
     faqH: "Частые вопросы",
     faq: [
-      ["Это бесплатно?", "Да, скачать и начать — бесплатно, карта не нужна. Если условия изменятся, мы предупредим заранее."],
+      ["Это бесплатно?", "Да, скачать и начать — бесплатно, карта не нужна."],
       ["Нужен ли телефон?", "Сейчас приложение для iPhone, Android скоро. Удобнее с компьютера? Тот же аккаунт работает в браузере: new-business.getbooqi.tech."],
       ["Как клиенты записываются?", "У салона появляется своя страница и ссылка на booqi. Клиент открывает её из Instagram или находит салон на booqi, выбирает услугу, мастера и свободное время. Оплата — в салоне, после услуги."],
     ],
