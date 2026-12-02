@@ -21,7 +21,7 @@ import { AboutTab } from '@/components/salon/AboutTab';
 import { GalleryTab } from '@/components/salon/GalleryTab';
 import { getSalon, getHours, getHighlights, getGallery, type SalonDetail, type HoursDay, type Highlight, type GalleryItem } from '@/lib/api-salon';
 import { prefetchSlots } from '@/lib/api-booking';
-import { isInexact } from '@/components/booking-ui';
+import { fmtPrice, fmtTotal } from '@/components/booking-ui';
 import { salonUrl } from '@/lib/referral';
 import { openSalonChat } from '@/lib/chat-link';
 import { myRefCode } from '@/lib/ref-links';
@@ -51,7 +51,7 @@ function CircleBtn({ icon, label, onPress, filled, color }: { icon: string; labe
 export default function SalonPage() {
   const { id: rawId } = useLocalSearchParams<{ id: string }>();
   const id = String(rawId ?? '');
-  const { t } = useTheme(); const { t: tr } = useI18n(); const ins = useSafeAreaInsets();
+  const { t } = useTheme(); const { t: tr, lang } = useI18n(); const ins = useSafeAreaInsets();
   const [salon, setSalon] = useState<SalonDetail | null | undefined>(undefined);
   const [hours, setHours] = useState<HoursDay[]>([]);
   const [highlights, setHighlights] = useState<Highlight[]>([]);
@@ -124,7 +124,7 @@ export default function SalonPage() {
   const fromPrice = priced.length ? Math.min(...priced.map((s) => s.price)) : null;
   const where = addressLine(salon.address, salon.city);
   const sel = salon.services.filter((x) => picked[x.id]);
-  const selTotal = sel.reduce((a, x) => a + (x.price ?? 0), 0); const selMins = sel.reduce((a, x) => a + x.durationMinutes, 0);
+  const selMins = sel.reduce((a, x) => a + x.durationMinutes, 0);
   const todayH = hours.find((h) => h.day === DAYS[bakuDow()]);
   const now = bakuMinutes();
   const toMin = (hm: string) => Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3, 5));
@@ -224,12 +224,12 @@ export default function SalonPage() {
           {sel.length > 0 ? (
             <>
               <Text style={{ fontFamily: font.s, fontSize: 12.5, color: t.muted }}>{`${sel.length} xidmət · ${duration(selMins)}`}</Text>
-              <Text style={{ fontFamily: font.x, fontSize: 19, color: t.ink }}>{`${money(selTotal, salon.currency)}${isInexact(sel) ? '-dan' : ''}`}</Text>
+              <Text style={{ fontFamily: font.x, fontSize: 19, color: t.ink }}>{fmtTotal(sel, lang, salon.currency).text}</Text>
             </>
           ) : (
             <>
               <Text style={{ fontFamily: font.s, fontSize: 12.5, color: t.muted }}>{salon.name}</Text>
-              {fromPrice != null && <Text style={{ fontFamily: font.x, fontSize: 19, color: t.ink }}>{`${money(fromPrice, salon.currency)}-dan`}</Text>}
+              {fromPrice != null && <Text style={{ fontFamily: font.x, fontSize: 19, color: t.ink }}>{fmtPrice(fromPrice, 'FROM', null, lang, salon.currency)}</Text>}
             </>
           )}
         </View>

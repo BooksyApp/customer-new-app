@@ -1,7 +1,8 @@
 import { brandFallback } from "@/lib/brandFallback";
 import Link from "next/link";
 
-import { realCover, money } from "@/lib/format";
+import { realCover } from "@/lib/format";
+import { formatServicePrice } from "@booqi/shared/price";
 import { salonPath, type PublicSalon } from "@/lib/api";
 import { Icon } from "./Icon";
 
@@ -30,8 +31,8 @@ export function SalonCard({ salon, locale, photo, sponsored, sponsoredLabel, met
           ) : null}
         </div>
         <p className="mt-0.5 truncate text-[13px] text-muted">{[salon.category, meta ?? salon.city].filter(Boolean).join(" · ")}</p>
-        {(from ?? (salon.minPrice != null ? money(salon.minPrice, locale) : null)) && (
-          <p className="mt-1 text-[13px] font-bold text-vtext">{from ?? money(salon.minPrice, locale)}</p>
+        {(from ?? (salon.minPrice != null ? formatServicePrice({ price: salon.minPrice, priceType: "FROM", currency: salon.currency }, locale) : null)) && (
+          <p className="mt-1 text-[13px] font-bold text-vtext">{from ?? formatServicePrice({ price: salon.minPrice, priceType: "FROM", currency: salon.currency }, locale)}</p>
         )}
       </div>
     </Link>

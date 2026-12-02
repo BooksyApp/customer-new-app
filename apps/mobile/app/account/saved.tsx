@@ -10,7 +10,7 @@ import { useTheme } from '@/theme/ThemeContext';
 import { useI18n } from '@/i18n';
 import { cardShadow, font } from '@/theme/tokens';
 import * as A from '@/lib/api-account';
-import { money } from '@/lib/format';
+import { fmtPrice } from '@/components/booking-ui';
 
 const Heart = ({ onPress, label }: { onPress: () => void; label: string }) => (
   <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={{ position: 'absolute', top: 10, right: 10, width: 34, height: 34, borderRadius: 17, backgroundColor: 'rgba(255,255,255,.92)', alignItems: 'center', justifyContent: 'center' }}>
@@ -20,7 +20,7 @@ const Heart = ({ onPress, label }: { onPress: () => void; label: string }) => (
 
 /** F32 Saxlanılanlar: salons and F33 looks, both one card per row in the search-card language (photo, name, one detail line). */
 export default function Saved() {
-  const { t } = useTheme(); const { t: tr } = useI18n(); const s = useSession(); const q = useLocalSearchParams<{ tab?: string }>();
+  const { t } = useTheme(); const { t: tr, lang } = useI18n(); const s = useSession(); const q = useLocalSearchParams<{ tab?: string }>();
   const [tab, setTab] = useState<'salons' | 'looks'>(q.tab === 'looks' ? 'looks' : 'salons');
   const salons = useLoad(A.favorites); const looks = useLoad(A.savedLooks);
   const first = useRef(true); const { reload: rs } = salons; const { reload: rl } = looks;
@@ -54,7 +54,7 @@ export default function Saved() {
             <View style={{ padding: 12, paddingTop: 10 }}>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
                 <Text style={{ flex: 1, fontFamily: font.x, fontSize: 17, color: t.ink }} numberOfLines={1}>{l.title ?? l.salonName}</Text>
-                {l.priceFrom != null ? <Text style={{ fontFamily: font.b, fontSize: 14, color: t.ink }}>{money(l.priceFrom, l.currency)}</Text> : null}
+                {l.priceFrom != null ? <Text style={{ fontFamily: font.b, fontSize: 14, color: t.ink }}>{fmtPrice(l.priceFrom, 'FROM', null, lang, l.currency)}</Text> : null}
               </View>
               {l.title && l.salonName ? <Text style={{ fontFamily: font.s, fontSize: 13, color: t.muted, marginTop: 2 }} numberOfLines={1}>{l.salonName}</Text> : null}
             </View>

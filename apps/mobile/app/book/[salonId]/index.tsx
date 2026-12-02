@@ -10,7 +10,7 @@ import { useTheme } from '@/theme/ThemeContext';
 import { useI18n } from '@/i18n';
 import { Icon } from '@/components/Icon';
 import { Button, Skeleton } from '@/components/ui';
-import { BookNav, Steps, fmtDur, fmtPrice, isInexact } from '@/components/booking-ui';
+import { BookNav, Steps, fmtDur, fmtPrice, fmtTotal } from '@/components/booking-ui';
 import { salonProfile, type BookService, type SalonBook } from '@/lib/api-booking';
 import { useBooking } from '@/lib/booking-state';
 import { aura, font } from '@/theme/tokens';
@@ -22,7 +22,7 @@ const FROM_LOOK_TEXT = (title: string) => `«${title}» üçün xidmət seçildi
 /** F06: services and basket. */
 export default function Services() {
   const { salonId = '', look, lookTitle, lookPhoto, serviceIds } = useLocalSearchParams<{ salonId: string; look?: string; lookTitle?: string; lookPhoto?: string; serviceIds?: string }>();
-  const { t } = useTheme(); const { t: tr } = useI18n(); const ins = useSafeAreaInsets();
+  const { t } = useTheme(); const { t: tr, lang } = useI18n(); const ins = useSafeAreaInsets();
   const bk = useBooking();
   const [salon, setSalon] = useState<SalonBook | null | undefined>(undefined);
   const [cat, setCat] = useState<string | null>(null);
@@ -38,7 +38,7 @@ export default function Services() {
   const rows = (salon?.services ?? []).filter((s) => !active || (active === 'Dəstlər' ? !!s.combo : !s.combo && s.category === active));
   const picked = (id: string) => bk.services.some((s) => s.id === id);
   const toggle = (s: BookService) => bk.patch({ services: picked(s.id) ? bk.services.filter((x) => x.id !== s.id) : [...bk.services, s] });
-  const total = bk.services.reduce((a, s) => a + (s.price ?? 0), 0);
+  const total = fmtTotal(bk.services, lang, bk.salon?.currency).text;
   const mins = bk.services.reduce((a, s) => a + s.durationMinutes, 0);
 
   return (
@@ -86,7 +86,7 @@ export default function Services() {
                     <Text style={{ fontFamily: font.b, fontSize: 15.5, color: t.ink }}>{s.name}</Text>
                     <Text style={{ fontFamily: font.s, fontSize: 13, color: t.muted, marginTop: 2 }}>{[fmtDur(s.durationMinutes), s.combo ? (s.steps ?? []).map((x) => x.name).join(' + ') : (salon?.staff ?? []).filter((p) => p.serviceIds.includes(s.id)).map((p) => p.name.split(' ')[0]).join(', ')].filter(Boolean).join(' · ')}</Text>
                   </View>
-                  <Text style={{ fontFamily: font.b, fontSize: 15.5, color: t.ink }}>{s.price != null ? fmtPrice(s.price, s.priceType, s.priceMax) : ''}</Text>
+                  <Text style={{ fontFamily: font.b, fontSize: 15.5, color: t.ink }}>{s.price != null ? fmtPrice(s.price, s.priceType, s.priceMax, lang, bk.salon?.currency) : ''}</Text>
                   <Pressable onPress={() => toggle(s)} accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={s.name}
                     style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' }}>
                     <View style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? t.violet : 'transparent', borderWidth: on ? 0 : 1.5, borderColor: t.ink3 }}>
@@ -106,7 +106,7 @@ export default function Services() {
           </View>
           <View style={{ flex: 1 }}>
             <Text style={{ fontFamily: font.s, fontSize: 12.5, color: t.muted }}>{fmtDur(mins)}</Text>
-            <Text style={{ fontFamily: font.b, fontSize: 17, color: '#fff' }}>{fmtPrice(total, isInexact(bk.services))}</Text>
+            <Text style={{ fontFamily: font.b, fontSize: 17, color: '#fff' }}>{total}</Text>
           </View>
           <Button label={tr('bkContinue')} onPress={() => router.push(`/book/${salonId}/time` as any)} style={{ height: 52, paddingHorizontal: 20 }} />
         </View>

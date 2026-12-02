@@ -9,9 +9,13 @@
     "./locales": "./src/locales.ts",
     "./dates": "./src/dates.ts",
     "./format": "./src/format.ts",
+    "./price": "./src/price.ts",
     "./categoryGlyphs": "./src/categoryGlyphs.ts",
     "./brandFallback": "./src/brandFallback.ts",
     "./api/core": "./src/api/core.ts",
     "./api/audience": "./src/api/audience.ts"
+  },
+  "scripts": {
+    "test": "node --test src/price.test.ts"
   }
 }

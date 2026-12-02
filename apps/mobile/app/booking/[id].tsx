@@ -24,7 +24,7 @@ const toMin = (hm: string) => { const [h, m] = hm.split(':').map(Number); return
 /** F26: booking detail. F29 ("Gecikirəm") is the late sheet, opened from here or from the meeting-day card. */
 export default function BookingDetail() {
   const { id = '', sheet } = useLocalSearchParams<{ id: string; sheet?: string }>();
-  const { t } = useTheme(); const { t: tr } = useI18n(); const ins = useSafeAreaInsets();
+  const { t } = useTheme(); const { t: tr, lang } = useI18n(); const ins = useSafeAreaInsets();
   const [sess, setSess] = useState(getSession());
   const [b, setB] = useState<Booking | null | 'error'>(null);
   const [late, setLate] = useState(sheet === 'late');
@@ -165,7 +165,7 @@ export default function BookingDetail() {
                     <Text numberOfLines={1} style={{ fontFamily: font.b, fontSize: 14, color: t.ink }}>{x.serviceName}</Text>
                     <Text numberOfLines={1} style={{ fontFamily: font.s, fontSize: 12.5, color: t.muted }}>{[x.staffName, x.endTime ? `${x.time}–${x.endTime}` : x.time].filter(Boolean).join(' · ')}</Text>
                   </View>
-                  {x.price != null && <Text style={{ fontFamily: font.s, fontSize: 13.5, color: t.ink }}>{fmtPrice(x.price)}</Text>}
+                  {x.price != null && <Text style={{ fontFamily: font.s, fontSize: 13.5, color: t.ink }}>{fmtPrice(x.price, x.priceType, x.priceMax, lang, x.currency)}</Text>}
                 </Pressable>
               ))}
             </View>
@@ -173,7 +173,7 @@ export default function BookingDetail() {
           {v.price != null && (
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', borderTopWidth: 1, borderTopColor: t.line, paddingTop: 12 }}>
               <Text style={{ fontFamily: font.b, fontSize: 16, color: t.ink }}>{tr('bkTotalAtSalon')}</Text>
-              <Text style={{ fontFamily: font.b, fontSize: 16, color: t.ink }}>{fmtPrice(v.price)}</Text>
+              <Text style={{ fontFamily: font.b, fontSize: 16, color: t.ink }}>{fmtPrice(v.price, v.priceType, v.priceMax, lang, v.currency)}</Text>
             </View>
           )}
           {b.lateMinutes != null && <Text style={{ fontFamily: font.s, fontSize: 13, color: t.vtext }}>{fill(tr('bkLateSentNote'), { n: String(b.lateMinutes) })}</Text>}
@@ -207,7 +207,7 @@ export default function BookingDetail() {
 
 /** F29: tell the salon how late. Only on the booking's day (the server answers 409 otherwise). */
 function LateSheet({ open, booking, onClose, onReschedule, onSent, token }: { open: boolean; booking: Booking; onClose: () => void; onReschedule: () => void; onSent: (m: number) => void; token: string }) {
-  const { t } = useTheme(); const { t: tr } = useI18n(); const ins = useSafeAreaInsets();
+  const { t } = useTheme(); const { t: tr, lang } = useI18n(); const ins = useSafeAreaInsets();
   const [pick, setPick] = useState(10);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -276,7 +276,7 @@ function ActionSheet({ open, onClose, title, text, children }: { open: boolean; 
 
 /** F28: cancel with an optional reason. The contract has no reason field, so the chosen reason stays on screen only. */
 function CancelSheet({ open, booking, visitParts, token, onClose, onDone, onReschedule }: { open: boolean; booking: Booking; visitParts: Booking[] | null; token: string; onClose: () => void; onDone: () => void; onReschedule: () => void }) {
-  const { t } = useTheme(); const { t: tr } = useI18n(); const ins = useSafeAreaInsets();
+  const { t } = useTheme(); const { t: tr, lang } = useI18n(); const ins = useSafeAreaInsets();
   const reasons = [tr('bkReasonPlans'), tr('bkReasonSick'), tr('bkReasonTime'), tr('bkReasonOther')];
   const [reason, setReason] = useState<string | null>(reasons[0]);
   const [busy, setBusy] = useState(false);
@@ -298,7 +298,7 @@ function CancelSheet({ open, booking, visitParts, token, onClose, onDone, onResc
             <Photo uri={booking.coverUrl} name={booking.salonName} w={300} style={{ flex: 1 }} />
           </View>
           <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={{ fontFamily: font.b, fontSize: 14, color: t.ink }}>{[booking.serviceName, fmtPrice(booking.price)].filter(Boolean).join(' · ')}</Text>
+            <Text style={{ fontFamily: font.b, fontSize: 14, color: t.ink }}>{[booking.serviceName, fmtPrice(booking.price, booking.priceType, booking.priceMax, lang, booking.currency)].filter(Boolean).join(' · ')}</Text>
             <Text style={{ fontFamily: font.s, fontSize: 12.5, color: t.muted, lineHeight: 17 }}>{`${booking.staffName ?? booking.salonName} · ${dateLabel(booking.date)}, ${booking.time}`}</Text>
           </View>
         </View>
@@ -332,7 +332,7 @@ function CancelSheet({ open, booking, visitParts, token, onClose, onDone, onResc
 
 /** F27: pick another day and time. Slots come from the basket endpoint with the booking's own service and master. */
 function RescheduleSheet({ open, booking, visitParts, token, onClose, onDone, onVisitDone }: { open: boolean; booking: Booking; visitParts: Booking[] | null; token: string; onClose: () => void; onDone: (d: { date: string; time: string; endTime: string }) => void; onVisitDone: () => void }) {
-  const { t } = useTheme(); const { t: tr } = useI18n();
+  const { t } = useTheme(); const { t: tr, lang } = useI18n();
   const days = dayList();
   const [day, setDay] = useState(days[0]);
   const [byDay, setByDay] = useState<Record<string, BasketSlot[]>>({});
@@ -415,7 +415,7 @@ function RescheduleSheet({ open, booking, visitParts, token, onClose, onDone, on
 
 /** F30: stars, quick tags and text. The contract takes a rating and a comment; the quick tags stay on screen only. */
 function ReviewSheet({ open, booking, token, onClose, onDone }: { open: boolean; booking: Booking; token: string; onClose: () => void; onDone: () => void }) {
-  const { t } = useTheme(); const { t: tr } = useI18n(); const ins = useSafeAreaInsets();
+  const { t } = useTheme(); const { t: tr, lang } = useI18n(); const ins = useSafeAreaInsets();
   const [stars, setStars] = useState(0);
   const [tags, setTags] = useState<string[]>([]);
   const [text, setText] = useState('');

@@ -31,7 +31,7 @@ const daysUntil = (iso: string, today: Date) => Math.round((parseIso(iso).getTim
 
 /** F11 (upcoming), F22 (meeting day), F23/F24 (past, cancelled), F70 (guest), F72 (no bookings), F74 (upcoming empty), F76 (past empty), F78 (loading), F80 (error), F82 (offline). */
 export default function Bookings() {
-  const { t } = useTheme(); const { t: tr } = useI18n(); const ins = useSafeAreaInsets(); const dockPad = useDockInset();
+  const { t } = useTheme(); const { t: tr, lang } = useI18n(); const ins = useSafeAreaInsets(); const dockPad = useDockInset();
   const [sess, setSess] = useState(getSession());
   const [ready, setReady] = useState(isSessionReady());
   const [rows, setRows] = useState<Booking[] | null>(null);
@@ -208,7 +208,7 @@ function HeroTag({ b }: { b: Booking }) {
 }
 
 function NextCard({ b, days }: { b: Booking; days: number }) {
-  const { t } = useTheme(); const { t: tr } = useI18n();
+  const { t } = useTheme(); const { t: tr, lang } = useI18n();
   return (
     <View style={{ borderRadius: 24, backgroundColor: t.dark ? '#2a2340' : t.ink, padding: 18, marginTop: 6 }}>
       {/* The whole top of the card opens the booking (the buttons below keep their own actions). */}
@@ -222,7 +222,7 @@ function NextCard({ b, days }: { b: Booking; days: number }) {
         <Text numberOfLines={2} style={{ fontFamily: font.s, fontSize: 13.5, color: '#cfc7e6', marginTop: 4 }}>{`${dateLabel(b.date)} · ${b.time} · ${b.salonName}`}</Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12 }}>
           <Photo uri={b.coverUrl} name={b.salonName} w={92} style={{ width: 34, height: 34, borderRadius: 17 }} />
-          <Text numberOfLines={2} style={{ flex: 1, minWidth: 0, fontFamily: font.s, fontSize: 12.5, color: '#fff' }}>{[b.staffName, b.price != null ? fmtPrice(b.price) : null, tr('bkPayAtSalonShort')].filter(Boolean).join(' · ')}</Text>
+          <Text numberOfLines={2} style={{ flex: 1, minWidth: 0, fontFamily: font.s, fontSize: 12.5, color: '#fff' }}>{[b.staffName, b.price != null ? fmtPrice(b.price, b.priceType, b.priceMax, lang, b.currency) : null, tr('bkPayAtSalonShort')].filter(Boolean).join(' · ')}</Text>
           <Icon name="chev" size={16} color="#cfc7e6" />
         </View>
       </Pressable>
@@ -237,7 +237,7 @@ function NextCard({ b, days }: { b: Booking; days: number }) {
 }
 
 const Row = React.memo(function Row({ b }: { b: Booking }) {
-  const { t } = useTheme();
+  const { t } = useTheme(); const { lang } = useI18n();
   const [combo, setCombo] = useState<string | null>(null);
   useEffect(() => { let live = true; packageTitle(b.salonId, b.packageId).then((n) => { if (live) setCombo(n); }); return () => { live = false; }; }, [b.salonId, b.packageId]);
   return (
@@ -246,7 +246,7 @@ const Row = React.memo(function Row({ b }: { b: Booking }) {
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text numberOfLines={2} style={{ fontFamily: font.b, fontSize: 14.5, color: t.ink }}>{combo ?? b.serviceName}</Text>
         <Text numberOfLines={2} style={{ fontFamily: font.s, fontSize: 12.5, color: t.muted, marginTop: 2 }}>{`${combo ? `${b.serviceName} · ` : ''}${dateLabel(b.date)} · ${b.endTime && b.parts ? `${b.time}–${b.endTime}` : b.time} · ${b.salonName}`}</Text>
-        {b.parts && b.staffName ? <Text numberOfLines={1} style={{ fontFamily: font.s, fontSize: 12.5, color: t.muted, marginTop: 1 }}>{[b.staffName, b.price != null ? fmtPrice(b.price) : null].filter(Boolean).join(' · ')}</Text> : null}
+        {b.parts && b.staffName ? <Text numberOfLines={1} style={{ fontFamily: font.s, fontSize: 12.5, color: t.muted, marginTop: 1 }}>{[b.staffName, b.price != null ? fmtPrice(b.price, b.priceType, b.priceMax, lang, b.currency) : null].filter(Boolean).join(' · ')}</Text> : null}
         {b.status.toUpperCase() === 'PENDING' && <Text style={{ fontFamily: font.b, fontSize: 12, color: t.vtext, marginTop: 2 }}>{bookingStatusTag(b).label}</Text>}
       </View>
       <Icon name="chev" size={18} color={t.ink3} />
@@ -255,7 +255,7 @@ const Row = React.memo(function Row({ b }: { b: Booking }) {
 });
 
 const PastCard = React.memo(function PastCard({ b }: { b: Booking }) {
-  const { t } = useTheme(); const { t: tr } = useI18n();
+  const { t } = useTheme(); const { t: tr, lang } = useI18n();
   const cancelled = isCancelled(b);
   return (
     <View style={{ backgroundColor: t.surface, borderRadius: 20, overflow: 'hidden', borderWidth: 1, borderColor: t.line, marginTop: 12 }}>
@@ -273,7 +273,7 @@ const PastCard = React.memo(function PastCard({ b }: { b: Booking }) {
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingVertical: 10 }}>
         <Photo uri={null} name={b.staffName ?? b.salonName} w={60} style={{ width: 30, height: 30, borderRadius: 15 }} />
         <View style={{ flex: 1, minWidth: 0 }}>
-          <Text numberOfLines={1} style={{ fontFamily: font.b, fontSize: 13.5, color: t.ink }}>{[b.staffName, b.price != null ? fmtPrice(b.price) : null].filter(Boolean).join(' · ')}</Text>
+          <Text numberOfLines={1} style={{ fontFamily: font.b, fontSize: 13.5, color: t.ink }}>{[b.staffName, b.price != null ? fmtPrice(b.price, b.priceType, b.priceMax, lang, b.currency) : null].filter(Boolean).join(' · ')}</Text>
           <Text style={{ fontFamily: font.s, fontSize: 12.5, color: t.muted }}>{cancelled ? b.time : tr('bkPayAtSalonShort')}</Text>
         </View>
         {!cancelled && !b.reviewed && !/NO_SHOW|PENDING/i.test(b.status) && <Button kind="soft" size="sm" label={tr('bkReview')} onPress={() => router.push(`/booking/${b.id}?sheet=review` as any)} />}
@@ -291,7 +291,7 @@ function useOpenNow() {
 }
 
 function OpenNowRail({ salons }: { salons: Salon[] }) {
-  const { t } = useTheme(); const { t: tr } = useI18n();
+  const { t } = useTheme(); const { t: tr, lang } = useI18n();
   const open = salons.filter((x) => x.openNow === true).slice(0, 5);
   if (open.length === 0) return null;
   return (
@@ -317,7 +317,7 @@ function OpenNowRail({ salons }: { salons: Salon[] }) {
 
 /** F72 / W19: a fan of real salon photos (brand gradients when none), a headline, two CTAs, an open-now rail and a first-booking nudge. */
 function Empty() {
-  const { t } = useTheme(); const { t: tr } = useI18n();
+  const { t } = useTheme(); const { t: tr, lang } = useI18n();
   const salons = useOpenNow();
   const fan = [0, 1, 2].map((i) => salons[i] ?? null);
   const names = ['booqi', 'salon', 'look'];
@@ -363,7 +363,7 @@ function InfoCard({ icon, title, text }: { icon: string; title: string; text: st
 
 /** F74: the upcoming tab is empty but there are past visits: a compact card, a rebook row for the last salon, discover, open-now. */
 function UpcomingEmpty({ last }: { last?: Booking }) {
-  const { t } = useTheme(); const { t: tr } = useI18n();
+  const { t } = useTheme(); const { t: tr, lang } = useI18n();
   const salons = useOpenNow();
   return (
     <View>
@@ -389,7 +389,7 @@ function UpcomingEmpty({ last }: { last?: Booking }) {
 
 /** F76: no past visits yet. Short text only. */
 function PastEmpty() {
-  const { t: tr } = useI18n();
+  const { t: tr, lang } = useI18n();
   return <InfoCard icon="clock" title={tr('bkPastEmptyT')} text={tr('bkPastEmptyS')} />;
 }
 
@@ -400,7 +400,7 @@ function SkeletonCards() {
 
 /** F80 error / F82 offline, when there is nothing to show yet. */
 function ErrorBlock({ kind, onRetry }: { kind: 'offline' | 'error'; onRetry: () => void }) {
-  const { t } = useTheme(); const { t: tr } = useI18n();
+  const { t } = useTheme(); const { t: tr, lang } = useI18n();
   return (
     <View style={{ alignItems: 'center', marginTop: 70, paddingHorizontal: 18 }}>
       <View style={{ width: 72, height: 72, borderRadius: 36, backgroundColor: t.vsoft, alignItems: 'center', justifyContent: 'center' }}><Icon name={kind === 'offline' ? 'wifioff' : 'refresh'} size={30} color={t.vtext} /></View>
@@ -414,7 +414,7 @@ function ErrorBlock({ kind, onRetry }: { kind: 'offline' | 'error'; onRetry: () 
 
 /** F82: last loaded data stays on screen; a pill says why it may be stale. */
 function StaleBanner({ kind, onRetry }: { kind: 'offline' | 'error'; onRetry: () => void }) {
-  const { t } = useTheme(); const { t: tr } = useI18n();
+  const { t } = useTheme(); const { t: tr, lang } = useI18n();
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, height: 40, paddingHorizontal: 14, borderRadius: 999, backgroundColor: t.dark ? '#2a2340' : t.ink, marginTop: 8 }}>
       <Icon name={kind === 'offline' ? 'wifioff' : 'refresh'} size={18} color="#ffc2cf" />
@@ -426,7 +426,7 @@ function StaleBanner({ kind, onRetry }: { kind: 'offline' | 'error'; onRetry: ()
 
 /** F70: signed out. No list, no private API call: a ghost preview of the next-visit card, three benefits, sign in (returns here), sign up, browse. */
 function Guest({ dockPad, top }: { dockPad: number; top: number }) {
-  const { t } = useTheme(); const { t: tr } = useI18n();
+  const { t } = useTheme(); const { t: tr, lang } = useI18n();
   const [busy, setBusy] = useState(false);
   const fade = t.dark ? 'rgba(20,17,29,0)' : 'rgba(251,247,242,0)';
   const ben = (icon: string, bg: string, fg: string, h: string, p: string) => (

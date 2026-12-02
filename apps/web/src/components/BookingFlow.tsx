@@ -8,8 +8,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { accountApi } from "@/lib/api-account";
 import { api, ApiError, assetUrl, type BasketSlotItem, type PublicSalonProfile, type PublicService, type SalonAddon } from "@/lib/api";
 import { bookingSource } from "@/lib/bookingSource";
-import { money, realCover } from "@/lib/format";
-import { cancelWindowText, fmtPrice, linePrice } from "@/lib/booking-pricing";
+import { realCover } from "@/lib/format";
+import { cancelWindowText, fmtPrice, fmtTotal, linePrice } from "@/lib/booking-pricing";
 import { bookingErrorText } from "@/lib/booking-errors";
 import { useSession } from "@/lib/session";
 import { Block, BookNav, Cta, Ring, SectionHead, StepBar } from "./blocks";
@@ -178,7 +178,7 @@ export function BookingFlow({ profile: p }: { profile: PublicSalonProfile }) {
   // ---- view data (these values used to be painted into the frame) ----
   const cur = !p.currency || p.currency === "AZN" ? "₼" : p.currency;
   const logo = realCover(assetUrl(p.logoUrl)) ?? realCover(p.coverImageUrl);
-  const priceFmt = (v?: number | null, from = false) => (v == null ? "" : `${money(v, locale)} ${cur}${from ? "-dan" : ""}`);
+  const addonP = (a: SalonAddon) => fmtPrice(a.price, cur, a.priceType, null, false, locale);
   const sel = (step === "service" ? picks.map((i) => p.services.find((s) => String(s.id) === i)) : slotOrder(svcs)).filter((s): s is PublicService => !!s);
   const adSel = step === "addons" ? (addons ?? []).filter((a) => adPick.includes(String(a.id))) : chosenAdd;
   const sumMin = sel.reduce((a, s) => a + (s.durationMinutes ?? 0), 0) + adSel.reduce((a, x) => a + (x.duration || 0), 0);
@@ -193,11 +193,11 @@ export function BookingFlow({ profile: p }: { profile: PublicSalonProfile }) {
     if (s.combo) { const st = stepsOf(s); return st.length && st.every((i) => i.price != null) ? st.reduce((a, i) => a + (i.price ?? 0), 0) : s.price ?? null; }
     return multi ? linePrice(p.staff, s, itemOf(s.id)?.staffId, itemOf(s.id)) : linePrice(p.staff, s, staff?.id ?? null);
   };
-  const sumPrice = sel.reduce((a, s) => a + (priceOf(s) ?? 0), 0) + adSel.reduce((a, x) => a + (x.price || 0), 0);
-  // FROM and RANGE prices: a total over them uses the minimums and ends with "-dan".
-  const anyFrom = sel.some((s) => s.priceFrom || s.priceType === "FROM" || s.priceType === "RANGE");
-  const lineP = (s: PublicService) => fmtPrice(priceOf(s), cur, s.priceType, s.priceMax);
-  const total = sel.length ? fmtPrice(sumPrice, cur, null, null, anyFrom) : "";
+  // The top of a RANGE only goes with the list minimum, not with a master's own price.
+  const lineOf = (s: PublicService) => { const v = priceOf(s); return { price: v, priceType: s.priceType, priceMax: v === s.price ? s.priceMax : null }; };
+  const lineP = (s: PublicService) => { const l = lineOf(s); return fmtPrice(l.price, cur, l.priceType, l.priceMax, false, locale); };
+  // FROM / RANGE lines make the total an estimate (`80 ₼-dan`, or a range sum when every variable line has a top).
+  const total = sel.length ? fmtTotal([...sel.map(lineOf), ...adSel.map((a) => ({ price: a.price, priceType: a.priceType }))], cur, locale).text : "";
   const names = sel.map((s) => s.name).join(" + ");
   const itemStaff = Array.from(new Set((basket[time ?? ""] ?? []).map((i) => i.staffName).filter(Boolean))).join(", ");
   const when = date && time ? shortDay(date) : "";
@@ -281,7 +281,7 @@ export function BookingFlow({ profile: p }: { profile: PublicSalonProfile }) {
           </div>
         ))}
         {adSel.map((a) => (
-          <div key={a.id} className="flex justify-between gap-3 text-[14px]"><span>{a.name} <span className="text-muted">+{a.duration} dəq</span></span><b className="shrink-0">{priceFmt(a.price)}</b></div>
+          <div key={a.id} className="flex justify-between gap-3 text-[14px]"><span>{a.name} <span className="text-muted">+{a.duration} dəq</span></span><b className="shrink-0">{addonP(a)}</b></div>
         ))}
         {screen !== "service" && screen !== "addons" && when && time && (
           <div className="flex justify-between gap-3 border-t border-line pt-2.5 text-[13.5px]"><span className="text-muted">{`${staffName || "İstənilən usta"} · ${when}`}</span><b>{time}</b></div>
@@ -335,7 +335,7 @@ export function BookingFlow({ profile: p }: { profile: PublicSalonProfile }) {
                   <span className="block font-extrabold leading-tight">{s.name}</span>
                   <span className="mt-0.5 block text-[13px] text-muted">{dur(s.durationMinutes)}{s.description ? ` · ${s.description}` : ""}</span>
                 </span>
-                <span className="shrink-0 text-right text-[15px] font-extrabold">{fmtPrice(s.price, cur, s.priceType, s.priceMax)}</span>
+                <span className="shrink-0 text-right text-[15px] font-extrabold">{fmtPrice(s.price, cur, s.priceType, s.priceMax, false, locale)}</span>
                 <span aria-hidden className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${on ? "bg-violet text-white" : "border border-line text-ink"}`}><Icon n={on ? "check" : "plus"} s={16} /></span>
               </button>
             </li>
@@ -362,7 +362,7 @@ export function BookingFlow({ profile: p }: { profile: PublicSalonProfile }) {
                   <span className="block font-extrabold leading-tight">{a.name}</span>
                   <span className="mt-0.5 block text-[13px] text-muted">{a.duration ? `+${a.duration} dəq` : ""}{a.description ? `${a.duration ? " · " : ""}${a.description}` : ""}</span>
                 </span>
-                <span className="shrink-0 text-[15px] font-extrabold">{priceFmt(a.price)}</span>
+                <span className="shrink-0 text-[15px] font-extrabold">{addonP(a)}</span>
                 <span aria-hidden className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${on ? "bg-violet text-white" : "border border-line text-ink"}`}><Icon n={on ? "check" : "plus"} s={16} /></span>
               </button>
             </li>
@@ -498,7 +498,7 @@ export function BookingFlow({ profile: p }: { profile: PublicSalonProfile }) {
               {!s.combo && multi && (() => { const it = itemOf(s.id); return it ? <p className="pl-3 text-[12.5px] text-muted">{`${it.staffName ?? "İstənilən usta"}${it.startTime ? ` · ${it.startTime}${it.endTime ? `–${it.endTime}` : ""}` : ""}`}</p> : null; })()}
             </div>
           ))}
-          {adSel.map((a) => <div key={a.id} className="flex justify-between gap-3"><span className="font-semibold">{a.name}</span><b className="shrink-0">{priceFmt(a.price)}</b></div>)}
+          {adSel.map((a) => <div key={a.id} className="flex justify-between gap-3"><span className="font-semibold">{a.name}</span><b className="shrink-0">{addonP(a)}</b></div>)}
           <div className="flex justify-between border-t border-line pt-3 text-[17px]"><b>Cəmi</b><b>{total}</b></div>
         </div>
         <div className="space-y-1 bg-oksoft p-4 text-[13px] font-semibold text-ok">

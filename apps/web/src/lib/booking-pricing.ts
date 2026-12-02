@@ -1,4 +1,4 @@
-import { money } from "@/lib/format";
+import { formatServicePrice, formatTotal } from "@booqi/shared/price";
 import type { BasketSlotItem, PublicService, PublicStaff } from "./api";
 
 /**
@@ -16,20 +16,20 @@ export function linePrice(
   return term != null ? term : s.price ?? null;
 }
 
-/** Currency sign: the manat for AZN (or no currency), else the ISO code. */
-export const currencySign = (cur?: string | null) => (!cur || cur === "AZN" ? "₼" : cur);
+export { currencySign } from "@booqi/shared/price";
 
 /**
- * A price as the customer reads it (mirrors apps/mobile fmtPrice): FROM → `35 ₼-dan`; RANGE with a top → `30–50 ₼`;
- * FIXED → `35 ₼`. Totals that include a FROM / RANGE line pass the minimum and `fromTotal` (ends with "-dan").
+ * A price as the customer reads it (one wording for web and the app, see @booqi/shared/price): FIXED `35 ₼`, free `Pulsuz`,
+ * FROM `35 ₼-dan`, RANGE `30–50 ₼`. `fromTotal` marks a total that includes a from-price (an open estimate); for a total over
+ * several lines use `fmtTotal`.
  */
-export function fmtPrice(n: number | null | undefined, cur?: string | null, priceType?: string | null, priceMax?: number | null, fromTotal = false): string {
-  if (n == null) return "";
-  const sym = currencySign(cur);
-  const t = (priceType ?? "").toUpperCase();
-  if (t === "RANGE" && priceMax != null && priceMax > n && !fromTotal) return `${money(Math.round(n), "az")}–${money(Math.round(priceMax), "az")} ${sym}`;
-  const dan = fromTotal || t === "FROM" || t === "RANGE" ? "-dan" : "";
-  return `${money(Math.round(n), "az")} ${sym}${dan}`;
+export function fmtPrice(n: number | null | undefined, cur?: string | null, priceType?: string | null, priceMax?: number | null, fromTotal = false, locale = "az"): string {
+  return formatServicePrice({ price: n, priceType: fromTotal ? "FROM" : priceType, priceMax, currency: cur }, locale);
+}
+
+/** Total of price lines: exact when every line is, else an estimate (`80 ₼-dan`, or a range sum `80–120 ₼`). */
+export function fmtTotal(items: { price: number | null | undefined; priceType?: string | null; priceMax?: number | null }[], cur?: string | null, locale = "az") {
+  return formatTotal(items, locale, cur);
 }
 
 /** "Pulsuz ləğv: görüşə N saat qalana qədər" when the salon has a free-cancel window; null otherwise. */

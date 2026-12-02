@@ -16,7 +16,7 @@ export const hm = (s: string) => s.slice(11, 16);
 export const dayShort = (s: string) => { const d = new Date(s); return `${d.getDate()} ${MONTHS[d.getMonth()]}`; };
 export const dayLong = (s: string) => `${WEEKDAYS[new Date(s).getDay()]}, ${dayShort(s)}`;
 export const cover = (b: B) => realCover(b.coverImageUrl) ?? brandFallback(b.companyName, true);
-export const money = (b: B) => { const v = b.priceAfterDiscount ?? b.price; return v != null ? fmtPrice(v, b.currency) : ""; };
+export const money = (b: B, locale = "az") => { const v = b.priceAfterDiscount ?? b.price; return v != null ? fmtPrice(v, b.currency, b.priceType, b.priceMax, false, locale) : ""; };
 export const timeRange = (b: B) => (b.endAt && b.endAt !== b.startAt ? `${hm(b.startAt)}–${hm(b.endAt)}` : hm(b.startAt));
 
 export type Geo = { lat: number; lng: number } | null;

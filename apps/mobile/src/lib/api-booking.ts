@@ -1,3 +1,4 @@
+import { formatTotal } from '@booqi/shared/price';
 import { ApiError, assetUrl, num, request, str } from './api';
 import { invalidate } from './live';
 import { mockBookings, mockCreate, mockEta, mockSalon, mockSlots } from './mocks-booking';
@@ -23,7 +24,7 @@ export type BasketSlotItem = { serviceId: string; staffId: string | null; staffN
 export type BasketSlot = { startTime: string; endTime: string; items: BasketSlotItem[]; /** The items come back in the order they will run, which is not the order the customer ticked. */ reordered?: boolean };
 export type Booking = {
   id: string; salonId: string; salonName: string; serviceName: string; staffName: string | null; date: string; time: string; endTime: string;
-  status: string; price: number | null; currency: string | null; coverUrl: string | null; address: string | null; lateMinutes: number | null; cancelledBy: string | null;
+  status: string; price: number | null; /** FIXED once the visit is paid (the price is final); FROM / RANGE until then. Missing = FIXED. */ priceType?: string | null; priceMax?: number | null; currency: string | null; coverUrl: string | null; address: string | null; lateMinutes: number | null; cancelledBy: string | null;
   serviceId?: string | null; staffId?: string | null;
   /** Rows of one combo share this id (null for an ordinary booking). */
   packageId?: string | null;
@@ -240,12 +241,17 @@ const norm = (r: any): Booking => {
   return {
     id: String(r.id), salonId: String(r.companyId ?? r.businessId ?? ''), salonName: String(r.companyName ?? r.businessName ?? ''), serviceName: String(r.serviceName ?? ''),
     staffName: str(r.staffName), date: at.slice(0, 10), time: at.slice(11, 16), endTime: end.slice(11, 16), status: String(r.status ?? ''),
-    price: num(r.priceAfterDiscount) ?? num(r.price), currency: str(r.currency), coverUrl: assetUrl(str(r.coverImageUrl)) ?? null, address: str(r.addressFull),
+    price: num(r.priceAfterDiscount) ?? num(r.price), priceType: str(r.priceType), priceMax: num(r.priceMax), currency: str(r.currency), coverUrl: assetUrl(str(r.coverImageUrl)) ?? null, address: str(r.addressFull),
     lateMinutes: typeof r.lateMinutes === 'number' ? r.lateMinutes : null, cancelledBy: str(r.cancelledBy),
     cancellationReason: str(r.cancellationReason) ?? (r.cancelledBy && String(r.cancelledBy).toUpperCase() !== 'CUSTOMER' ? str(r.cancellationNote) : null),
     serviceId: str(r.serviceId), staffId: str(r.staffId), visitId: str(r.visitId), visitIndex: typeof r.visitIndex === 'number' ? r.visitIndex : null, reviewed: r.reviewed === true || r.hasReview === true || r.reviewId != null || r.reviewRating != null, packageId: r.packageId != null ? String(r.packageId) : null,
   };
 };
+/** priceType / priceMax of a visit made of several rows: FROM when any row is open, RANGE when all variable rows have a top. */
+function visitKind(rows: Booking[]): { priceType: string; priceMax: number | null } {
+  const t = formatTotal(rows.map((r) => ({ price: r.price, priceType: r.priceType, priceMax: r.priceMax })));
+  return { priceType: t.kind, priceMax: t.kind === 'RANGE' ? t.max : null };
+}
 const STATUS_ORDER = ['PENDING', 'CONFIRMED', 'COMPLETED', 'NO_SHOW'];
 /**
  * The rows of one visit as one booking: first start - last end, the services and masters of its parts, the visit total, and the
@@ -262,7 +268,7 @@ export function mergeVisit(rows: Booking[]): Booking {
   const staff = Array.from(new Set(shown.map((p) => p.staffName).filter(Boolean) as string[]));
   return {
     ...first, parts, status, packageId: samePkg, serviceName: shown.map((p) => p.serviceName).join(' + '), staffName: staff.length ? staff.join(', ') : null,
-    time: shown[0].time, endTime: shown[shown.length - 1].endTime, price: shown.reduce<number | null>((a, p) => (a == null || p.price == null ? null : a + p.price), 0),
+    time: shown[0].time, endTime: shown[shown.length - 1].endTime, price: shown.reduce<number | null>((a, p) => (a == null || p.price == null ? null : a + p.price), 0), ...visitKind(shown),
     reviewed: parts.some((p) => p.reviewed),
   };
 }

@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { api, type Look, type StoryRing } from "@/lib/api";
 import { realCover } from "@/lib/format";
+import { formatServicePrice } from "@booqi/shared/price";
 import { lookBookUrl } from "@/lib/spec/live";
 import { useSession } from "@/lib/session";
 
@@ -22,7 +23,7 @@ const ago = (iso: string | null) => { if (!iso) return ""; const h = Math.floor(
 async function itemsFor(ring: StoryRing): Promise<Item[]> {
   if (ring.items?.length) return ring.items.map((x) => ({ id: x.id, video: x.kind === "VIDEO", photo: x.url, caption: x.caption ?? "", tag: "", ago: ago(x.createdAt), look: null }));
   const ls = (await allLooks()).filter((l) => l.salonId === ring.salonId).slice(0, 8);
-  if (ls.length) return ls.map((l) => ({ id: l.id, photo: l.photoUrl, caption: l.title ?? "", tag: [l.serviceName, l.priceFrom != null ? `${l.priceFrom} ₼` : null].filter(Boolean).join(" · "), ago: ago(l.createdAt), look: l }));
+  if (ls.length) return ls.map((l) => ({ id: l.id, photo: l.photoUrl, caption: l.title ?? "", tag: [l.serviceName, l.priceFrom != null ? formatServicePrice({ price: l.priceFrom, priceType: "FROM", currency: l.currency }, "az") : null].filter(Boolean).join(" · "), ago: ago(l.createdAt), look: l }));
   const c = realCover(ring.coverUrl);
   return c ? [{ id: `c${ring.salonId}`, photo: c, caption: "", tag: "", ago: "", look: null }] : [];
 }

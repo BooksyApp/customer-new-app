@@ -7,7 +7,7 @@ import { useEffect, useState } from "react";
 import { api, type CustomerBooking } from "@/lib/api";
 import { canCancel } from "@/lib/booking-status";
 import { formatWith } from "@/lib/dates";
-import { money } from "@/lib/format";
+import { money as moneyOf } from "./bookings-ui";
 import { USE_MOCKS } from "@/lib/mocks";
 import { useSession } from "@/lib/session";
 import { Icon } from "./Icon";
@@ -47,7 +47,7 @@ export function BookingDetail({ id }: { id: string }) {
         <Row k={t("service")} v={(b.visitServices?.length ? b.visitServices : [b.serviceName ?? ""]).join(" + ")} />
         {b.staffName && <Row k={t("specialist")} v={b.staffName} />}
         {b.addressFull && <Row k={t("address")} v={b.addressFull} />}
-        <Row k={t("price")} v={money(b.priceAfterDiscount ?? b.price ?? null, locale)} />
+        <Row k={t("price")} v={moneyOf(b, locale) || "—"} />
         <Row k={t("payment")} v={t("atSalon")} />
       </dl>
       {canCancel(b) && (

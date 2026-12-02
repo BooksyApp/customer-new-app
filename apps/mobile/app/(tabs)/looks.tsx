@@ -28,6 +28,7 @@ const PAGE = 24;
 const VIEWABILITY = { itemVisiblePercentThreshold: 60, minimumViewTime: 40 } as const; // stable object: FlashList needs it
 import { dockTop } from '@/lib/dock';
 import { PROOF_MIN, money } from '@/lib/format';
+import { fmtPrice } from '@/components/booking-ui';
 const AnimatedFlashList: any = Animated.createAnimatedComponent(FlashList as any);
 
 type Rx = { liked: boolean; saved: boolean };
@@ -47,6 +48,7 @@ function Burst({ x, y, k }: { x: number; y: number; k: number }) {
 }
 
 const Row = memo(function Row({ look, h, index, active, near, sy, rx, onLike, onSave, tr }: RowProps) {
+  const { lang } = useI18n();
   const [burst, setBurst] = useState({ x: 0, y: 0, k: 0 });
   const [bad, setBad] = useState(false);
   const clean = useSharedValue(0);
@@ -70,7 +72,7 @@ const Row = memo(function Row({ look, h, index, active, near, sy, rx, onLike, on
   const like = () => { pulse.value = withSequence(withSpring(1.3, { damping: 8, stiffness: 400 }), withSpring(1)); onLike(look); };
   const save = () => onSave(look);
   const meta = [look.serviceName, look.staffName].filter(Boolean) as string[];
-  const price = [look.serviceName ?? look.title, look.priceFrom != null ? `${look.priceFrom} ${look.currency ?? '₼'}-dan` : null].filter(Boolean).join(' · ');
+  const price = [look.serviceName ?? look.title, look.priceFrom != null ? fmtPrice(look.priceFrom, 'FROM', null, lang, look.currency) : null].filter(Boolean).join(' · ');
   const want = () => router.push({ pathname: '/book/[salonId]', params: { salonId: look.salonId, look: look.id, lookTitle: look.title ?? look.serviceName ?? '', lookPhoto: look.photoUrl } } as any);
   const salon = () => router.push({ pathname: '/salon/[id]', params: { id: look.salonId } } as any);
   const uri = thumb(look.photoUrl, 800);
