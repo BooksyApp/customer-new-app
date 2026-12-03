@@ -16,9 +16,9 @@ async function urls(): Promise<{ android: string; ios: string }> {
   try {
     const res = await apiFetch(`${apiBase()}/api/public/platform`, { next: { revalidate: 60 } });
     if (!res.ok) return { android: "", ios: "" };
-    const p = (await res.json()) as { appStoreUrls?: { customerAndroidOptin?: string; customerIos?: string } };
+    const p = (await res.json()) as { appStoreUrls?: { customerAndroidOptin?: string; customerAndroid?: string; customerIos?: string } };
     const ok = (u?: string) => { const s = String(u ?? "").trim(); return /^https?:\/\//i.test(s) ? s : ""; };
-    return { android: ok(p.appStoreUrls?.customerAndroidOptin), ios: ok(p.appStoreUrls?.customerIos) };
+    return { android: ok(p.appStoreUrls?.customerAndroidOptin) || ok(p.appStoreUrls?.customerAndroid), ios: ok(p.appStoreUrls?.customerIos) };
   } catch { return { android: "", ios: "" }; }
 }
 
@@ -47,16 +47,13 @@ export default async function AndroidTestPage({ searchParams }: { searchParams: 
           <div className="mx-auto mt-10 max-w-[480px] text-ink md:mt-16">
             <h1 className="text-[30px] font-extrabold leading-[1.1] tracking-[-.02em] text-white md:text-[40px]">{c.title}</h1>
             <div className="mt-6 rounded-card bg-surface p-6 shadow-card">
-              {u.android ? (
-                <div className="flex flex-col gap-3">
-                  <a href={u.android} className="bz-btn bz-btn-v">{c.android}</a>
+              {u.android && (
+                <div className="mb-5 flex flex-col gap-3">
+                  <a href={u.android} target="_blank" rel="noopener" className="bz-btn bz-btn-v">{c.android}</a>
                 </div>
-              ) : (
-                <>
-                  <p className="mb-5 text-[15px] leading-relaxed text-muted">{c.explain}</p>
-                  <AndroidTestForm lang={lang} initialEmail={email} app="CUSTOMER" />
-                </>
               )}
+              <p className="mb-5 text-[15px] leading-relaxed text-muted">{c.explain}</p>
+              <AndroidTestForm lang={lang} initialEmail={email} app="CUSTOMER" />
               {u.ios && <a href={u.ios} className={`bz-btn mt-4 w-full shadow-[inset_0_0_0_1px_var(--line)] ${u.android ? "" : "text-ink"}`}>{c.ios}</a>}
             </div>
           </div>
