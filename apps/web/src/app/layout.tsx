@@ -25,9 +25,12 @@ const SITE = process.env.NEXT_PUBLIC_SITE_URL || "https://new-app.getbooqi.tech"
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE),
-  title: { default: "booqi", template: "%s · booqi" },
-  description: "Salon, barber, nail, brow and spa bookings in one place.",
-  openGraph: { siteName: "booqi", type: "website", images: ["/og/og-image.png"] },
+  title: { default: "booqi — salon, bərbər və spa üçün onlayn yazılış", template: "%s · booqi" },
+  description: "Salon, bərbər, dırnaq, qaş və spa məkanları bir yerdə: qiymətləri, rəyləri və boş vaxtları gör, onlayn yazıl. Ödəniş salonda.",
+  openGraph: { siteName: "booqi", type: "website", locale: "az_AZ", images: ["/og/og-image-az.png"] },
+  twitter: { card: "summary_large_image" },
+  // Google Search Console, URL-prefix property https://getbooqi.tech/ (HTML tag method).
+  verification: { google: "PbD5tQ0IJq1nWr0mJC8rSPXlN_PC4uF8hvY6II-TlOU" },
 };
 export const viewport: Viewport = { themeColor: "#6f52ed", width: "device-width", initialScale: 1 };
 

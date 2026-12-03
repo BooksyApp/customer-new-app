@@ -1,7 +1,7 @@
 import type { MetadataRoute } from "next";
 
 export default function robots(): MetadataRoute.Robots {
-  const base = process.env.NEXT_PUBLIC_SITE_URL || "https://booqi.app";
+  const base = (process.env.NEXT_PUBLIC_SITE_URL || "https://new-app.getbooqi.tech").replace(/\/+$/, "");
   return {
     rules: [
       // The signed-in half is nobody's search result, and crawling it would only produce
