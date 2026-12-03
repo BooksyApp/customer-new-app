@@ -61,7 +61,7 @@ export const makeCardDefault = (tk: string, id: string) => request<void>(`/api/c
 export type OnlineSales = { enabled: boolean; currency: string; giftCards: { enabled: boolean; min?: number; max?: number; presets?: number[] }; wallet: { enabled: boolean } };
 export type Features = {
   onlinePayments: boolean; walletEnabled: boolean; flags: Record<string, boolean>;
-  customerSignupsOpen: boolean; announcement: string; supportWhatsapp: string; supportEmail: string; appMaintenance: boolean; appMaintenanceMessage: string; minAppVersion: string; appStoreUrls: { ios: string; android: string };
+  customerSignupsOpen: boolean; announcement: string; supportWhatsapp: string; supportEmail: string; appMaintenance: boolean; appMaintenanceMessage: string; minAppVersion: string; latestAppVersion: string; appStoreUrls: { ios: string; android: string };
   oauth: { google: boolean; apple: boolean };
   /** Strict: only an explicit `true` is on. A missing key or a failed first read is OFF (the last good value is used before that). */
   flag: (key: string) => boolean;
@@ -76,7 +76,7 @@ export const makeFeatures = (r: any): Features => {
     onlinePayments: r?.onlinePayments === true, walletEnabled: r?.walletEnabled === true || flags.booqi_wallet === true, flags,
     customerSignupsOpen: r?.customerSignupsOpen === true, announcement: s(r?.announcement), supportWhatsapp: s(r?.supportWhatsapp), supportEmail: s(r?.supportEmail),
     appMaintenance: r?.appMaintenance === true, appMaintenanceMessage: s(r?.appMaintenanceMessage),
-    minAppVersion: s(r?.minAppVersion), appStoreUrls: { ios: s(r?.appStoreUrls?.ios), android: s(r?.appStoreUrls?.android) },
+    minAppVersion: s(r?.minAppVersion), latestAppVersion: s(r?.latestAppVersion), appStoreUrls: { ios: s(r?.appStoreUrls?.ios), android: s(r?.appStoreUrls?.android) },
     oauth: { google: !!r?.oauth?.google, apple: !!r?.oauth?.apple },
     flag: (k: string) => flags[k] === true,
   };

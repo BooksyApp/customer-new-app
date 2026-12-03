@@ -1,5 +1,7 @@
 import React from 'react';
-import { Linking, Platform, View } from 'react-native';
+import { Linking, Modal, Platform, View } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Button } from '@/components/ui';
 import { Redirect } from 'expo-router';
 import Constants from 'expo-constants';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -56,5 +58,47 @@ export function Announcement() {
     <View testID="announcement" accessibilityRole="alert" style={{ marginTop: 10, padding: 12, borderRadius: 14, backgroundColor: t.vsoft }}>
       <Text style={{ fontFamily: font.b, fontSize: 13.5, lineHeight: 19, color: t.vtext }}>{feat.announcement}</Text>
     </View>
+  );
+}
+
+const NUDGE_KEY = 'booqi.updateNudge.v1';
+/** Once per launch: "Sonra" (or a failed storage read) keeps the dialog closed until the next start. */
+let nudgeHandled = false;
+
+/** Soft "new version available" dialog: latestAppVersion is newer than this build and the build is not below minAppVersion (the forced gate above). "Sonra" snoozes that version for 24 h. Never blocks. */
+export function UpdateNudge() {
+  const { t } = useTheme(); const { t: tr } = useI18n(); const feat = A.useFeatures();
+  const ver = Constants.expoConfig?.version ?? '';
+  const latest = feat?.latestAppVersion ?? '';
+  const eligible = !nudgeHandled && !!ver && !!latest && older(ver, latest) && !(feat?.minAppVersion && older(ver, feat.minAppVersion));
+  const [show, setShow] = React.useState(false);
+  React.useEffect(() => {
+    if (!eligible) { setShow(false); return; }
+    let live = true;
+    (async () => {
+      try {
+        const raw = await AsyncStorage.getItem(NUDGE_KEY);
+        const s = raw ? (JSON.parse(raw) as { version?: string; until?: number }) : null;
+        if (s?.version === latest && typeof s.until === 'number' && Date.now() < s.until) { nudgeHandled = true; return; }
+        if (live) setShow(true);
+      } catch { nudgeHandled = true; }
+    })();
+    return () => { live = false; };
+  }, [eligible, latest]);
+  if (!show || !eligible) return null;
+  const later = () => { nudgeHandled = true; setShow(false); AsyncStorage.setItem(NUDGE_KEY, JSON.stringify({ version: latest, until: Date.now() + 24 * 3600_000 })).catch(() => {}); };
+  const url = Platform.OS === 'ios' ? feat?.appStoreUrls.ios : feat?.appStoreUrls.android;
+  const update = () => { nudgeHandled = true; setShow(false); if (url) Linking.openURL(url).catch(() => {}); };
+  return (
+    <Modal transparent animationType="fade" visible statusBarTranslucent onRequestClose={later}>
+      <View testID="update-nudge" style={{ flex: 1, backgroundColor: 'rgba(20,17,29,.5)', alignItems: 'center', justifyContent: 'center', padding: 28 }}>
+        <View accessibilityViewIsModal style={{ width: '100%', maxWidth: 340, borderRadius: 24, padding: 22, backgroundColor: t.surface }}>
+          <Text style={{ fontFamily: font.b, fontSize: 18, lineHeight: 24, color: t.ink, textAlign: 'center' }}>{tr('acNewTitle')}</Text>
+          <Text style={{ fontFamily: font.r, fontSize: 14.5, lineHeight: 21, color: t.muted, textAlign: 'center', marginTop: 8 }}>{tr('acNewText').replace('{v}', latest)}</Text>
+          <Button label={tr('acUpdateCta')} onPress={update} style={{ alignSelf: 'stretch', marginTop: 18 }} />
+          <Button label={tr('acNewLater')} kind="soft" onPress={later} style={{ alignSelf: 'stretch', marginTop: 8 }} />
+        </View>
+      </View>
+    </Modal>
   );
 }
