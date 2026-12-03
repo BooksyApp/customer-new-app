@@ -3,7 +3,10 @@ import Link from "next/link";
 
 import { apiBase } from "@/lib/api";
 import { apiFetch } from "@/lib/apiFetch";
-import { AndroidTestForm, EMAIL_RE } from "./AndroidTestClient";
+import { AndroidTestForm } from "./AndroidTestClient";
+
+// Defined here: a value exported from a "use client" module is a client reference on the server.
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 import { COPY, type Lang, LANGS } from "./copy";
 import "../business/business.css";
 
