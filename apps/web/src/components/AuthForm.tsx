@@ -17,6 +17,9 @@ import { SpecPage } from "./SpecPage";
 import { SoonCard } from "./FlagsRoot";
 import { useFeatures } from "@/lib/useFeatures";
 
+/** ?email= prefill: trimmed, only if it looks like an email (never submitted automatically). */
+const prefillEmail = (raw: string | null): string => { const e = (raw ?? "").trim(); return e.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) ? e : ""; };
+
 const own = (el: Element) => (el.textContent ?? "").trim();
 
 /**
@@ -27,8 +30,8 @@ export function AuthForm() {
   const sp = useSearchParams(); const feat = useFeatures();
   const router = useRouter();
   const { signIn } = useSession();
-  const [mode, setMode] = useState<"in" | "up">(sp.get("mode") === "up" ? "up" : "in");
-  const [v, setV] = useState({ email: sp.get("email") ?? "", pw: "", first: "", last: "", phone: "", ref: (sp.get("ref") ?? "").toUpperCase().slice(0, 40) });
+  const [mode, setMode] = useState<"in" | "up">(["up", "register"].includes(sp.get("mode") ?? "") ? "up" : "in");
+  const [v, setV] = useState({ email: prefillEmail(sp.get("email")), pw: "", first: "", last: "", phone: "", ref: (sp.get("ref") ?? "").toUpperCase().slice(0, 40) });
   const [err, setErr] = useState(""), [busy, setBusy] = useState(false), [show, setShow] = useState(false);
   const next = safeNext(sp.get("next"), "/");
   // Email OTP: the code step after sign-up, or after signing in to an unverified account.
