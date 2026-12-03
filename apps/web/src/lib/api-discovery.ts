@@ -134,6 +134,7 @@ export function staffRatings(reviews: PublicReview[]): Map<Id, { average: number
 
 import { api, type PublicSalon as Salon } from "@/lib/api";
 import { offerStillRunning } from "@/lib/offers";
+import { salonCategories } from "@/lib/salon-categories";
 
 export type SearchFilter = {
   query?: string;
@@ -214,17 +215,17 @@ export function priceSteps(currency: string | null): number[] {
  * already shows (the market, or every country when the market has none), so the counts
  * match what a click opens.
  */
-export function offeredCategories<C extends { name: string }>(
+export function offeredCategories<C extends { name: string; slug?: string }>(
   categories: C[],
-  salons: Pick<PublicSalon, "category">[]
+  salons: Pick<PublicSalon, "category" | "categories">[]
 ): (C & { salonCount: number })[] {
   const counts = new Map<string, number>();
   for (const salon of salons) {
-    const name = salon.category?.trim();
-    if (name) counts.set(name, (counts.get(name) ?? 0) + 1);
+    // Any of a salon's categories counts, once each.
+    for (const name of new Set(salonCategories(salon).map((c) => c.trim()).filter(Boolean))) counts.set(name, (counts.get(name) ?? 0) + 1);
   }
   return categories
-    .map((c) => ({ ...c, salonCount: counts.get(c.name) ?? 0 }))
+    .map((c) => ({ ...c, salonCount: (counts.get(c.name) ?? 0) + (c.slug && c.slug !== c.name ? counts.get(c.slug) ?? 0 : 0) }))
     .filter((c) => c.salonCount > 0)
     .sort((a, b) => b.salonCount - a.salonCount);
 }

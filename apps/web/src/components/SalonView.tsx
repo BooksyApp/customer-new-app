@@ -16,6 +16,7 @@ import { Icon } from "./Icon";
 import { SalonLooks } from "./LooksExplore";
 import { Sheet } from "./Sheet";
 import { Sk } from "./Skeletons";
+import { categoryText, salonCategories } from "@/lib/salon-categories";
 
 type Tab = "services" | "team" | "reviews" | "about" | "works";
 const TABS: { id: Tab; label: string }[] = [
@@ -166,7 +167,7 @@ export function SalonView({ profile: p, portfolio, hours }: { profile: PublicSal
       <div className="relative">
         <div className="md:wrap md:pt-6">
           <nav aria-label="breadcrumb" className="mb-3 hidden text-[13px] text-muted md:block">
-            <Link href="/" className="hover:text-ink">Kəşf</Link> / {p.category && <><Link href={`/search?category=${encodeURIComponent(p.category)}`} className="hover:text-ink">{p.category}</Link> / </>}{p.city && <>{p.city} / </>}<span className="text-ink">{p.name}</span>
+            <Link href="/" className="hover:text-ink">Kəşf</Link> / {salonCategories(p)[0] && <><Link href={`/search?category=${encodeURIComponent(salonCategories(p)[0])}`} className="hover:text-ink">{categoryText(salonCategories(p)[0])}</Link> / </>}{p.city && <>{p.city} / </>}<span className="text-ink">{p.name}</span>
           </nav>
           <div className="relative grid md:grid-cols-4 md:grid-rows-2 md:gap-2 md:overflow-hidden md:rounded-[24px]">
             <div className="relative h-[300px] overflow-hidden bg-fill md:col-span-2 md:row-span-2 md:h-[420px]">
@@ -190,6 +191,11 @@ export function SalonView({ profile: p, portfolio, hours }: { profile: PublicSal
           {logo && <div className="absolute -top-12 left-4 md:hidden"><Ring src={logo} name={p.name} size={72} className="shadow-card" /></div>}
           <div className="pt-7 md:pt-0">
             <h1 className="flex flex-wrap items-center gap-2 text-[28px] font-extrabold leading-[1.1] tracking-tight text-ink md:text-[40px]">{p.name}{p.verified && <Icon n="verified" s={24} className="text-vtext" />}</h1>
+            {salonCategories(p).length > 0 && (
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {salonCategories(p).slice(0, 3).map((c) => <Link key={c} href={`/search?category=${encodeURIComponent(c)}`} className="rounded-full bg-fill px-3 py-1 text-[12.5px] font-semibold text-ink hover:bg-gsoft">{categoryText(c)}</Link>)}
+              </div>
+            )}
             <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[14px]">
               {avg !== null && <span className="flex items-center gap-1 font-bold"><Icon n="star" s={15} fill className="text-star" />{rate(avg)}<span className="font-medium text-muted">· {reviewsN} rəy</span></span>}
               {status && <span className={`font-bold ${status.open ? "text-ok" : "text-muted"}`}>{status.open ? `Açıqdır, ${status.time}-dək` : status.kind === "closed" ? "Bağlıdır" : `${status.time}-də açılır`}</span>}

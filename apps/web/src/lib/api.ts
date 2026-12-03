@@ -9,6 +9,13 @@ import { APP_AUDIENCE } from "@booqi/shared/api/audience";
 import { apiFetch } from "./apiFetch";
 import { soonText, onFeatureDisabled } from "./features";
 
+/** A string array from the wire; undefined when absent so the caller falls back to `category`. */
+const strList = (v: unknown): string[] | undefined => {
+  if (!Array.isArray(v)) return undefined;
+  const out = v.map((x) => str(x)).filter((x): x is string => !!x);
+  return out.length ? out : undefined;
+};
+
 /** UUID migration: a public id is the row's UUID string — never a number. */
 export type Id = string;
 
@@ -333,6 +340,8 @@ export type PublicSalon = {
   createdAt: string | null;
   recentBookings: number;
   category: string | null;
+  /** All the salon's categories, primary first. Absent on an older server: use `category`. */
+  categories?: string[];
   /** False when the salon is listed but takes bookings by phone only. */
   onlineBookingEnabled: boolean;
   /** The platform has checked this salon. Decided in the back office. */
@@ -605,6 +614,8 @@ export type PublicSalonProfile = {
   longitude: number | null;
   coverImageUrl: string | null;
   category: string | null;
+  /** All the salon's categories, primary first. Absent on an older server: use `category`. */
+  categories?: string[];
   depositPercent: number | null;
   cancellationWindowHours: number | null;
   lateCancellationFee: number | null;
@@ -791,6 +802,7 @@ function normalizeSalon(raw: Record<string, unknown>): PublicSalon | null {
     createdAt: str(raw?.createdAt),
     recentBookings: typeof raw?.recentBookings === "number" ? raw.recentBookings : 0,
     category: str(raw?.category),
+    categories: strList(raw?.categories),
     // Absent on an older server means "yes": a salon must not drop out of booking
     // because a field was added after it was deployed.
     onlineBookingEnabled: raw?.onlineBookingEnabled !== false,
@@ -854,6 +866,7 @@ function normalizeProfile(raw: Record<string, unknown>, id: Id): PublicSalonProf
     longitude: num(raw?.longitude),
     coverImageUrl: assetUrl(str(raw?.coverImageUrl)),
     category: str(raw?.category),
+    categories: strList(raw?.categories),
     depositPercent: num(raw?.depositPercent),
     cancellationWindowHours: num(raw?.cancellationWindowHours),
     lateCancellationFee: num(raw?.lateCancellationFee),

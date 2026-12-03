@@ -5,6 +5,7 @@ import { realCover } from "@/lib/format";
 import { formatServicePrice } from "@booqi/shared/price";
 import { salonPath, type PublicSalon } from "@/lib/api";
 import { Icon } from "./Icon";
+import { categoryText, salonCategories } from "@/lib/salon-categories";
 
 /**
  * A salon in a shelf or grid. No time pills here by rule: times show only once a service is known.
@@ -30,7 +31,10 @@ export function SalonCard({ salon, locale, photo, sponsored, sponsoredLabel, met
             <span className="flex shrink-0 items-center gap-1 text-[14px] font-bold"><Icon n="star" s={14} fill className="text-star" />{salon.ratingAverage.toFixed(1)}<span className="font-medium text-muted">({salon.reviewCount})</span></span>
           ) : null}
         </div>
-        <p className="mt-0.5 truncate text-[13px] text-muted">{[salon.category, meta ?? salon.city].filter(Boolean).join(" · ")}</p>
+        <div className="mt-1 flex items-center gap-1.5 overflow-hidden text-[13px] text-muted">
+          {salonCategories(salon).slice(0, 3).map((c) => <span key={c} className="shrink-0 whitespace-nowrap rounded-full bg-fill px-2 py-0.5 text-[12px] font-semibold text-ink">{categoryText(c)}</span>)}
+          {(meta ?? salon.city) && <span className="min-w-0 truncate">{meta ?? salon.city}</span>}
+        </div>
         {(from ?? (salon.minPrice != null ? formatServicePrice({ price: salon.minPrice, priceType: "FROM", currency: salon.currency }, locale) : null)) && (
           <p className="mt-1 text-[13px] font-bold text-vtext">{from ?? formatServicePrice({ price: salon.minPrice, priceType: "FROM", currency: salon.currency }, locale)}</p>
         )}

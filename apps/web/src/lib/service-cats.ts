@@ -1,4 +1,5 @@
 import type { PublicSalon } from "./api";
+import { salonCategories } from "@/lib/salon-categories";
 
 /** The category names the mobile app uses. A salon belongs to one when its own services (or name) mention a keyword — the business-type string ("Hair salon") alone is not enough for Saç. */
 export type ServiceCat = { id: string; label: string; kw: string[]; /** business types that are this category by definition */ types?: string[] };
@@ -19,7 +20,8 @@ export const catLabelOf = (v: string) => catById(v)?.label ?? v;
 const hay = (s: PublicSalon) => lower(`${s.name} ${(s.topServices ?? []).join(" ")} ${s.matchedService?.name ?? ""}`);
 export function salonInCat(s: PublicSalon, v: string): boolean {
   const c = catById(v);
-  if (!c) return lower(s.category ?? "") === lower(v); // old links with the API business type
-  if (c.types?.some((t) => lower(t) === lower(s.category ?? ""))) return true;
+  const own = salonCategories(s).map(lower); // any of the salon's categories counts
+  if (!c) return own.includes(lower(v)); // old links with the API business type
+  if (c.types?.some((t) => own.includes(lower(t)))) return true;
   const h = hay(s); return c.kw.some((w) => h.includes(w));
 }
