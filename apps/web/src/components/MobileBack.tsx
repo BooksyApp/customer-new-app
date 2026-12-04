@@ -6,7 +6,7 @@ import { useEffect } from "react";
 /** Pages with no tab bar and no header of their own on phones: sign in, sign up, recovery, invites, gift cards, account deletion. */
 const NEEDS_BACK = /^\/(signin|forgot-password|reset-password|delete-account|invite|gift)(\/|$)/;
 /** Pages that draw the spec header with the logo: the logo must take you home. */
-const LOGO_HOME = /^\/(for-business)(\/|$)/;
+const LOGO_HOME = /^\/(for-business|signin|forgot-password|reset-password|delete-account|invite|gift)(\/|$)/;
 
 /**
  * Phones only.
@@ -20,10 +20,17 @@ export function MobileBack() {
   const router = useRouter();
   const show = NEEDS_BACK.test(path);
 
+  // Desktop header of the auth pages draws a round back arrow next to the logo that is wired to nothing: hide it (CSS, glue.css).
+  useEffect(() => {
+    if (!NEEDS_BACK.test(path)) return;
+    document.documentElement.setAttribute("data-authhdr", "");
+    return () => document.documentElement.removeAttribute("data-authhdr");
+  }, [path]);
+
   useEffect(() => {
     if (!LOGO_HOME.test(path)) return;
     const wire = () => {
-      document.querySelectorAll<HTMLElement>(".mhd img, .mhd .logo, .hd .logo").forEach((el) => {
+      document.querySelectorAll<HTMLElement>(".mhd img, .mhd .logo, .hd .logo, .hd > .row > img, .hd > div > img").forEach((el) => {
         if (el.getAttribute("data-home")) return;
         el.setAttribute("data-home", "1");
         el.setAttribute("role", "link");

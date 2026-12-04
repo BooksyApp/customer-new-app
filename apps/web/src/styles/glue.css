@@ -187,3 +187,6 @@ footer.ft{margin-top:56px}
 .mback{position:fixed;z-index:60;top:calc(env(safe-area-inset-top,0px) + 12px);left:12px;width:42px;height:42px;border-radius:999px;border:1px solid rgba(29,23,48,.08);background:rgba(255,255,255,.94);color:#1d1730;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 18px -8px rgba(29,23,48,.35);backdrop-filter:blur(6px);cursor:pointer}
 .mback:active{transform:scale(.95)}
 @media (min-width:900px){.mback{display:none}}
+
+/* Auth pages, desktop header: the round back arrow beside the logo does nothing; the logo takes you home instead. */
+html[data-authhdr] .hd .circ:has(use[href="#i-back"]){display:none}
