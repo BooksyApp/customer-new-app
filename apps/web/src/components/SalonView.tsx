@@ -18,6 +18,26 @@ import { Sheet } from "./Sheet";
 import { Sk } from "./Skeletons";
 import { categoryText, salonCategories } from "@/lib/salon-categories";
 
+/** A calm placeholder for a section the salon has not filled in yet: icon, one line, an optional action. */
+function EmptyBlock({ kind, title, body, action }: { kind: "services" | "team" | "reviews" | "works"; title: string; body: string; action?: React.ReactNode }) {
+  const paths: Record<string, string> = {
+    services: "M6 3v6a3 3 0 0 0 6 0V3M9 12v9M18 3c-1.7 1.4-3 3.6-3 6.5S16.3 14 18 14v7",
+    team: "M16 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2M9.5 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM21 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8",
+    reviews: "M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z",
+    works: "M4 5h16v14H4zM4 16l4.5-4.5 3.5 3.5 3-3L20 16M9 9.5h.01",
+  };
+  return (
+    <div className="flex flex-col items-center rounded-[20px] border border-dashed border-line bg-fill/50 px-6 py-9 text-center">
+      <span className="flex h-12 w-12 items-center justify-center rounded-full bg-surface text-vtext shadow-card">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={paths[kind]} /></svg>
+      </span>
+      <p className="mt-3 text-[15px] font-extrabold text-ink">{title}</p>
+      <p className="mt-1 max-w-[320px] text-[13.5px] leading-snug text-muted">{body}</p>
+      {action && <div className="mt-4">{action}</div>}
+    </div>
+  );
+}
+
 type Tab = "services" | "team" | "reviews" | "about" | "works";
 const TABS: { id: Tab; label: string }[] = [
   { id: "services", label: "Xidmətlər" }, { id: "team", label: "Komanda" }, { id: "reviews", label: "Rəylər" }, { id: "about", label: "Haqqında" }, { id: "works", label: "İşlər" },
@@ -162,7 +182,7 @@ export function SalonView({ profile: p, portfolio, hours }: { profile: PublicSal
   );
 
   return (
-    <div className="pb-32 md:pb-0">
+    <div className="min-h-[75vh] pb-32 md:pb-20">
       {/* Cover: full-bleed on phone (back button over it), a mosaic on desktop */}
       <div className="relative">
         <div className="md:wrap md:pt-6">
@@ -243,13 +263,13 @@ export function SalonView({ profile: p, portfolio, hours }: { profile: PublicSal
                   </li>
                 );
               })}
-              {list.length === 0 && <li className="text-muted">Hələ xidmət əlavə edilməyib.</li>}
+              {list.length === 0 && <li><EmptyBlock kind="services" title="Xidmətlər tezliklə əlavə olunacaq" body="Salon qiymət siyahısını hələ doldurmayıb. Sualınız varsa, birbaşa salona yazın." action={<button type="button" onClick={openChat} disabled={msgBusy} className="inline-flex h-11 items-center gap-2 rounded-full border border-line bg-surface px-5 text-[14px] font-bold text-ink"><Icon n="chat" s={16} />Salona yaz</button>} /></li>}
             </ul>
           </section>
 
           <section id="s-team" className={`${sect("team")} scroll-mt-32 pt-8`}>
             <SectionHead title="Komanda" />
-            {p.staff.length === 0 ? <p className="text-muted">Komanda hələ göstərilməyib.</p> : (
+            {p.staff.length === 0 ? <EmptyBlock kind="team" title="Komanda hələ göstərilməyib" body="Ustaların profili salon tərəfindən əlavə olunduqda burada görünəcək." /> : (
               <div className="no-bar -mx-4 flex gap-3 overflow-x-auto px-4 md:mx-0 md:grid md:grid-cols-4 md:gap-4 md:overflow-visible md:px-0">
                 {p.staff.map((m) => (
                   <div key={m.id} className="w-[112px] shrink-0 text-center md:w-auto">
@@ -264,7 +284,7 @@ export function SalonView({ profile: p, portfolio, hours }: { profile: PublicSal
 
           <section id="s-reviews" className={`${sect("reviews")} scroll-mt-32 pt-8`}>
             <SectionHead title="Rəylər" meta={avg !== null ? <span className="flex items-center gap-1 text-ink"><Icon n="star" s={14} fill className="text-star" />{rate(avg)} · {reviewsN}</span> : undefined} />
-            {p.reviews.length === 0 ? <p className="text-muted">Hələ rəy yoxdur.</p> : (
+            {p.reviews.length === 0 ? <EmptyBlock kind="reviews" title="Hələ rəy yoxdur" body="Rəylər yalnız salonda xidmət alan müştərilərdən gəlir. İlk rəy sizinki ola bilər." /> : (
               <ul className="grid gap-3 md:grid-cols-2">
                 {p.reviews.slice(0, 6).map((r) => (
                   <li key={r.id}>
@@ -308,7 +328,7 @@ export function SalonView({ profile: p, portfolio, hours }: { profile: PublicSal
           <section id="s-works" className={`${sect("works")} scroll-mt-32 pt-8`}>
             <SalonLooks salonId={String(p.id)} />
             <SectionHead title="İşlər" meta={photos.length > 1 ? `${photos.length} foto` : undefined} />
-            {photos.length === 0 ? <p className="text-muted">Hələ foto yoxdur.</p> : (
+            {photos.length === 0 ? <EmptyBlock kind="works" title="Hələ iş nümunəsi yoxdur" body="Salon öz işlərinin fotolarını əlavə etdikdə burada görünəcək." /> : (
               <>
                 <div className="grid grid-cols-3 gap-2 md:grid-cols-4">
                   {photos.slice(0, 8).map((u, i) => <button key={u + i} type="button" onClick={() => setGallery(true)} className="aspect-square overflow-hidden rounded-[16px] bg-fill"><img src={u} alt="" loading="lazy" className="h-full w-full object-cover transition duration-500 hover:scale-105" /></button>)}
