@@ -1,6 +1,5 @@
 import Link from "next/link";
 
-import { CategoryFilter } from "@/components/CategoryFilter";
 import { api } from "@/lib/api";
 import { pageMeta } from "@/lib/seo";
 
@@ -31,108 +30,41 @@ const ICONS: [RegExp, string][] = [
 const FALLBACK = "M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8zM18.5 15l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z";
 const iconOf = (k: string) => ICONS.find(([re]) => re.test(k))?.[1] ?? FALLBACK;
 
-/** What people actually book there, so a tile says more than its name (and the filter finds "manikür"). */
-const HINT: Record<string, string> = {
-  "hair-salon": "Saç kəsimi, boya, fen, düzləşdirmə",
-  barbershop: "Kişi saç kəsimi, saqqal, üz təraşı",
-  "nail-salon": "Manikür, pedikür, gel lak",
-  "brows-lashes": "Qaş dizaynı, kirpik artırma, laminasiya",
-  makeup: "Gündəlik, axşam və gəlin makiyajı",
-  "hair-removal": "Lazer, mum, şuqarinq",
-  "skin-care": "Üz təmizləmə, pilinq, baxım",
-  massage: "Klassik, relaks, anti-selülit",
-  "spa-wellness": "Spa proqramları, hamam, sauna",
-  "aesthetic-medicine": "Botoks, filler, mezoterapiya",
-  "tattoo-piercing": "Tatu, pirsinq, tatu silinməsi",
-  dental: "Müayinə, təmizləmə, ağartma",
-  fitness: "Fərdi məşq, yoqa, pilates",
-  "pet-grooming": "Yuyulma, tük kəsimi, dırnaq",
-  other: "Digər gözəllik və baxım xidmətləri",
-};
-
-const GROUPS: { title: string; tone: string; slugs: string[] }[] = [
-  { title: "Gözəllik", tone: "c1", slugs: ["hair-salon", "barbershop", "nail-salon", "brows-lashes", "makeup", "hair-removal"] },
-  { title: "Baxım və rahatlıq", tone: "c2", slugs: ["skin-care", "massage", "spa-wellness"] },
-  { title: "Tibb və digər", tone: "c3", slugs: [] },
+/** Photos the site already has; categories without one get their line icon in the same circle. */
+const ART: [RegExp, string][] = [
+  [/hair-removal|epil/i, ""], [/hair|saç|sac/i, "hair"], [/nail|dırnaq/i, "nails"], [/barber|bərbər/i, "barber"],
+  [/brow|lash|kirpik|qaş/i, "lashes"], [/make|makiyaj/i, "makeup"], [/spa|wellness|sağlamlıq/i, "spa"], [/skin|kosmet|facial/i, "facial"],
+  [/massage|masaj/i, "spa"],
 ];
+const artOf = (k: string) => ART.find(([re]) => re.test(k))?.[1] || "";
 
-type Row = { name: string; label: string; salonCount?: number; slug?: string; names?: Record<string, string> };
+type Row = { name: string; label: string; slug?: string; salonCount?: number };
 
-/** Every service category on booqi, grouped; a tile opens the search for it. */
+/** Every category, as small tiles: a picture and the name, in the order set in admin (Categories). */
 export default async function CategoriesPage() {
-  // The site speaks Azerbaijani: labels come in AZ whatever the browser asks for.
   const rows = (await api.categories("az")) as Row[];
-  const slug = (r: Row) => r.slug ?? r.name.toLowerCase().replace(/[^a-z]+/g, "-");
-  const groups = GROUPS.map((g, gi) => ({
-    ...g,
-    rows: rows.filter((r) => (gi === GROUPS.length - 1 ? !GROUPS.some((x) => x.slugs.includes(slug(r))) : g.slugs.includes(slug(r)))),
-  })).filter((g) => g.rows.length > 0);
-
   return (
-    <div className="wrap py-6 md:py-10">
-      <nav aria-label="Naviqasiya" className="text-[13px] font-semibold text-muted">
-        <ol className="flex items-center gap-1.5">
-          <li><Link href="/" className="rounded hover:text-ink">Ana səhifə</Link></li>
-          <li aria-hidden>/</li>
-          <li aria-current="page" className="text-ink">Kateqoriyalar</li>
-        </ol>
+    <div className="wrap py-8 md:py-12">
+      <nav aria-label="breadcrumb" className="mb-3 text-[13px] text-muted">
+        <Link href="/" className="hover:text-ink">Ana səhifə</Link> / <span className="text-ink">Kateqoriyalar</span>
       </nav>
-
-      <header className="mt-4 grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,380px)] md:items-end md:gap-10">
-        <div>
-          <h1 className="text-[28px] font-extrabold leading-[1.1] tracking-[-0.025em] md:text-[36px]">Nə etdirmək istəyirsən?</h1>
-          <p className="mt-2 max-w-[52ch] text-[15px] leading-relaxed text-muted">Xidmət növünü seç — salonları, qiymətləri və boş vaxtları bir yerdə gör.</p>
-        </div>
-        {rows.length > 0 && <CategoryFilter target="cats" />}
-      </header>
-
-      {rows.length === 0 ? (
-        <p className="mt-8 rounded-[20px] border border-line bg-surface p-6 text-muted">Kateqoriyalar yüklənmədi. Bir az sonra yenidən yoxla.</p>
-      ) : (
-        <div id="cats" className="mt-7 space-y-7 md:mt-9 md:space-y-9">
-          {groups.map((g) => (
-            <section key={g.title} data-g aria-label={g.title}>
-              <h2 className="mb-3 text-[13px] font-extrabold uppercase tracking-[0.08em] text-muted">{g.title}</h2>
-              <ul className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-3">
-                {g.rows.map((c) => {
-                  const s = slug(c);
-                  const hint = HINT[s];
-                  const words = [c.label, c.name, hint, ...Object.values(c.names ?? {})].filter(Boolean).join(" ").toLocaleLowerCase("az");
-                  return (
-                    <li key={c.name} data-k={words}>
-                      <Link
-                        href={`/search?category=${encodeURIComponent(c.name)}`}
-                        className="group flex h-full flex-col gap-3 rounded-[20px] border border-line bg-surface p-3.5 text-ink transition duration-200 hover:border-vsoft hover:shadow-card focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet motion-safe:hover:-translate-y-0.5 motion-safe:active:translate-y-0 motion-safe:active:scale-[.985] sm:flex-row sm:items-center sm:gap-4 sm:p-4"
-                      >
-                        <span className={`${g.tone} flex h-12 w-12 shrink-0 items-center justify-center rounded-[16px] text-vtext transition duration-200 motion-safe:group-hover:scale-105`}>
-                          <svg aria-hidden width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={iconOf(`${s} ${c.name}`)} /></svg>
-                        </span>
-                        <span className="min-w-0 flex-1">
-                          <span className="block text-[15px] font-extrabold leading-tight tracking-[-0.01em]">{c.label}</span>
-                          {hint && <span className="mt-1 line-clamp-2 block text-[12.5px] leading-snug text-muted sm:line-clamp-1 sm:text-[13px]">{hint}</span>}
-                          {c.salonCount ? <span className="mt-1 block text-[12.5px] font-bold text-vtext">{c.salonCount} salon</span> : null}
-                        </span>
-                        <svg aria-hidden width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="hidden shrink-0 text-muted transition duration-200 group-hover:text-vtext motion-safe:group-hover:translate-x-0.5 sm:block"><path d="m9 6 6 6-6 6" /></svg>
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
-            </section>
-          ))}
-          <p id="cat-empty" hidden className="rounded-[20px] border border-line bg-surface p-6 text-center text-[15px] text-muted">
-            Belə kateqoriya tapılmadı. Başqa söz yoxla və ya <Link href="/search" className="font-bold text-vtext underline-offset-2 hover:underline">bütün salonlara bax</Link>.
-          </p>
-        </div>
-      )}
-
-      <Link href="/search" className="group mt-8 flex items-center justify-between gap-4 rounded-[20px] bg-vsoft px-5 py-4 text-vtext transition hover:brightness-[.98] md:mt-10">
-        <span>
-          <span className="block text-[15px] font-extrabold">Hələ qərar verməmisən?</span>
-          <span className="mt-0.5 block text-[13.5px] font-semibold opacity-80">Yaxınlıqdakı bütün salonlara xəritədə bax</span>
-        </span>
-        <span className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full bg-violet px-5 text-[14px] font-bold text-white transition motion-safe:group-hover:translate-x-0.5">Salonlara bax</span>
-      </Link>
+      <h1 className="h1">Bütün kateqoriyalar</h1>
+      <div className="mt-6 grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-6">
+        {rows.map((c, i) => {
+          const key = `${c.slug ?? ""} ${c.name}`;
+          const art = artOf(key);
+          return (
+            <Link key={c.name} href={`/search?category=${encodeURIComponent(c.name)}`} className={`cat c${(i % 4) + 1} text-ink transition hover:-translate-y-0.5 active:scale-[.98]`} style={{ height: 124, gap: 8, fontSize: 13.5, textAlign: "center" }}>
+              {art
+                ? <img src={`/art/cat-${art}.webp`} alt="" style={{ width: 56, height: 56 }} />
+                : <span aria-hidden className="flex h-14 w-14 items-center justify-center rounded-full border-[3px] border-white bg-white text-vtext">
+                    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={iconOf(key)} /></svg>
+                  </span>}
+              <span className="leading-tight">{c.label}</span>
+            </Link>
+          );
+        })}
+      </div>
     </div>
   );
 }
