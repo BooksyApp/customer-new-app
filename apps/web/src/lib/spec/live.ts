@@ -102,7 +102,12 @@ async function stories(ctx: Ctx) {
   for (const r of ctx.roots) {
     r.querySelectorAll<HTMLElement>(".stories").forEach((box) => {
       const holder = box.closest<HTMLElement>(".card") ?? box.parentElement ?? box;
-      if (!rows.length) { void holder; return; }
+      // No real stories yet: drop the design's sample rings ("Brow Nur" and the empty circles); only "Sizin üçün" stays.
+      if (!rows.length) {
+        void holder;
+        if (!USE_MOCKS) Array.from(box.querySelectorAll<HTMLElement>(".story")).slice(1).forEach((e) => e.remove());
+        return;
+      }
       const own0 = box.querySelector(".story"); // "Sizin üçün" stays first
       const oldSt = Array.from(box.querySelectorAll<HTMLElement>(".story")).slice(1); let k0 = 0; // reuse the spec's ring elements in place
       const max = r.closest(".mob") ? 8 : 12;
