@@ -4,6 +4,8 @@
  * Blocks whose API is still deferred are hidden unless NEXT_PUBLIC_USE_MOCKS=true.
  */
 import { categoryLabel, loadCategoryLabels } from "@/lib/category-labels";
+import { catArt } from "@/lib/category-art";
+import { offeredCategories } from "@/lib/api-discovery";
 import { flagOn, platformFeatures } from "@/lib/features";
 import { clientMarket } from "@/lib/market";
 import { api, assetUrl, salonPath, type Look, type PublicSalon, type SavedSalon } from "@/lib/api";
@@ -140,6 +142,9 @@ async function home(ctx: Ctx) {
   const first100 = cIlk.length ? cIlk : all.filter((s) => s.ilk100);
   const up = books.filter((b) => !["CANCELLED", "COMPLETED", "NO_SHOW"].includes(b.status) && new Date(b.endAt).getTime() > Date.now()).sort((a, b) => a.startAt.localeCompare(b.startAt));
   const past = books.filter((b) => b.status === "COMPLETED");
+  // The real catalog in admin order, in Azerbaijani (the sample tile names are only placeholders).
+  const catRows = ((await api.categories("az").catch(() => [])) as { name: string; slug?: string; label?: string }[]).filter((c) => !/^other$/i.test(c.slug ?? c.name));
+  const catCnt = new Map(offeredCategories(catRows, all).map((c) => [c.name, c.salonCount]));
   for (const r of ctx.roots) {
     setMob(!!r.closest(".mob"));
     // greeting
@@ -226,11 +231,19 @@ async function home(ctx: Ctx) {
       if (!reviews.length) { if (!USE_MOCKS) hideSec(rv); }
       else fillCards(rv.nodes, ".card", reviews.slice(0, 3).map((x) => `<div class="card" style="padding:22px">${Array.from({ length: Math.max(1, Math.min(5, Math.round(x.rating))) }, () => '<svg class="ic icf star" style="width:16px;height:16px"><use href="#i-star"/></svg>').join("")}<div style="font-size:18px;font-weight:600;line-height:1.4;margin:12px 0">«${esc(x.comment)}»</div><div class="sm t-m b7">${esc(x.authorName)} · <span style="color:var(--ink)">${esc(x.salonName)}</span></div></div>`));
     }
-    // categories: real counts
-    r.querySelectorAll<HTMLElement>(".cat").forEach((c) => {
-      const l = Array.from(c.querySelectorAll("b, span, div")).find((e) => /\d+\s*salon/.test(txt(e)) && !e.children.length);
-      const name = txt(c).replace(/\d+\s*salon.*$/, "").trim(); const n = catCount(all, name);
+    // categories: tiles come from the real catalog (admin controls names, order and visibility); the last "Hamısı" tile stays
+    const tiles = Array.from(r.querySelectorAll<HTMLElement>(".cat"));
+    const allTile = tiles.find((t) => /^Hamısı/.test(txt(t)));
+    tiles.filter((t) => t !== allTile).forEach((t, i) => {
+      const c = catRows[i];
+      if (!c) { hide(t); return; }
+      const label = c.label || c.name;
+      const art = catArt(`${c.slug ?? ""} ${c.name} ${label}`);
+      const im = t.querySelector("img"); if (im && art) im.setAttribute("src", `/art/cat-${art}.webp`);
+      const tn = Array.from(t.childNodes).find((n) => n.nodeType === 3 && (n.textContent ?? "").trim()); if (tn) tn.textContent = label;
+      const l = Array.from(t.querySelectorAll("span")).find((e) => !e.children.length); const n = catCnt.get(c.name);
       if (l) { if (n) l.textContent = `${n} salon`; else hide(l); }
+      go(t, `/search?category=${encodeURIComponent(c.name)}`);
     });
     purgeSamples(r);
   }

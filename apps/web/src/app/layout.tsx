@@ -11,6 +11,7 @@ import { cspNonce } from "@/lib/nonce";
 import { StoryHost } from "@/components/StoryViewer";
 import { BookingSourceTracker } from "@/components/BookingSourceTracker";
 import { LocationPrompt } from "@/components/LocationPrompt";
+import { PopularSearches } from "@/components/PopularSearches";
 import { RouteProgress } from "@/components/RouteProgress";
 import { FlagsRoot } from "@/components/FlagsRoot";
 import "./globals.css";
@@ -56,6 +57,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <ImgSrcset />
           <BookingSourceTracker />
           <LocationPrompt />
+          <PopularSearches />
         </NextIntlClientProvider>
       </body>
     </html>
