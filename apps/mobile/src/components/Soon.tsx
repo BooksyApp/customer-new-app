@@ -39,7 +39,7 @@ export function PlatformGate({ children }: { children: React.ReactNode }) {
   const ver = Constants.expoConfig?.version ?? '';
   const needUpdate = !!feat && !!feat.minAppVersion && !!ver && older(ver, feat.minAppVersion);
   if (feat?.appMaintenance || needUpdate) {
-    const url = Platform.OS === 'ios' ? feat?.appStoreUrls.ios : feat?.appStoreUrls.android;
+    const url = Platform.OS === 'ios' ? feat?.appStoreUrls.customerIos : (feat?.appStoreUrls.customerAndroidOptin || feat?.appStoreUrls.customerAndroid);
     return (
       <SafeAreaView style={{ flex: 1, backgroundColor: t.canvas, justifyContent: 'center' }}>
         <SoonCard icon={needUpdate ? 'spark' : 'gear'} title={needUpdate ? tr('acUpdateTitle') : tr('acMaintTitle')} text={needUpdate ? tr('acUpdateText') : feat?.appMaintenanceMessage || tr('acMaintText')}
@@ -87,7 +87,7 @@ export function UpdateNudge() {
   }, [eligible, latest]);
   if (!show || !eligible) return null;
   const later = () => { nudgeHandled = true; setShow(false); AsyncStorage.setItem(NUDGE_KEY, JSON.stringify({ version: latest, until: Date.now() + 24 * 3600_000 })).catch(() => {}); };
-  const url = Platform.OS === 'ios' ? feat?.appStoreUrls.ios : feat?.appStoreUrls.android;
+  const url = Platform.OS === 'ios' ? feat?.appStoreUrls.customerIos : (feat?.appStoreUrls.customerAndroidOptin || feat?.appStoreUrls.customerAndroid);
   const update = () => { nudgeHandled = true; setShow(false); if (url) Linking.openURL(url).catch(() => {}); };
   return (
     <Modal transparent animationType="fade" visible statusBarTranslucent onRequestClose={later}>
