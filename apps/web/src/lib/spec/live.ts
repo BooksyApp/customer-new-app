@@ -238,7 +238,17 @@ async function home(ctx: Ctx) {
     }
     // categories: tiles come from the real catalog (admin controls names, order and visibility); the last "Hamısı" tile stays
     const tiles = Array.from(r.querySelectorAll<HTMLElement>(".cat"));
-    const allTile = tiles.find((t) => /^Hamısı/.test(txt(t)));
+    let allTile = tiles.find((t) => /^Hamısı/.test(txt(t)));
+    // Phone home has no "Hamısı" tile in the frame: the last block of the row becomes one, opening the full category list.
+    if (!allTile && tiles.length && catRows.length >= tiles.length) {
+      const last = tiles[tiles.length - 1];
+      const all = last.cloneNode(false) as HTMLElement;
+      all.innerHTML = '<span style="width:46px;height:46px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;color:#6f52ed"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></svg></span>Hamısı';
+      last.replaceWith(all);
+      tiles[tiles.length - 1] = all;
+      allTile = all;
+      go(all, "/categories");
+    }
     tiles.filter((t) => t !== allTile).forEach((t, i) => {
       const c = catRows[i];
       if (!c) { hide(t); return; }

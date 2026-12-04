@@ -190,3 +190,15 @@ footer.ft{margin-top:56px}
 
 /* Auth pages, desktop header: the round back arrow beside the logo does nothing; the logo takes you home instead. */
 html[data-authhdr] .hd .circ:has(use[href="#i-back"]){display:none}
+
+/* Phone sign-in: fill the whole screen. Collage centred in the free space, the form anchored to the bottom (no empty band underneath). */
+@media (max-width:899px){
+  [data-spec="W16"] .mb,.mw[data-spec="W16"] .mb{display:flex;flex-direction:column;padding-top:max(env(safe-area-inset-top,0px),56px);padding-bottom:calc(28px + env(safe-area-inset-bottom,0px));min-height:100dvh}
+  [data-spec="W16"] .mb>div[style*="margin:10px 0 18px"]{flex:1 1 auto;display:flex;align-items:center;justify-content:center;margin:0!important;min-height:210px}
+  [data-spec="W16"] .mb>div[style*="margin:10px 0 18px"]>div{transform:scale(1.2)}
+  [data-spec="W16"] .mb>div:last-child{margin-top:auto}
+}
+@media (max-width:899px){
+  /* the coloured wash behind the sign-in / sign-up hero fades out instead of ending in a hard edge */
+  [data-spec="W16"] .mb>div[style*="var(--mesh)"],[data-spec="W17"] .mb>div[style*="var(--mesh)"]{height:52dvh!important;-webkit-mask-image:linear-gradient(#000 45%,transparent);mask-image:linear-gradient(#000 45%,transparent)}
+}
