@@ -202,3 +202,8 @@ html[data-authhdr] .hd .circ:has(use[href="#i-back"]){display:none}
   /* the coloured wash behind the sign-in / sign-up hero fades out instead of ending in a hard edge */
   [data-spec="W16"] .mb>div[style*="var(--mesh)"],[data-spec="W17"] .mb>div[style*="var(--mesh)"]{height:52dvh!important;-webkit-mask-image:linear-gradient(#000 45%,transparent);mask-image:linear-gradient(#000 45%,transparent)}
 }
+
+/* Phone home: no "Daxil ol" button in the header (sign-in lives under the Mən tab; guests are sent there). */
+@media (max-width:899px){
+  .mhd:has(+ .hello) a[href="/signin"]{display:none}
+}
