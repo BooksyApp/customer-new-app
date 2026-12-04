@@ -73,7 +73,7 @@ export function SalonView({ profile: p, portfolio, hours }: { profile: PublicSal
   const logo = realCover(assetUrl(p.logoUrl)) ?? photos[0];
   const reviewsN = p.reviewCount || p.reviews.length;
   const avg = p.ratingAverage ?? (p.reviews.length ? p.reviews.reduce((a, r) => a + (r.rating ?? 0), 0) / p.reviews.length : null);
-  const where = p.city ?? p.businessAddress ?? "";
+  const where = [p.businessAddress, p.city && !(p.businessAddress ?? "").toLowerCase().includes(p.city.toLowerCase()) ? p.city : null].filter(Boolean).join(", ");
   const status = openStatus(hours, new Date(), p.timezone);
   const cats = useMemo(() => Array.from(new Set(ordered.map((s) => s.category).filter((c): c is string => !!c))), [ordered]);
   const firstCombo = ordered.findIndex((s) => s.combo);
