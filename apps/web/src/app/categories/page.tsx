@@ -54,13 +54,17 @@ export default async function CategoriesPage() {
           const key = `${c.slug ?? ""} ${c.name}`;
           const art = artOf(key);
           return (
-            <Link key={c.name} href={`/search?category=${encodeURIComponent(c.name)}`} className={`cat c${(i % 4) + 1} text-ink transition hover:-translate-y-0.5 active:scale-[.98]`} style={{ height: 124, gap: 8, fontSize: 13.5, textAlign: "center" }}>
+            <Link key={c.name} href={`/search?category=${encodeURIComponent(c.name)}`}
+              className={`cat c${(i % 4) + 1} group relative overflow-hidden text-ink shadow-[0_1px_0_rgba(255,255,255,.7)_inset] transition duration-300 hover:-translate-y-1 hover:shadow-photo active:scale-[.98]`}
+              style={{ height: 148, gap: 10, fontSize: 14, textAlign: "center", borderRadius: 24 }}>
+              <span aria-hidden className="pointer-events-none absolute inset-0 bg-gradient-to-br from-white/70 via-white/10 to-transparent" />
+              <svg aria-hidden className="pointer-events-none absolute -bottom-3 -right-3 h-24 w-24 text-vtext opacity-[.09] transition duration-500 group-hover:rotate-6 group-hover:scale-110" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round"><path d={iconOf(key)} /></svg>
               {art
-                ? <img src={`/art/cat-${art}.webp`} alt="" style={{ width: 56, height: 56 }} />
-                : <span aria-hidden className="flex h-14 w-14 items-center justify-center rounded-full border-[3px] border-white bg-white text-vtext">
-                    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={iconOf(key)} /></svg>
+                ? <img src={`/art/cat-${art}.webp`} alt="" className="relative shadow-[0_6px_16px_rgba(60,40,120,.18)] transition duration-300 group-hover:scale-105" style={{ width: 68, height: 68 }} />
+                : <span aria-hidden className="relative flex h-[68px] w-[68px] items-center justify-center rounded-full border-[3px] border-white bg-white text-vtext shadow-[0_6px_16px_rgba(60,40,120,.18)] transition duration-300 group-hover:scale-105">
+                    <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d={iconOf(key)} /></svg>
                   </span>}
-              <span className="leading-tight">{c.label}</span>
+              <span className="relative font-extrabold leading-tight tracking-[-0.01em]">{c.label}</span>
             </Link>
           );
         })}
