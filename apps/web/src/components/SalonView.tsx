@@ -27,17 +27,15 @@ function EmptyBlock({ kind, title, body, action }: { kind: "services" | "team" |
     works: "M4 5h16v14H4zM4 16l4.5-4.5 3.5 3.5 3-3L20 16M9 9.5h.01",
   };
   return (
-    <div className="relative flex flex-col items-center overflow-hidden rounded-[24px] border border-line bg-surface px-6 pb-9 pt-10 text-center">
-      <span aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-vsoft to-transparent opacity-70" />
-      <span className="relative flex h-16 w-16 items-center justify-center">
-        <span aria-hidden className="absolute inset-0 rotate-[-8deg] rounded-[20px] bg-gsoft" />
-        <span className="relative flex h-14 w-14 rotate-[4deg] items-center justify-center rounded-[18px] bg-surface text-vtext shadow-card">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={paths[kind]} /></svg>
-        </span>
+    <div className="flex items-center gap-4 rounded-[20px] border border-line bg-surface px-4 py-4">
+      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-vsoft text-vtext">
+        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={paths[kind]} /></svg>
       </span>
-      <p className="relative mt-5 text-[16px] font-extrabold tracking-[-0.01em] text-ink">{title}</p>
-      <p className="relative mt-1.5 max-w-[340px] text-[14px] leading-relaxed text-muted">{body}</p>
-      {action && <div className="relative mt-5">{action}</div>}
+      <div className="min-w-0 flex-1">
+        <p className="text-[15px] font-extrabold leading-tight text-ink">{title}</p>
+        <p className="mt-0.5 text-[13.5px] leading-snug text-muted">{body}</p>
+      </div>
+      {action && <div className="shrink-0">{action}</div>}
     </div>
   );
 }
@@ -51,7 +49,6 @@ const todayIso = () => { const d = new Date(); return `${d.getFullYear()}-${Stri
 const dur = (m?: number | null) => (m ? (m >= 60 ? `${Math.floor(m / 60)} saat${m % 60 ? ` ${m % 60} dəq` : ""}` : `${m} dəq`) : "");
 const rate = (n: number) => n.toFixed(1).replace(".", ",");
 const AZ_DAYS = ["bazar ertəsi", "çərşənbə axşamı", "çərşənbə", "cümə axşamı", "cümə", "şənbə", "bazar"];
-const SHORT_DAYS = ["Ber", "Çax", "Çər", "Cax", "Cüm", "Şən", "Baz"];
 /** "10:00" -> "10:00-da", "11:00" -> "11:00-də": the locative follows how the time is read aloud. */
 const atTime = (t: string) => {
   const [h, m] = t.split(":").map(Number);
@@ -109,31 +106,7 @@ export function SalonView({ profile: p, portfolio, hours }: { profile: PublicSal
   const where = [p.businessAddress, p.city && !(p.businessAddress ?? "").toLowerCase().includes(p.city.toLowerCase()) ? p.city : null].filter(Boolean).join(", ");
   const status = openStatus(hours, new Date(), p.timezone);
   const [todayIdx, setTodayIdx] = useState(-1);
-  const [nowMin, setNowMin] = useState<number | null>(null);
-  useEffect(() => { const d = new Date(); setTodayIdx((d.getDay() + 6) % 7); setNowMin(d.getHours() * 60 + d.getMinutes()); }, []);
-  // Week strip: each day as a capsule on one shared clock scale, so differing hours read at a glance.
-  const week = useMemo(() => {
-    const days = DAYS.map((d, i) => {
-      const h = hours.find((x) => x.dayOfWeek.toUpperCase() === d);
-      const o = h?.isOpen ? toMin(h.openTime) : null;
-      let c = h?.isOpen ? toMin(h.closeTime) : null;
-      if (o != null && c != null && c <= o) c = 24 * 60;
-      return { i, o, c: o != null ? c : null };
-    });
-    const open = days.filter((d) => d.o != null && d.c != null) as { i: number; o: number; c: number }[];
-    const lo = Math.min(8 * 60, ...open.map((d) => Math.floor(d.o / 60) * 60));
-    const hi = Math.max(22 * 60, ...open.map((d) => Math.ceil(d.c / 60) * 60));
-    return { days, lo, hi };
-  }, [hours]);
-  const stripRef = useRef<HTMLDivElement>(null);
-  const [stripSeen, setStripSeen] = useState(false);
-  useEffect(() => {
-    const el = stripRef.current;
-    if (!el || typeof IntersectionObserver === "undefined") { setStripSeen(true); return; }
-    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { setStripSeen(true); io.disconnect(); } }, { threshold: 0.3 });
-    io.observe(el);
-    return () => io.disconnect();
-  }, []);
+  useEffect(() => { const d = new Date(); setTodayIdx((d.getDay() + 6) % 7); }, []);
   // Days with identical hours collapse into one row ("Bazar ertəsi – Cümə"), today's row is highlighted.
   const hourGroups = useMemo(() => {
     const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
@@ -371,109 +344,62 @@ export function SalonView({ profile: p, portfolio, hours }: { profile: PublicSal
               <p className="max-w-[62ch] whitespace-pre-line border-l-2 border-vsoft pl-4 text-[16px] leading-[1.7] text-ink md:text-[16.5px]">{p.about}</p>
             )}
             {(hours.length > 0 || where || p.phone) && (
-              <div className={`${p.about ? "mt-7" : "mt-1"} grid gap-4`}>
+              <Block className={`${p.about ? "mt-5" : "mt-1"} overflow-hidden shadow-card`}>
                 {hours.length > 0 && (
-                  <Block className="p-5 shadow-card md:p-7">
-                    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-                      <h3 className="text-[17px] font-extrabold tracking-[-0.01em]">İş saatları</h3>
-                      {status && (
-                        <span className={`inline-flex h-8 items-center gap-2 rounded-full px-3 text-[13px] font-bold ${status.open ? "bg-oksoft text-ok" : "bg-fill text-muted"}`}>
-                          <span className="relative flex h-2 w-2" aria-hidden>
-                            {status.open && <span className="absolute inset-0 rounded-full bg-ok opacity-60 motion-safe:animate-ping" />}
-                            <span className={`relative h-2 w-2 rounded-full ${status.open ? "bg-ok" : "bg-muted"}`} />
-                          </span>
-                          {status.open ? `Açıqdır · ${status.time}-dək`
+                  <details className="group border-b border-line">
+                    <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-3.5 [&::-webkit-details-marker]:hidden">
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-vsoft text-vtext">
+                        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className={`flex items-center gap-2 text-[14.5px] font-extrabold ${status?.open ? "text-ok" : "text-ink"}`}>
+                          {status && <span className={`h-2 w-2 shrink-0 rounded-full ${status.open ? "bg-ok" : "bg-muted"}`} aria-hidden />}
+                          {!status ? "İş saatları"
+                            : status.open ? `Açıqdır · ${status.time}-dək`
                             : status.kind === "closed" ? "Hazırda bağlıdır"
                             : status.kind === "opensToday" ? `Bağlıdır · ${atTime(status.time)} açılır`
                             : status.kind === "opensTomorrow" ? `Sabah ${atTime(status.time)} açılır`
-                            : status.kind === "opensDay" ? `${AZ_DAYS[(status.day + 6) % 7].replace(/^./, (c) => c.toUpperCase())} ${atTime(status.time)} açılır` : ""}
+                            : status.kind === "opensDay" ? `${AZ_DAYS[(status.day + 6) % 7].replace(/^./, (c) => c.toUpperCase())} ${atTime(status.time)} açılır` : "İş saatları"}
                         </span>
-                      )}
-                    </div>
-
-                    <div className="mt-5 md:grid md:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] md:items-center md:gap-8">
-                    {/* Week at a glance: one capsule per day on a shared clock; the exact times are in the list beside it. */}
-                    <div ref={stripRef} aria-hidden className="relative grid grid-cols-7 gap-1.5 sm:gap-2">
-                      {week.days.map((d) => {
-                        const ref = week.days[todayIdx < 0 ? 0 : todayIdx];
-                        const same = (x: typeof d) => x.o === ref.o && x.c === ref.c;
-                        const span = week.hi - week.lo;
-                        const isToday = d.i === todayIdx;
-                        const top = d.o != null ? ((d.o - week.lo) / span) * 100 : 0;
-                        const h = d.o != null && d.c != null ? ((d.c - d.o) / span) * 100 : 0;
-                        const nowIn = isToday && nowMin != null && nowMin >= week.lo && nowMin <= week.hi;
-                        return (
-                          <div key={d.i} className="flex flex-col items-center gap-2">
-                            <div className={`relative h-[124px] w-full max-w-[44px] overflow-hidden rounded-full ${d.o == null ? "border border-dashed border-line" : "bg-fill"}`}>
-                              {d.o != null && d.c != null && (
-                                <div
-                                  className={`absolute inset-x-0 flex flex-col items-center justify-between rounded-full py-2 text-[10.5px] font-extrabold leading-none tabular-nums motion-safe:transition-transform motion-safe:duration-700 motion-safe:ease-out ${isToday ? "bg-violet text-white shadow-cta" : "bg-[color-mix(in_srgb,var(--violet)_24%,var(--surface))] text-vtext"} ${stripSeen ? "scale-y-100" : "motion-safe:scale-y-0"}`}
-                                  style={{ top: `${top}%`, height: `${h}%`, transitionDelay: `${d.i * 45}ms` }}
-                                >
-                                  {h > 30 && (isToday || !same(d)) && <><span>{String(Math.floor(d.o / 60)).padStart(2, "0")}</span><span>{d.c === 1440 ? "24" : String(Math.floor(d.c / 60)).padStart(2, "0")}</span></>}
-                                </div>
-                              )}
-                              {nowIn && <span className="absolute inset-x-1 h-[2px] rounded-full bg-guava" style={{ top: `${((nowMin! - week.lo) / (week.hi - week.lo)) * 100}%` }} />}
-                            </div>
-                            <span className={`text-[12px] leading-none ${isToday ? "font-extrabold text-vtext" : d.o == null ? "font-semibold text-muted" : "font-bold text-ink"}`}>{SHORT_DAYS[d.i]}</span>
+                        <span className="mt-0.5 block text-[13px] text-muted">
+                          {hourGroups.length === 1
+                            ? `${hourGroups[0].label === "Bazar ertəsi – Bazar" ? "Hər gün" : hourGroups[0].label} ${hourGroups[0].time}`
+                            : `Bu gün ${hourGroups.find((g) => g.today)?.time ?? ""} · hamısına bax`}
+                        </span>
+                      </span>
+                      {hourGroups.length > 1 && <Icon n="down" s={18} className="shrink-0 text-muted transition group-open:rotate-180" />}
+                    </summary>
+                    {hourGroups.length > 1 && (
+                      <div className="space-y-0.5 px-4 pb-3 pt-1">
+                        {hourGroups.map((g) => (
+                          <div key={g.label} className={`flex items-center justify-between gap-4 rounded-xl px-3 py-2 text-[14px] ${g.today ? "bg-vsoft font-extrabold text-vtext" : ""}`}>
+                            <span className={g.today ? "" : "font-semibold text-muted"}>{g.label}</span>
+                            <span className={`whitespace-nowrap ${g.today ? "" : g.closed ? "text-muted" : "font-bold text-ink"}`}>{g.time}</span>
                           </div>
-                        );
-                      })}
-                    </div>
-
-                    <ul className="mt-5 border-t border-line pt-2 md:mt-0 md:border-l md:border-t-0 md:pl-8 md:pt-0">
-                      {hourGroups.map((g) => (
-                        <li key={g.label} className={`flex items-center justify-between gap-4 py-2 text-[14px] ${g.today ? "font-extrabold text-vtext" : ""}`}>
-                          <span className={`flex min-w-0 items-center gap-2 ${g.today ? "" : "font-semibold text-muted"}`}>
-                            <span aria-hidden className={`h-1.5 w-1.5 shrink-0 rounded-full ${g.today ? "bg-violet" : "bg-transparent"}`} />
-                            {g.label}{g.today && <span className="sr-only"> (bu gün)</span>}
-                          </span>
-                          <span className={`whitespace-nowrap tabular-nums ${g.closed ? "font-semibold text-muted" : g.today ? "" : "font-extrabold text-ink"}`}>{g.time}</span>
-                        </li>
-                      ))}
-                    </ul>
-                    </div>
-                  </Block>
-                )}
-
-                {(where || p.phone) && (
-                  <Block className="overflow-hidden shadow-card md:grid md:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
-                    {p.latitude != null && p.longitude != null ? (
-                      <div className="relative h-[220px] bg-fill md:h-auto md:min-h-[260px]">
-                        <div ref={mapRef} className="absolute inset-0" />
-                      </div>
-                    ) : (
-                      <div aria-hidden className="relative flex h-[120px] md:h-auto items-center justify-center bg-gradient-to-br from-vsoft to-gsoft">
-                        <span className="flex h-12 w-12 items-center justify-center rounded-full bg-surface text-vtext shadow-card"><Icon n="pin" s={22} /></span>
+                        ))}
                       </div>
                     )}
-                    <div className="flex flex-col justify-center p-5 md:p-7">
-                      <h3 className="sr-only">Ünvan və əlaqə</h3>
-                      {where && (
-                        <div className="flex items-start gap-3">
-                          <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-vsoft text-vtext"><Icon n="pin" s={17} /></span>
-                          <div className="min-w-0">
-                            <p className="text-[15.5px] font-extrabold leading-snug">{where}</p>
-                            <p className="mt-0.5 text-[13px] font-semibold text-muted">{p.name}</p>
-                          </div>
-                        </div>
-                      )}
-                      {p.phone && (
-                        <a href={`tel:${p.phone.replace(/\s/g, "")}`} aria-label={`Zəng et: ${p.phone}`}
-                          className={`${where ? "mt-2" : ""} -mx-2 flex min-h-[48px] items-center gap-3 rounded-2xl px-2 transition hover:bg-fill focus-visible:outline focus-visible:outline-2 focus-visible:outline-violet`}>
-                          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-vsoft text-vtext"><Icon n="phone" s={16} /></span>
-                          <span className="min-w-0 flex-1 text-[15px] font-bold tabular-nums">{p.phone}</span>
-                          <span className="text-[13px] font-bold text-vtext">Zəng et</span>
-                        </a>
-                      )}
-                      {p.latitude != null && p.longitude != null && (
-                        <a href={`https://www.google.com/maps/dir/?api=1&destination=${p.latitude},${p.longitude}`} target="_blank" rel="noopener noreferrer"
-                          className="mt-4 inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-violet text-[15px] font-bold text-white shadow-cta transition hover:brightness-110 motion-safe:active:scale-[.98]"><Icon n="route" s={17} />Marşrut al</a>
-                      )}
-                    </div>
-                  </Block>
+                  </details>
                 )}
-              </div>
+                {(where || p.phone) && (
+                  <div className="flex items-center gap-3 px-4 py-3.5">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-vsoft text-vtext"><Icon n="pin" s={19} /></span>
+                    <div className="min-w-0 flex-1">
+                      {where && <p className="text-[14.5px] font-extrabold leading-snug">{where}</p>}
+                      {p.phone && <a href={`tel:${p.phone}`} className="mt-0.5 inline-block text-[13.5px] font-semibold text-vtext">{p.phone}</a>}
+                    </div>
+                    {p.latitude != null && p.longitude != null && (
+                      <a href={`https://www.google.com/maps/dir/?api=1&destination=${p.latitude},${p.longitude}`} target="_blank" rel="noopener noreferrer"
+                        className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-violet px-4 text-[13.5px] font-bold text-white"><Icon n="route" s={15} />Marşrut</a>
+                    )}
+                  </div>
+                )}
+                {p.latitude != null && p.longitude != null && (
+                  <div className="relative h-[150px] border-t border-line bg-fill">
+                    <div ref={mapRef} className="h-full w-full" />
+                  </div>
+                )}
+              </Block>
             )}
           </section>
 
