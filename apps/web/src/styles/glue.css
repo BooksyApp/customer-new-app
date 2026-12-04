@@ -178,3 +178,7 @@ footer.ft{margin-top:56px}
 .ftw .mb{padding-bottom:0!important}
 .ftw .mb > div[style*="position:absolute"]{position:relative!important;inset:auto!important;margin:0 -16px!important;padding-top:36px!important;padding-bottom:110px!important}
 @media (max-width:899px){.ftw{margin-top:32px}}
+
+/* Category tiles (home): names are centred and wrap inside the tile instead of leaning left. */
+.cat{text-align:center}
+.mob .cat{padding:14px 6px;font-size:13.5px;line-height:1.2}

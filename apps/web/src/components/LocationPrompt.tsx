@@ -15,12 +15,12 @@ const shown = (el: Element | null) => !!el && el.getBoundingClientRect().width >
  * The block of the page column (a child of .ct on desktop, .mb on phones) that holds the visible search box: the
  * card goes right under it, in the page flow, so it never sits on top of a row (it used to float over the campaigns).
  */
-function anchorBlock(): HTMLElement | null {
+function anchorBlock(tight: boolean): HTMLElement | null {
   const input = Array.from(document.querySelectorAll<HTMLInputElement>("main input")).find((i) => shown(i) && !i.closest(".hd,.mhd,[role=dialog],.loc-card"));
   // Tightest spot first: right under the search bar (and its filter chips) inside the hero, so the card is never
   // pushed down by the hero's tall photo column.
   const bar = input?.closest<HTMLElement>(".srch") ?? null;
-  if (bar && bar.parentElement?.closest(".ct,.mb")) {
+  if (tight && bar && bar.parentElement?.closest(".ct,.mb")) {
     const next = bar.nextElementSibling as HTMLElement | null;
     const tight = next && next.matches(".chips") && shown(next) ? next : bar;
     if (shown(tight)) return tight;
@@ -63,7 +63,7 @@ export function LocationPrompt() {
     const place = () => {
       if (cur?.isConnected && shown(cur.parentElement)) return;
       cur?.remove(); cur = null;
-      const b = anchorBlock();
+      const b = anchorBlock(path === "/");
       if (b) { cur = document.createElement("div"); cur.setAttribute("data-loc-host", ""); b.after(cur); }
       setHost(cur);
     };
