@@ -45,6 +45,12 @@ export default async function LegalPage({ params }: { params: Promise<{ doc: str
         {email && <>{t("questions")} <a href={`mailto:${email}`} className="font-bold text-ink">{email}</a>. </>}
         <Link href="/legal/terms" className="font-bold text-ink">{t("terms")}</Link> · <Link href="/legal/privacy" className="font-bold text-ink">{t("privacy")}</Link> · <Link href="/legal/cookies" className="font-bold text-ink">{t("cookies")}</Link> · <Link href="/delete-account" className="font-bold text-ink">{({ az: "Hesabın silinməsi", ru: "Удаление аккаунта" } as Record<string, string>)[locale] ?? "Account deletion"}</Link>
       </p>
+      <p className="mt-3 text-[12.5px] leading-relaxed text-muted">
+        {({ az: "Məlumat mənbələri: ", ru: "Источники данных: ", en: "Data sources: " } as Record<string, string>)[locale] ?? "Data sources: "}
+        <a href="https://db-ip.com" target="_blank" rel="noopener noreferrer" className="font-semibold underline-offset-2 hover:underline">IP Geolocation by DB-IP</a>
+        {" · "}
+        {({ az: "xəritə: © OpenStreetMap iştirakçıları, OpenFreeMap", ru: "карта: © участники OpenStreetMap, OpenFreeMap", en: "map: © OpenStreetMap contributors, OpenFreeMap" } as Record<string, string>)[locale] ?? "map: © OpenStreetMap contributors, OpenFreeMap"}
+      </p>
     </div>
   );
 }
