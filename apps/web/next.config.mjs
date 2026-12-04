@@ -33,7 +33,6 @@ const nextConfig = {
       { source: "/rewards", destination: "/me/loyalty", permanent: true },
       { source: "/support", destination: "/help", permanent: true },
       { source: "/salon/:id/book", destination: "/salon/:id", permanent: true },
-      { source: "/categories", destination: "/search", permanent: true },
     ];
   },
   images: {
