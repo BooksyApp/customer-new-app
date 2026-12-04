@@ -220,7 +220,7 @@ export function SalonView({ profile: p, portfolio, hours }: { profile: PublicSal
   );
 
   return (
-    <div className="min-h-[75vh] pb-32 md:pb-20">
+    <div className="min-h-[75vh] pb-32 md:pb-6">
       {/* Cover: full-bleed on phone (back button over it), a mosaic on desktop */}
       <div className="relative">
         <div className="md:wrap md:pt-6">
