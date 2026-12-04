@@ -332,40 +332,55 @@ export function SalonView({ profile: p, portfolio, hours }: { profile: PublicSal
             <SectionHead title="Haqqında" />
             {p.about && <p className="max-w-2xl whitespace-pre-line text-[15px] leading-relaxed">{p.about}</p>}
             {(hours.length > 0 || p.businessAddress || p.phone) && (
-              <div className={`${p.about ? "mt-5" : ""} grid gap-3 md:grid-cols-2`}>
+              <div className={`${p.about ? "mt-6" : "mt-1"} grid gap-4 md:grid-cols-2`}>
                 {hours.length > 0 && (
-                  <Block className="p-5">
-                    <div className="flex items-center justify-between gap-3">
-                      <p className="text-[12px] font-extrabold uppercase tracking-wider text-muted">İş saatları</p>
-                      {status && <span className={`text-[12.5px] font-bold ${status.open ? "text-ok" : "text-muted"}`}>{status.open ? `Açıqdır · ${status.time}-dək` : status.kind === "closed" ? "Bağlıdır" : `${status.time}-də açılır`}</span>}
+                  <Block className="p-5 shadow-card">
+                    <div className="flex items-center gap-3">
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-vsoft text-vtext">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
+                      </span>
+                      <div className="min-w-0">
+                        <p className="text-[16px] font-extrabold leading-tight">İş saatları</p>
+                        {status && (
+                          <p className={`mt-0.5 flex items-center gap-1.5 text-[13px] font-bold ${status.open ? "text-ok" : "text-muted"}`}>
+                            <span className={`h-2 w-2 rounded-full ${status.open ? "bg-ok" : "bg-muted/60"}`} />
+                            {status.open ? `İndi açıqdır · ${status.time}-dək` : status.kind === "closed" ? "Hazırda bağlıdır" : `${status.time}-də açılır`}
+                          </p>
+                        )}
+                      </div>
                     </div>
-                    <div className="mt-3 space-y-1">
+                    <div className="mt-4 divide-y divide-line/70">
                       {hourGroups.map((g) => (
-                        <div key={g.label} className={`flex items-center justify-between gap-4 rounded-xl px-3 py-2 text-[14px] ${g.today ? "bg-gsoft" : ""}`}>
-                          <span className={g.today ? "font-extrabold text-ink" : "font-semibold text-ink"}>{g.label}</span>
-                          <span className={g.closed ? "text-muted" : "font-bold text-ink"}>{g.time}</span>
+                        <div key={g.label} className={`flex items-center justify-between gap-4 py-3 text-[14.5px] ${g.today ? "-mx-3 rounded-2xl bg-vsoft px-3 !border-transparent" : ""}`}>
+                          <span className={g.today ? "font-extrabold text-vtext" : "font-semibold text-muted"}>{g.label}</span>
+                          <span className={`whitespace-nowrap ${g.closed ? "font-semibold text-muted" : g.today ? "font-extrabold text-vtext" : "font-extrabold text-ink"}`}>{g.time}</span>
                         </div>
                       ))}
                     </div>
                   </Block>
                 )}
                 {(p.businessAddress || p.phone) && (
-                  <Block className="p-5">
-                    <p className="text-[12px] font-extrabold uppercase tracking-wider text-muted">Əlaqə</p>
-                    <div className="mt-3 space-y-3">
-                      {where && <p className="flex items-start gap-3 text-[14.5px] leading-snug"><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-fill text-vtext"><Icon n="pin" s={17} /></span><span className="pt-1.5">{where}</span></p>}
-                      {p.phone && <a href={`tel:${p.phone}`} className="flex items-center gap-3 text-[14.5px] font-bold text-ink"><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-fill text-vtext"><Icon n="phone" s={16} /></span>{p.phone}</a>}
+                  <Block className="flex flex-col p-5 shadow-card">
+                    <div className="flex items-center gap-3">
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-vsoft text-vtext"><Icon n="pin" s={20} /></span>
+                      <p className="text-[16px] font-extrabold leading-tight">Əlaqə və ünvan</p>
                     </div>
+                    {where && <p className="mt-4 text-[15px] font-semibold leading-snug">{where}</p>}
+                    {p.phone && (
+                      <a href={`tel:${p.phone}`} className="mt-3 inline-flex items-center gap-2 self-start rounded-full bg-fill px-4 py-2.5 text-[14.5px] font-bold text-ink transition hover:bg-line/60">
+                        <Icon n="phone" s={16} />{p.phone}
+                      </a>
+                    )}
                     {p.latitude != null && p.longitude != null && (
                       <a href={`https://www.google.com/maps/dir/?api=1&destination=${p.latitude},${p.longitude}`} target="_blank" rel="noopener noreferrer"
-                        className="mt-4 inline-flex h-11 w-full items-center justify-center gap-2 rounded-full border border-line bg-surface text-[14px] font-bold text-ink"><Icon n="route" s={16} />Marşrut al</a>
+                        className="mt-auto inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-violet pt-0 text-[15px] font-bold text-white md:mt-5"><Icon n="route" s={17} />Marşrut al</a>
                     )}
                   </Block>
                 )}
               </div>
             )}
             {p.latitude != null && p.longitude != null && (
-              <div className="relative mt-3 h-[220px] overflow-hidden rounded-[24px] border border-line bg-fill">
+              <div className="relative mt-4 h-[240px] overflow-hidden rounded-[24px] border border-line bg-fill shadow-card">
                 <div ref={mapRef} className="h-full w-full" />
               </div>
             )}
