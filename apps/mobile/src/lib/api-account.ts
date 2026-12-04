@@ -17,6 +17,13 @@ const normProfile = (r: any): Profile => ({
 export const profile = (tk: string) => get<any>('/api/auth/me', tk).then(normProfile);
 export const updateProfile = (tk: string, b: { firstName?: string; lastName?: string; phone?: string; preferredLocale?: string }) => request<any>('/api/auth/me', 'PUT', b, tk).then(normProfile);
 export const deleteAccount = (tk: string, password: string) => request<{ deleted: boolean }>('/api/auth/me', 'DELETE', { password }, tk);
+/** Which sides of booqi this account is on (multi-role). Read-only; failures are ignored by callers. */
+export type Contexts = { salons: { businessId: string; name: string }[]; pendingInvites: { inviteId: string; salonName: string }[]; canOpenSalon: boolean };
+export const contexts = (tk: string): Promise<Contexts> => get<any>('/api/auth/contexts', tk).then((r) => ({
+  salons: (Array.isArray(r?.salons) ? r.salons : []).map((x: any) => ({ businessId: String(x?.businessId ?? ''), name: str(x?.name) ?? '' })),
+  pendingInvites: (Array.isArray(r?.pendingInvites) ? r.pendingInvites : []).map((x: any) => ({ inviteId: String(x?.inviteId ?? ''), salonName: str(x?.salonName) ?? '' })),
+  canOpenSalon: r?.canOpenSalon === true,
+}));
 export const removePhoto = (tk: string) => request<void>('/api/auth/me/photo', 'DELETE', undefined, tk);
 /** JPEG or PNG up to 5 MB. `file` is a Blob on web or `{ uri, name, type }` on native (FormData part). */
 export async function setPhoto(tk: string, file: any): Promise<string | null> {
@@ -61,7 +68,7 @@ export const makeCardDefault = (tk: string, id: string) => request<void>(`/api/c
 export type OnlineSales = { enabled: boolean; currency: string; giftCards: { enabled: boolean; min?: number; max?: number; presets?: number[] }; wallet: { enabled: boolean } };
 export type Features = {
   onlinePayments: boolean; walletEnabled: boolean; flags: Record<string, boolean>;
-  customerSignupsOpen: boolean; announcement: string; supportWhatsapp: string; supportEmail: string; appMaintenance: boolean; appMaintenanceMessage: string; minAppVersion: string; latestAppVersion: string; appStoreUrls: { ios: string; android: string };
+  customerSignupsOpen: boolean; announcement: string; supportWhatsapp: string; supportEmail: string; appMaintenance: boolean; appMaintenanceMessage: string; minAppVersion: string; latestAppVersion: string; appStoreUrls: { ios: string; android: string; androidOptin: string };
   oauth: { google: boolean; apple: boolean };
   /** Strict: only an explicit `true` is on. A missing key or a failed first read is OFF (the last good value is used before that). */
   flag: (key: string) => boolean;
@@ -76,7 +83,7 @@ export const makeFeatures = (r: any): Features => {
     onlinePayments: r?.onlinePayments === true, walletEnabled: r?.walletEnabled === true || flags.booqi_wallet === true, flags,
     customerSignupsOpen: r?.customerSignupsOpen === true, announcement: s(r?.announcement), supportWhatsapp: s(r?.supportWhatsapp), supportEmail: s(r?.supportEmail),
     appMaintenance: r?.appMaintenance === true, appMaintenanceMessage: s(r?.appMaintenanceMessage),
-    minAppVersion: s(r?.minAppVersion), latestAppVersion: s(r?.latestAppVersion), appStoreUrls: { ios: s(r?.appStoreUrls?.ios), android: s(r?.appStoreUrls?.android) },
+    minAppVersion: s(r?.minAppVersion), latestAppVersion: s(r?.latestAppVersion), appStoreUrls: { ios: s(r?.appStoreUrls?.ios), android: s(r?.appStoreUrls?.android), androidOptin: s(r?.appStoreUrls?.androidOptin) },
     oauth: { google: !!r?.oauth?.google, apple: !!r?.oauth?.apple },
     flag: (k: string) => flags[k] === true,
   };
