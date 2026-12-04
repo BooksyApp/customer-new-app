@@ -17,6 +17,14 @@ const shown = (el: Element | null) => !!el && el.getBoundingClientRect().width >
  */
 function anchorBlock(): HTMLElement | null {
   const input = Array.from(document.querySelectorAll<HTMLInputElement>("main input")).find((i) => shown(i) && !i.closest(".hd,.mhd,[role=dialog],.loc-card"));
+  // Tightest spot first: right under the search bar (and its filter chips) inside the hero, so the card is never
+  // pushed down by the hero's tall photo column.
+  const bar = input?.closest<HTMLElement>(".srch") ?? null;
+  if (bar && bar.parentElement?.closest(".ct,.mb")) {
+    const next = bar.nextElementSibling as HTMLElement | null;
+    const tight = next && next.matches(".chips") && shown(next) ? next : bar;
+    if (shown(tight)) return tight;
+  }
   let b: HTMLElement | null = input ?? null;
   while (b?.parentElement && !b.parentElement.matches(".ct,.mb,main")) b = b.parentElement;
   return b?.parentElement?.matches(".ct,.mb") ? b : null;

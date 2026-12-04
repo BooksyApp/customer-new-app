@@ -22,7 +22,6 @@ const CHIPF: [RegExp, string][] = [[/Bu gün/, "today"], [/4,5/, "rating"], [/Ya
 const NAV = ["/", "/search", "/feed", "/bookings", "/me"];
 /** Visible label -> route. Only navigation is attached; markup and classes of the spec frame are never touched. */
 const TEXT: Record<string, string> = {
-  "Bütün xidmətlər": "/categories",
   "Daxil ol": "/signin", "Biznes üçün": "/for-business", "Hesab yarat": "/signin?mode=up", "Rezervlərimə bax": "/bookings", "Kəşfə qayıt": "/", "Hamısı": "/search", "Hamısına bax": "/search",
   "Şifrəni unutdum": "/forgot-password", "Bağla": "/", "Axtarışa qayıt": "/search", "Ana səhifə": "/", "Kəşfə başla": "/search",
   // footer + me + bookings
