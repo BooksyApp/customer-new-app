@@ -51,7 +51,7 @@ const todayIso = () => { const d = new Date(); return `${d.getFullYear()}-${Stri
 const dur = (m?: number | null) => (m ? (m >= 60 ? `${Math.floor(m / 60)} saat${m % 60 ? ` ${m % 60} dəq` : ""}` : `${m} dəq`) : "");
 const rate = (n: number) => n.toFixed(1).replace(".", ",");
 const AZ_DAYS = ["bazar ertəsi", "çərşənbə axşamı", "çərşənbə", "cümə axşamı", "cümə", "şənbə", "bazar"];
-const SHORT_DAYS = ["B.e", "Ç.a", "Ç", "C.a", "C", "Ş", "B"];
+const SHORT_DAYS = ["Ber", "Çax", "Çər", "Cax", "Cüm", "Şən", "Baz"];
 /** "10:00" -> "10:00-da", "11:00" -> "11:00-də": the locative follows how the time is read aloud. */
 const atTime = (t: string) => {
   const [h, m] = t.split(":").map(Number);
