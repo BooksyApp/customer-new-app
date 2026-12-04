@@ -84,6 +84,14 @@ export async function mountMap(host: HTMLElement, o: Opts): Promise<MapCtl> {
   });
   map.touchZoomRotate.disableRotation();
   map.addControl(new ml.AttributionControl({ compact: true }), "bottom-left");
+  // MapLibre opens the compact credit once when it first fills; start it closed (the (i) button still opens it).
+  const shutCredit = () => {
+    const el = host.querySelector(".maplibregl-ctrl-attrib");
+    if (!el?.classList.contains("maplibregl-compact")) return;
+    el.classList.remove("maplibregl-compact-show"); el.removeAttribute("open");
+    map.off("styledata", shutCredit); map.off("resize", shutCredit); map.off("idle", shutCredit);
+  };
+  map.on("styledata", shutCredit); map.on("resize", shutCredit); map.on("idle", shutCredit);
   let pts = pts0; let sel: string | null = null; let hov: string | null = null; let moved = false; let programmatic = true; let me: Marker | null = null;
   const markers: { m: Marker; el: HTMLElement; ids: string[] }[] = [];
   const paint = () => {

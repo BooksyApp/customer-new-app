@@ -108,6 +108,7 @@ export function SalonView({ profile: p, portfolio, hours }: { profile: PublicSal
   const [todayIdx, setTodayIdx] = useState(-1);
   useEffect(() => { const d = new Date(); setTodayIdx((d.getDay() + 6) % 7); }, []);
   // Days with identical hours collapse into one row ("Bazar ertəsi – Cümə"), today's row is highlighted.
+  const [hoursOpen, setHoursOpen] = useState(false);
   const hourGroups = useMemo(() => {
     const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
     const rows = DAYS.map((d, i) => {
@@ -156,7 +157,7 @@ export function SalonView({ profile: p, portfolio, hours }: { profile: PublicSal
     const lat = p.latitude, lng = p.longitude;
     const go = () => import("@/lib/spec/livemap").then(async ({ mountMap }) => {
       if (off) return;
-      const c = await mountMap(host, { points: [{ id: String(p.id), lat, lng, label: "", cover: realCover(p.coverImageUrl) ?? brandFallback(p.name, true) }], photoPin: true, dark: !!host.closest(".dk"), scrollHint: true });
+      const c = await mountMap(host, { points: [{ id: String(p.id), lat, lng, label: "", cover: realCover(p.coverImageUrl) ?? brandFallback(p.name, true) }], photoPin: true, dark: !!host.closest(".dk") });
       if (off) { c.destroy(); return; }
       ctl = c;
       c.select(String(p.id), false);
@@ -343,64 +344,108 @@ export function SalonView({ profile: p, portfolio, hours }: { profile: PublicSal
             {p.about && (
               <p className="max-w-[62ch] whitespace-pre-line border-l-2 border-vsoft pl-4 text-[16px] leading-[1.7] text-ink md:text-[16.5px]">{p.about}</p>
             )}
-            {(hours.length > 0 || where || p.phone) && (
-              <Block className={`${p.about ? "mt-5" : "mt-1"} overflow-hidden shadow-card`}>
-                {hours.length > 0 && (
-                  <details className="group border-b border-line">
-                    <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-3.5 [&::-webkit-details-marker]:hidden">
-                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-vsoft text-vtext">
-                        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className={`flex items-center gap-2 text-[14.5px] font-extrabold ${status?.open ? "text-ok" : "text-ink"}`}>
-                          {status && <span className={`h-2 w-2 shrink-0 rounded-full ${status.open ? "bg-ok" : "bg-muted"}`} aria-hidden />}
-                          {!status ? "İş saatları"
-                            : status.open ? `Açıqdır · ${status.time}-dək`
-                            : status.kind === "closed" ? "Hazırda bağlıdır"
-                            : status.kind === "opensToday" ? `Bağlıdır · ${atTime(status.time)} açılır`
-                            : status.kind === "opensTomorrow" ? `Sabah ${atTime(status.time)} açılır`
-                            : status.kind === "opensDay" ? `${AZ_DAYS[(status.day + 6) % 7].replace(/^./, (c) => c.toUpperCase())} ${atTime(status.time)} açılır` : "İş saatları"}
-                        </span>
-                        <span className="mt-0.5 block text-[13px] text-muted">
-                          {hourGroups.length === 1
-                            ? `${hourGroups[0].label === "Bazar ertəsi – Bazar" ? "Hər gün" : hourGroups[0].label} ${hourGroups[0].time}`
-                            : `Bu gün ${hourGroups.find((g) => g.today)?.time ?? ""} · hamısına bax`}
-                        </span>
-                      </span>
-                      {hourGroups.length > 1 && <Icon n="down" s={18} className="shrink-0 text-muted transition group-open:rotate-180" />}
-                    </summary>
-                    {hourGroups.length > 1 && (
-                      <div className="space-y-0.5 px-4 pb-3 pt-1">
-                        {hourGroups.map((g) => (
-                          <div key={g.label} className={`flex items-center justify-between gap-4 rounded-xl px-3 py-2 text-[14px] ${g.today ? "bg-vsoft font-extrabold text-vtext" : ""}`}>
-                            <span className={g.today ? "" : "font-semibold text-muted"}>{g.label}</span>
-                            <span className={`whitespace-nowrap ${g.today ? "" : g.closed ? "text-muted" : "font-bold text-ink"}`}>{g.time}</span>
-                          </div>
-                        ))}
+            {(hours.length > 0 || where || p.phone) && (() => {
+              const hasMap = p.latitude != null && p.longitude != null;
+              const single = hourGroups.length === 1;
+              const today = hourGroups.find((g) => g.today);
+              const statusText = !status ? null
+                : status.open ? `Açıqdır · ${status.time}-dək`
+                : status.kind === "closed" ? "Hazırda bağlıdır"
+                : status.kind === "opensToday" ? `Bağlıdır · ${atTime(status.time)} açılır`
+                : status.kind === "opensTomorrow" ? `Sabah ${atTime(status.time)} açılır`
+                : status.kind === "opensDay" ? `${AZ_DAYS[(status.day + 6) % 7].replace(/^./, (c) => c.toUpperCase())} ${atTime(status.time)} açılır` : null;
+              return (
+                <div className={`${p.about ? "mt-5" : "mt-1"} grid overflow-hidden rounded-[24px] border border-line bg-surface shadow-card ${hasMap ? "md:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]" : ""}`}>
+                  <div className="relative flex flex-col justify-center gap-3 p-4 md:gap-4 md:p-6">
+                    <span aria-hidden className="pointer-events-none absolute -left-10 -top-12 h-36 w-36 rounded-full bg-vsoft opacity-60 blur-2xl" />
+                    {hours.length > 0 && (
+                      <div className="relative">
+                        {statusText && (
+                          <span className={`inline-flex h-7 items-center gap-2 rounded-full pl-2.5 pr-3 text-[12.5px] font-extrabold tracking-[0.01em] ${status?.open ? "bg-oksoft text-ok" : "bg-fill text-muted"}`}>
+                            <span className="relative flex h-2 w-2" aria-hidden>
+                              {status?.open && <span className="absolute inset-0 rounded-full bg-ok opacity-50 motion-safe:animate-ping" />}
+                              <span className={`relative h-2 w-2 rounded-full ${status?.open ? "bg-ok" : "bg-muted"}`} />
+                            </span>
+                            {statusText}
+                          </span>
+                        )}
+                        {single ? (
+                          <p className="mt-2.5 flex items-baseline gap-2">
+                            <span className="text-[14px] font-semibold text-muted">{hourGroups[0].label === "Bazar ertəsi – Bazar" ? "Hər gün" : hourGroups[0].label}</span>
+                            <span className="text-[19px] font-extrabold tracking-[-0.02em] tabular-nums text-ink">{hourGroups[0].time}</span>
+                          </p>
+                        ) : (
+                          <>
+                            <button type="button" onClick={() => setHoursOpen((v) => !v)} aria-expanded={hoursOpen} aria-controls="salon-hours"
+                              className="group -mx-2 mt-1.5 flex min-h-[44px] items-center gap-2 rounded-xl px-2 text-left transition hover:bg-fill focus-visible:outline focus-visible:outline-2 focus-visible:outline-violet">
+                              <span className="text-[14px] font-semibold text-muted">Bu gün</span>
+                              <span className="text-[19px] font-extrabold tracking-[-0.02em] tabular-nums text-ink">{today?.time ?? "—"}</span>
+                              <span className="ml-1 inline-flex items-center gap-0.5 text-[13px] font-bold text-vtext">Bütün günlər<Icon n="down" s={16} className={`motion-safe:transition-transform motion-safe:duration-300 ${hoursOpen ? "rotate-180" : ""}`} /></span>
+                            </button>
+                            <div id="salon-hours" className={`grid motion-safe:transition-[grid-template-rows,opacity] motion-safe:duration-300 motion-safe:ease-out ${hoursOpen ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`}>
+                              <ul className="min-h-0 overflow-hidden" aria-hidden={!hoursOpen}>
+                                {hourGroups.map((g) => (
+                                  <li key={g.label} className={`flex items-center justify-between gap-4 border-t border-line py-2 text-[13.5px] first:mt-1 ${g.today ? "font-extrabold text-vtext" : ""}`}>
+                                    <span className={g.today ? "" : "font-semibold text-muted"}>{g.label}</span>
+                                    <span className={`whitespace-nowrap tabular-nums ${g.today ? "" : g.closed ? "text-muted" : "font-bold text-ink"}`}>{g.time}</span>
+                                  </li>
+                                ))}
+                              </ul>
+                            </div>
+                          </>
+                        )}
                       </div>
                     )}
-                  </details>
-                )}
-                {(where || p.phone) && (
-                  <div className="flex items-center gap-3 px-4 py-3.5">
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-vsoft text-vtext"><Icon n="pin" s={19} /></span>
-                    <div className="min-w-0 flex-1">
-                      {where && <p className="text-[14.5px] font-extrabold leading-snug">{where}</p>}
-                      {p.phone && <a href={`tel:${p.phone}`} className="mt-0.5 inline-block text-[13.5px] font-semibold text-vtext">{p.phone}</a>}
-                    </div>
-                    {p.latitude != null && p.longitude != null && (
-                      <a href={`https://www.google.com/maps/dir/?api=1&destination=${p.latitude},${p.longitude}`} target="_blank" rel="noopener noreferrer"
-                        className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-violet px-4 text-[13.5px] font-bold text-white"><Icon n="route" s={15} />Marşrut</a>
+                    {(p.phone || (!hasMap && where)) && (
+                      <div className={`relative flex flex-col gap-1 ${hours.length > 0 ? "border-t border-line pt-3" : ""}`}>
+                        {!hasMap && where && (
+                          <p className="flex min-h-[44px] items-center gap-3 text-[14.5px] font-bold">
+                            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[12px] bg-vsoft text-vtext ring-1 ring-inset ring-line"><Icon n="pin" s={17} /></span>{where}
+                          </p>
+                        )}
+                        {p.phone && (
+                          <a href={`tel:${p.phone.replace(/\s/g, "")}`} aria-label={`Zəng et: ${p.phone}`}
+                            className="group -mx-2 flex min-h-[44px] items-center gap-3 rounded-xl px-2 transition hover:bg-fill focus-visible:outline focus-visible:outline-2 focus-visible:outline-violet motion-safe:active:scale-[.99]">
+                            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[12px] bg-vsoft text-vtext ring-1 ring-inset ring-line"><Icon n="phone" s={16} /></span>
+                            <span className="min-w-0 flex-1 text-[14.5px] font-bold tabular-nums">{p.phone}</span>
+                            <span className="text-[13px] font-bold text-vtext opacity-80 transition group-hover:opacity-100">Zəng et</span>
+                          </a>
+                        )}
+                      </div>
                     )}
                   </div>
-                )}
-                {p.latitude != null && p.longitude != null && (
-                  <div className="relative h-[150px] border-t border-line bg-fill">
-                    <div ref={mapRef} className="h-full w-full" />
-                  </div>
-                )}
-              </Block>
-            )}
+
+                  {hasMap && (
+                    <div className="p-2 pt-0 md:pl-0 md:pt-2">
+                      <div className="relative h-[150px] overflow-hidden rounded-[18px] bg-fill md:h-full md:min-h-[196px]">
+                        {/* Static preview: the map does not pan, so our pin sits exactly on the salon (the map centres on it). */}
+                        <a href={`https://www.google.com/maps/search/?api=1&query=${p.latitude},${p.longitude}`} target="_blank" rel="noopener noreferrer" aria-label="Xəritədə aç" className="absolute inset-0" />
+                        <div ref={mapRef} className="pointer-events-none absolute inset-0 [&_.maplibregl-ctrl-attrib]:pointer-events-auto [&_.pin]:!hidden" />
+                        <span aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(120%_90%_at_50%_45%,transparent_55%,rgba(29,23,48,.18))]" />
+                        <span aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/25 to-transparent" />
+                        <span aria-hidden className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-full">
+                          <span className="absolute left-1/2 top-[calc(100%-4px)] h-2 w-5 -translate-x-1/2 rounded-full bg-black/25 blur-[3px]" />
+                          <svg width="34" height="42" viewBox="0 0 34 42" className="relative drop-shadow-[0_6px_10px_rgba(111,82,237,.45)]">
+                            <path d="M17 41C17 41 32 26.5 32 16.5A15 15 0 0 0 2 16.5C2 26.5 17 41 17 41Z" fill="var(--violet)" stroke="#fff" strokeWidth="2.5" />
+                            <circle cx="17" cy="16.5" r="5.5" fill="#fff" />
+                          </svg>
+                        </span>
+                        {where && (
+                          <span className="pointer-events-none absolute left-2.5 top-2.5 flex max-w-[calc(100%-20px)] min-h-[36px] items-center gap-2 rounded-full bg-[color-mix(in_srgb,var(--surface)_90%,transparent)] py-1.5 pl-2 pr-3 shadow-card backdrop-blur">
+                            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-vsoft text-vtext"><Icon n="pin" s={14} /></span>
+                            <span className="truncate text-[13px] font-extrabold text-ink">{where}</span>
+                          </span>
+                        )}
+                        <a href={`https://www.google.com/maps/dir/?api=1&destination=${p.latitude},${p.longitude}`} target="_blank" rel="noopener noreferrer"
+                          className="absolute bottom-2.5 right-2.5 inline-flex h-10 items-center gap-1.5 rounded-full bg-violet px-4 text-[13.5px] font-bold text-white shadow-cta transition hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white motion-safe:active:scale-[.97]">
+                          <Icon n="route" s={15} />Marşrut al
+                        </a>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
           </section>
 
           <section id="s-works" className={`${sect("works")} scroll-mt-32 pt-8`}>
