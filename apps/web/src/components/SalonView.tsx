@@ -95,6 +95,33 @@ export function SalonView({ profile: p, portfolio, hours }: { profile: PublicSal
   const avg = p.ratingAverage ?? (p.reviews.length ? p.reviews.reduce((a, r) => a + (r.rating ?? 0), 0) / p.reviews.length : null);
   const where = [p.businessAddress, p.city && !(p.businessAddress ?? "").toLowerCase().includes(p.city.toLowerCase()) ? p.city : null].filter(Boolean).join(", ");
   const status = openStatus(hours, new Date(), p.timezone);
+  const [todayIdx, setTodayIdx] = useState(-1);
+  useEffect(() => { setTodayIdx((new Date().getDay() + 6) % 7); }, []);
+  // Days with identical hours collapse into one row ("Bazar ertəsi – Cümə"), today's row is highlighted.
+  const hourGroups = useMemo(() => {
+    const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+    const rows = DAYS.map((d, i) => {
+      const h = hours.find((x) => x.dayOfWeek.toUpperCase() === d);
+      if (!h) return null;
+      const open = h.isOpen && h.openTime && h.closeTime;
+      return { i, closed: !open, time: open ? `${h.openTime!.slice(0, 5)}–${h.closeTime!.slice(0, 5)}` : "Bağlıdır" };
+    }).filter((r): r is { i: number; closed: boolean; time: string } => r !== null);
+    const out: { label: string; time: string; closed: boolean; today: boolean }[] = [];
+    let k = 0;
+    while (k < rows.length) {
+      let e = k;
+      while (e + 1 < rows.length && rows[e + 1].time === rows[k].time && rows[e + 1].i === rows[e].i + 1) e += 1;
+      const first = cap(AZ_DAYS[rows[k].i]);
+      out.push({
+        label: e === k ? first : e === k + 1 ? `${first}, ${cap(AZ_DAYS[rows[e].i])}` : `${first} – ${cap(AZ_DAYS[rows[e].i])}`,
+        time: rows[k].time,
+        closed: rows[k].closed,
+        today: rows.slice(k, e + 1).some((r) => r.i === todayIdx),
+      });
+      k = e + 1;
+    }
+    return out;
+  }, [hours, todayIdx]);
   const cats = useMemo(() => Array.from(new Set(ordered.map((s) => s.category).filter((c): c is string => !!c))), [ordered]);
   const firstCombo = ordered.findIndex((s) => s.combo);
   const list = ordered.filter((s) => !cat || s.category === cat);
@@ -304,23 +331,42 @@ export function SalonView({ profile: p, portfolio, hours }: { profile: PublicSal
           <section id="s-about" className={`${sect("about")} scroll-mt-32 pt-8`}>
             <SectionHead title="Haqqında" />
             {p.about && <p className="max-w-2xl whitespace-pre-line text-[15px] leading-relaxed">{p.about}</p>}
-            {hours.length > 0 && (
-              <Block className="mt-4 divide-y divide-line px-4 md:max-w-sm">
-                {hours.map((h) => (
-                  <div key={h.dayOfWeek} className="flex justify-between gap-4 py-2.5 text-[14px]">
-                    <span className="font-bold">{dayName(h.dayOfWeek)}</span>
-                    <span className="text-muted">{h.isOpen ? `${h.openTime?.slice(0, 5)}–${h.closeTime?.slice(0, 5)}` : "Bağlıdır"}</span>
-                  </div>
-                ))}
-              </Block>
+            {(hours.length > 0 || p.businessAddress || p.phone) && (
+              <div className={`${p.about ? "mt-5" : ""} grid gap-3 md:grid-cols-2`}>
+                {hours.length > 0 && (
+                  <Block className="p-5">
+                    <div className="flex items-center justify-between gap-3">
+                      <p className="text-[12px] font-extrabold uppercase tracking-wider text-muted">İş saatları</p>
+                      {status && <span className={`text-[12.5px] font-bold ${status.open ? "text-ok" : "text-muted"}`}>{status.open ? `Açıqdır · ${status.time}-dək` : status.kind === "closed" ? "Bağlıdır" : `${status.time}-də açılır`}</span>}
+                    </div>
+                    <div className="mt-3 space-y-1">
+                      {hourGroups.map((g) => (
+                        <div key={g.label} className={`flex items-center justify-between gap-4 rounded-xl px-3 py-2 text-[14px] ${g.today ? "bg-gsoft" : ""}`}>
+                          <span className={g.today ? "font-extrabold text-ink" : "font-semibold text-ink"}>{g.label}</span>
+                          <span className={g.closed ? "text-muted" : "font-bold text-ink"}>{g.time}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </Block>
+                )}
+                {(p.businessAddress || p.phone) && (
+                  <Block className="p-5">
+                    <p className="text-[12px] font-extrabold uppercase tracking-wider text-muted">Əlaqə</p>
+                    <div className="mt-3 space-y-3">
+                      {where && <p className="flex items-start gap-3 text-[14.5px] leading-snug"><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-fill text-vtext"><Icon n="pin" s={17} /></span><span className="pt-1.5">{where}</span></p>}
+                      {p.phone && <a href={`tel:${p.phone}`} className="flex items-center gap-3 text-[14.5px] font-bold text-ink"><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-fill text-vtext"><Icon n="phone" s={16} /></span>{p.phone}</a>}
+                    </div>
+                    {p.latitude != null && p.longitude != null && (
+                      <a href={`https://www.google.com/maps/dir/?api=1&destination=${p.latitude},${p.longitude}`} target="_blank" rel="noopener noreferrer"
+                        className="mt-4 inline-flex h-11 w-full items-center justify-center gap-2 rounded-full border border-line bg-surface text-[14px] font-bold text-ink"><Icon n="route" s={16} />Marşrut al</a>
+                    )}
+                  </Block>
+                )}
+              </div>
             )}
-            {p.businessAddress && <p className="mt-4 flex items-start gap-2 text-[14px]"><Icon n="pin" s={18} className="mt-0.5 shrink-0 text-vtext" />{p.businessAddress}</p>}
-            {p.phone && <a href={`tel:${p.phone}`} className="mt-2 flex items-center gap-2 text-[14px] font-bold text-vtext"><Icon n="phone" s={16} />{p.phone}</a>}
             {p.latitude != null && p.longitude != null && (
-              <div className="relative mt-5 h-[200px] overflow-hidden rounded-[24px] border border-line bg-fill md:max-w-xl">
+              <div className="relative mt-3 h-[220px] overflow-hidden rounded-[24px] border border-line bg-fill">
                 <div ref={mapRef} className="h-full w-full" />
-                <a href={`https://www.google.com/maps/dir/?api=1&destination=${p.latitude},${p.longitude}`} target="_blank" rel="noopener noreferrer"
-                  className="absolute bottom-3 right-3 z-10 inline-flex h-10 items-center gap-2 rounded-full bg-surface px-4 text-[14px] font-bold text-ink shadow-card"><Icon n="route" s={16} />Marşrut</a>
               </div>
             )}
           </section>
