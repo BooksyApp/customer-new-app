@@ -453,16 +453,16 @@ export function SalonView({ profile: p, portfolio, hours }: { profile: PublicSal
             <SectionHead title="İşlər" meta={photos.length > 1 ? `${photos.length} foto` : undefined} />
             {photos.length === 0 ? <EmptyBlock kind="works" title="Hələ iş nümunəsi yoxdur" body="Salon öz işlərinin fotolarını əlavə etdikdə burada görünəcək." /> : (
               <>
-                <div className="grid grid-cols-3 gap-2">
-                  {/* Six blocks: five photos and, when there are more, a last "Hamısına bax" block that opens everything. */}
-                  {(photos.length > 6 ? photos.slice(0, 5) : photos.slice(0, 6)).map((u, i) => <button key={u + i} type="button" onClick={() => setGallery(true)} className="aspect-square overflow-hidden rounded-[16px] bg-fill"><img src={u} alt="" loading="lazy" className="h-full w-full object-cover transition duration-500 hover:scale-105" /></button>)}
-                  {photos.length > 6 && (
+                <div className="grid grid-cols-4 gap-2 md:grid-cols-8">
+                  {/* Eight blocks: seven photos and, when there are more, a last "Hamısına bax" block that opens everything. */}
+                  {(photos.length > 8 ? photos.slice(0, 7) : photos.slice(0, 8)).map((u, i) => <button key={u + i} type="button" onClick={() => setGallery(true)} className="aspect-square overflow-hidden rounded-xl bg-fill"><img src={u} alt="" loading="lazy" className="h-full w-full object-cover transition duration-500 hover:scale-105" /></button>)}
+                  {photos.length > 8 && (
                     <button type="button" onClick={() => setGallery(true)} aria-label={`Bütün fotolar · ${photos.length}`}
-                      className="group relative aspect-square overflow-hidden rounded-[16px] bg-ink text-white">
-                      <img src={photos[5]} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover opacity-40 blur-[2px] transition duration-500 group-hover:scale-105" />
+                      className="group relative aspect-square overflow-hidden rounded-xl bg-ink text-white">
+                      <img src={photos[7]} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover opacity-40 blur-[2px] transition duration-500 group-hover:scale-105" />
                       <span className="relative flex h-full w-full flex-col items-center justify-center gap-1 px-2 text-center">
-                        <span className="text-[22px] font-extrabold leading-none">+{photos.length - 5}</span>
-                        <span className="text-[13px] font-bold leading-tight">Hamısına bax</span>
+                        <span className="text-[16px] font-extrabold leading-none">+{photos.length - 7}</span>
+                        <span className="text-[10.5px] font-bold leading-tight">Hamısına bax</span>
                       </span>
                     </button>
                   )}
