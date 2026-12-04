@@ -22,7 +22,7 @@ export const timeRange = (b: B) => (b.endAt && b.endAt !== b.startAt ? `${hm(b.s
 export type Geo = { lat: number; lng: number } | null;
 /** Turn-by-turn directions to the salon's position, else a search for its address. */
 export const directionsHref = (b: B, geo: Geo) =>
-  geo ? `https://www.google.com/maps/dir/?api=1&destination=${geo.lat},${geo.lng}` : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(b.addressFull ?? b.companyName)}`;
+  geo ? `https://www.google.com/maps/search/?api=1&query=${geo.lat},${geo.lng}` : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(b.addressFull ?? b.companyName)}`;
 
 /** The salon's position: from the booking row, else from the salon profile. null when the salon has none. */
 export function useVisitGeo(b: B | null | undefined): Geo {

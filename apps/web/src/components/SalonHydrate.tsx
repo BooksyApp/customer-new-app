@@ -153,7 +153,7 @@ export function SalonHydrate({ profile: p, portfolio, hours }: { profile: Public
       ctl = c; host.classList.add("live");
       c.select(String(p.id), false);
       const a = document.createElement("a"); a.className = "btn btn-gl s"; a.target = "_blank"; a.rel = "noopener noreferrer"; a.setAttribute("data-route", "");
-      a.href = `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`;
+      a.href = `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`;
       a.style.cssText = "position:absolute;z-index:4;right:12px;bottom:12px;background:var(--surface,#fff);color:#1d1730;box-shadow:var(--sh)";
       a.innerHTML = `${ic("route")}Marşrut`; host.appendChild(a);
     }).catch(() => {});

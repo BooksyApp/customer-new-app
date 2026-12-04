@@ -54,7 +54,7 @@ export function BookingDetail({ id }: { id: string }) {
         <>
           <button type="button" onClick={() => setLate(true)} className="mt-4 flex h-[52px] w-full items-center justify-center gap-2 rounded-full bg-guava text-[16px] font-bold text-white"><Icon n="clock" s={18} />{t("late")}</button>
           <div className="mt-3 flex gap-3">
-            {b.latitude != null && <a href={`https://www.google.com/maps/dir/?api=1&destination=${b.latitude},${b.longitude}`} target="_blank" rel="noopener noreferrer" className={act}><Icon n="route" s={17} />{t("directions")}</a>}
+            {b.latitude != null && <a href={`https://www.google.com/maps/search/?api=1&query=${b.latitude},${b.longitude}`} target="_blank" rel="noopener noreferrer" className={act}><Icon n="route" s={17} />{t("directions")}</a>}
             <Link href={`/salon/${b.companyId}`} className={act}>{t("rebook")}</Link>
           </div>
           <button type="button" onClick={() => setCancel(true)} className="mt-6 w-full text-center text-[14px] font-bold text-gink">{t("cancel")}</button>

@@ -436,7 +436,7 @@ export function SalonView({ profile: p, portfolio, hours }: { profile: PublicSal
                             <span className="truncate text-[13px] font-extrabold text-ink">{where}</span>
                           </span>
                         )}
-                        <a href={`https://www.google.com/maps/dir/?api=1&destination=${p.latitude},${p.longitude}`} target="_blank" rel="noopener noreferrer"
+                        <a href={`https://www.google.com/maps/search/?api=1&query=${p.latitude},${p.longitude}`} target="_blank" rel="noopener noreferrer"
                           className="absolute bottom-2.5 right-2.5 inline-flex h-10 items-center gap-1.5 rounded-full bg-violet px-4 text-[13.5px] font-bold text-white shadow-cta transition hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white motion-safe:active:scale-[.97]">
                           <Icon n="route" s={15} />Marşrut al
                         </a>
