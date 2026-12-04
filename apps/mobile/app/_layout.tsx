@@ -13,7 +13,7 @@ import { PermissionIntro } from '@/components/PermissionIntro';
 import { ModerationHost } from '@/components/ModerationSheet';
 import { Opening } from '@/components/Opening';
 import { useRefLinks } from '@/lib/ref-links';
-import { PlatformGate } from '@/components/Soon';
+import { PlatformGate, UpdateNudge } from '@/components/Soon';
 import { invalidate, topicsOfPush } from '@/lib/live';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -60,6 +60,7 @@ function Shell() {
       <PermissionIntro />
       <ModerationHost />
       <Opening />
+      <UpdateNudge />
     </>
   );
 }

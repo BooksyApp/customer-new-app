@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Linking, StyleSheet, View } from 'react-native';
+import { Linking, Platform, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import Constants from 'expo-constants';
 import { Pressable } from '@/components/Pressable';
@@ -63,7 +63,7 @@ function NRow({ icon, title, sub, right, extra, last }: { icon: string; title: s
 /** Ayarlar: account, notifications (per type and channel + phone push), appearance and language, privacy and legal, help, sign out, delete account, version. Signed out: appearance, language, legal, help. */
 export default function Settings() {
   const { t, mode, setMode } = useTheme(); const { t: tr, lang, setLang } = useI18n(); const s = useSession(); const feat = A.useFeatures();
-  const prefs = useLoad(A.notifPrefs); const cons = useLoad(A.consent); const prof = useLoad(A.profile);
+  const prefs = useLoad(A.notifPrefs); const cons = useLoad(A.consent); const prof = useLoad(A.profile); const ctx = useLoad(A.contexts);
   const [sheet, setSheet] = useState<null | 'pw' | 'privacy' | 'licenses' | 'out' | 'del'>(null);
   const [cur, setCur] = useState(''); const [nw, setNw] = useState(''); const [m, setM] = useState<string | null>(null);
   const [pw, setPw] = useState(''); const [delErr, setDelErr] = useState(false); const [saveErr, setSaveErr] = useState(false);
@@ -78,6 +78,10 @@ export default function Settings() {
   };
   const setCons = (b: Partial<A.Consent>) => { if (!tk || !cons.d) return; setSaveErr(false); cons.setD({ ...cons.d, ...b }); A.setConsent(tk, b).then(cons.setD).catch(fail(cons.reload)); };
   const doDelete = async () => { setDelErr(false); try { await A.deleteAccount(tk!, pw); setSheet(null); await signOut(); } catch { setDelErr(true); } };
+  const cx = ctx.d; const salonNames = cx ? cx.salons.map((x) => x.name).filter(Boolean).join(', ') : '';
+  const bizShow = !!cx && (cx.salons.length > 0 || cx.pendingInvites.length > 0 || cx.canOpenSalon);
+  const bizSub = cx && cx.salons.length > 0 ? (salonNames || tr('acBizAdd')) : cx && cx.pendingInvites.length > 0 ? tr('acBizInvited') : tr('acBizAdd');
+  const openBiz = () => { const u = feat?.appStoreUrls; const url = (Platform.OS === 'ios' ? u?.ios : u?.androidOptin || u?.android) || 'https://business.getbooqi.tech'; Linking.openURL(url).catch(() => {}); };
   const themes: [typeof mode, string][] = [['system', 'acSystem'], ['light', 'acLight'], ['dark', 'acDark']];
   const langs: [Lang, string][] = [['az', 'Azərbaycan'], ['en', 'English'], ['ru', 'Русский']];
   const L = { bg: '#fbf7f2', card: '#efe8df', l1: '#e3dace', l2: '#6f52ed' }; const D = { bg: '#14111d', card: '#2a2538', l1: '#332d40', l2: '#6f52ed' };
@@ -104,6 +108,7 @@ export default function Settings() {
             </Pressable>
             <Row icon="lock" label={tr('acChangePw')} onPress={() => { setCur(''); setNw(''); setM(null); setSheet('pw'); }} />
           </Group>
+          {bizShow ? <Group style={{ marginTop: 12 }}><Row icon="store" label={tr('acBiz')} sub={bizSub} onPress={openBiz} /></Group> : null}
 
           <GLbl>{tr('acNotifs')}</GLbl>
           {saveErr ? <Text accessibilityRole="alert" style={{ fontFamily: font.s, fontSize: 12.5, color: red, marginTop: 8, marginHorizontal: 4 }}>{tr('stSaveFail')}</Text> : null}
@@ -200,7 +205,7 @@ export default function Settings() {
       <BottomSheet open={sheet === 'del'} onClose={() => setSheet(null)}>
         <View style={{ padding: 20, gap: 6 }}>
           <Text style={sheetTitle}>{tr('acDeleteAcc')}</Text>
-          <Text style={{ fontFamily: font.s, fontSize: 14, lineHeight: 20, color: t.muted }}>{tr('acDeleteText')}</Text>
+          <Text style={{ fontFamily: font.s, fontSize: 14, lineHeight: 20, color: t.muted }}>{tr('acDeleteText')}{cx && cx.salons.length > 0 ? ` ${tr('acDeleteBiz')}` : ''}</Text>
           <Field label={tr('password')} value={pw} onChangeText={setPw} secureTextEntry error={delErr} />
           <Button label={tr('acDeleteDo')} kind="outline" onPress={doDelete} disabled={!pw} style={{ marginTop: 12 }} />
           <Button label={tr('acCancel')} kind="soft" onPress={() => setSheet(null)} style={{ marginTop: 8 }} />
