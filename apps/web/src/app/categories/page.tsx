@@ -1,5 +1,7 @@
 import Link from "next/link";
 
+import { MobileTopBar } from "@/components/MobileTopBar";
+
 import { api } from "@/lib/api";
 import { pageMeta } from "@/lib/seo";
 
@@ -72,13 +74,14 @@ export default async function CategoriesPage() {
   return (
     <div className="wrap py-8 md:py-12">
       <style>{CSS}</style>
+      <MobileTopBar />
       <nav aria-label="breadcrumb" className="mb-3 text-[13px] font-semibold text-muted">
         <Link href="/" className="hover:text-ink">Ana səhifə</Link> <span aria-hidden>/</span> <span className="text-ink">Kateqoriyalar</span>
       </nav>
       <h1 className="text-[32px] font-extrabold leading-[1.05] tracking-[-0.035em] md:text-[44px]">
         Bütün <span className="bg-gradient-to-r from-[#6f52ed] via-[#a36cf0] to-[#f0698f] bg-clip-text text-transparent">kateqoriyalar</span>
       </h1>
-      <ul className="mt-10 grid grid-cols-3 gap-x-3 gap-y-8 sm:grid-cols-4 sm:gap-x-4 lg:grid-cols-6 md:mt-14 md:gap-y-11">
+      <ul className="mt-8 grid grid-cols-3 gap-x-2.5 gap-y-6 sm:grid-cols-4 sm:gap-x-4 lg:grid-cols-6 md:mt-14 md:gap-y-11">
         {rows.map((c, i) => {
           const key = `${c.slug ?? ""} ${c.name}`;
           const art = artOf(key);
@@ -88,7 +91,7 @@ export default async function CategoriesPage() {
               <Link href={`/search?category=${encodeURIComponent(c.name)}`}
                 className="ctile group block rounded-[24px] text-ink outline-none focus-visible:ring-2 focus-visible:ring-violet focus-visible:ring-offset-4 focus-visible:ring-offset-canvas"
                 style={{ "--i": i, "--tilt": `${i % 2 ? 3 : -3}deg`, "--glow": t.glow } as React.CSSProperties}>
-                <span className="ctile-card relative flex w-full h-[150px] flex-col items-center justify-end rounded-[24px] px-2 pb-3.5 md:h-[164px]"
+                <span className="ctile-card relative flex w-full h-[106px] flex-col items-center justify-end rounded-[22px] px-1.5 pb-2.5 md:h-[164px] md:rounded-[24px] md:px-2 md:pb-3.5"
                   style={{ boxShadow: "0 1px 0 rgba(255,255,255,.75) inset, 0 1px 2px rgba(29,23,48,.05), 0 12px 28px -18px " + t.glow }}>
                   {/* Layered surface: tone, light mesh, coloured blob, grain, inner ring, shine. */}
                   <span aria-hidden className="absolute inset-0 overflow-hidden rounded-[24px]"
@@ -98,7 +101,7 @@ export default async function CategoriesPage() {
                     <span className="ctile-shine absolute inset-y-0 left-0 w-1/2 bg-gradient-to-r from-transparent via-white/55 to-transparent" />
                   </span>
                   {/* The picture: an arch that breaks out of the tile's top edge. */}
-                  <span aria-hidden className="absolute left-1/2 top-0 h-[104px] w-[84px] -translate-x-1/2 -translate-y-6 md:h-[116px] md:w-[92px]">
+                  <span aria-hidden className="absolute left-1/2 top-0 h-[72px] w-[58px] -translate-x-1/2 -translate-y-4 md:h-[116px] md:w-[92px] md:-translate-y-6">
                     <span className="ctile-glow absolute inset-x-1 bottom-0 top-6 rounded-full opacity-70 blur-xl" style={{ background: t.glow }} />
                     <span className="ctile-arch absolute inset-0 overflow-hidden rounded-b-[22px] rounded-t-full border-[3px] border-white"
                       style={{ boxShadow: `0 14px 24px -10px ${t.glow}, 0 2px 6px rgba(29,23,48,.12)`, background: art ? "#eee" : `linear-gradient(160deg, ${t.a}, ${t.b})` }}>
@@ -108,13 +111,13 @@ export default async function CategoriesPage() {
                         <>
                           <span className="absolute -right-5 -top-3 h-16 w-16 rounded-full bg-white/20" />
                           <span className="absolute -bottom-6 -left-4 h-20 w-20 rounded-full bg-white/15" />
-                          <svg className="absolute left-1/2 top-[54%] h-11 w-11 -translate-x-1/2 -translate-y-1/2 text-white drop-shadow-[0_4px_8px_rgba(0,0,0,.18)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d={iconOf(key)} /></svg>
+                          <svg className="absolute left-1/2 top-[54%] h-8 w-8 md:h-11 md:w-11 -translate-x-1/2 -translate-y-1/2 text-white drop-shadow-[0_4px_8px_rgba(0,0,0,.18)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d={iconOf(key)} /></svg>
                         </>
                       )}
                       <span className="absolute inset-0 rounded-b-[19px] rounded-t-full bg-gradient-to-b from-white/25 via-transparent to-transparent" />
                     </span>
                   </span>
-                  <span className="relative line-clamp-2 text-center text-[13.5px] font-extrabold leading-[1.15] tracking-[-0.015em] md:text-[14.5px]">{c.label}</span>
+                  <span className="relative line-clamp-2 text-center text-[12.5px] font-extrabold leading-[1.15] tracking-[-0.015em] md:text-[14.5px]">{c.label}</span>
                 </span>
               </Link>
             </li>

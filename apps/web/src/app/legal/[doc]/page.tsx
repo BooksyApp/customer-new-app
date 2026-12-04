@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { apiBase } from "@/lib/api";
 import { legalBody, TERMS_UPDATED_BY_LOCALE, withSupportEmail, type LegalKind } from "@/lib/legal";
 import { apiFetch } from "@/lib/apiFetch";
+import { MobileTopBar } from "@/components/MobileTopBar";
 
 const KINDS: LegalKind[] = ["terms", "privacy", "cookies"];
 
@@ -40,6 +41,7 @@ export default async function LegalPage({ params }: { params: Promise<{ doc: str
   }
   return (
     <div className="wrap max-w-3xl scroll-smooth py-8 md:py-12">
+      <MobileTopBar />
       <p className="text-[12px] font-extrabold uppercase tracking-wider text-vtext">booqi · {t("lastUpdated", { date: TERMS_UPDATED_BY_LOCALE[locale] ?? TERMS_UPDATED_BY_LOCALE.en })}</p>
       <h1 className="h1 mt-2">{t(`${kind}Title` as "termsTitle")}</h1>
       <p className="mt-5 rounded-2xl border border-line bg-surface px-4 py-3 text-[13.5px] leading-snug text-muted">{t("reviewNotice")}{locale !== "az" ? ` ${t("translationNotice")}` : ""}</p>

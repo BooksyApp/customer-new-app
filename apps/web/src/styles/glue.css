@@ -16,7 +16,7 @@ body.prod{font-family:var(--font-jakarta),"Plus Jakarta Sans",system-ui,sans-ser
 .sc{position:relative}
 .sc .bd{position:relative}
 @media (max-width:1099px) and (min-width:900px){.rail-d.c4{grid-template-columns:repeat(2,1fr)!important}.rail-d.c3{grid-template-columns:repeat(2,1fr)!important}.g12>*{grid-column:span 12!important}}
-.ft{margin-top:56px;padding-left:clamp(24px,5.6vw,80px);padding-right:clamp(24px,5.6vw,80px)}
+.ft{padding-left:clamp(24px,5.6vw,80px);padding-right:clamp(24px,5.6vw,80px)}
 @media (max-width:899px){.ft{padding-bottom:110px}.ft .g12>*{grid-column:span 12!important}.ft .g12{gap:20px!important}}
 .mrail{scroll-padding:0 16px}
 
@@ -170,3 +170,11 @@ html[data-off~="platform_referral"] :is([data-flag~="platform_referral"],[data-g
 html[data-off~="ilk100_home"] [data-flag~="ilk100_home"],
 html[data-off~="dark_mode"] :is([data-flag~="dark_mode"],[data-act="theme"]),
 html[data-off~="nosignup"] :is([data-go*="mode=up"],a[href*="mode=up"]){display:none!important}
+
+/* Desktop footer: room above it on every page (the phone footer is a different block, below). */
+footer.ft{margin-top:56px}
+/* Phone footer (W23 frame): its dark panel was absolutely positioned inside a frame that collapses, so it ended early and the
+   links sat white-on-cream. Make the panel a normal block that grows with its content. */
+.ftw .mb{padding-bottom:0!important}
+.ftw .mb > div[style*="position:absolute"]{position:relative!important;inset:auto!important;margin:0 -16px!important;padding-top:36px!important;padding-bottom:110px!important}
+@media (max-width:899px){.ftw{margin-top:32px}}
