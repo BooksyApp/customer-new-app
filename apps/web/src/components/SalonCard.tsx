@@ -5,7 +5,8 @@ import { realCover } from "@/lib/format";
 import { formatServicePrice } from "@booqi/shared/price";
 import { salonPath, type PublicSalon } from "@/lib/api";
 import { Icon } from "./Icon";
-import { categoryText, salonCategories } from "@/lib/salon-categories";
+import { salonCategories } from "@/lib/salon-categories";
+import { CatChip } from "./CatChip";
 
 /**
  * A salon in a shelf or grid. No time pills here by rule: times show only once a service is known.
@@ -32,7 +33,7 @@ export function SalonCard({ salon, locale, photo, sponsored, sponsoredLabel, met
           ) : null}
         </div>
         <div className="mt-1 flex items-center gap-1.5 overflow-hidden text-[13px] text-muted">
-          {salonCategories(salon).slice(0, 3).map((c) => <span key={c} className="shrink-0 whitespace-nowrap rounded-full bg-fill px-2 py-0.5 text-[12px] font-semibold text-ink">{categoryText(c)}</span>)}
+          {salonCategories(salon).slice(0, 3).map((c) => <CatChip key={c} raw={c} />)}
           {(meta ?? salon.city) && <span className="min-w-0 truncate">{meta ?? salon.city}</span>}
         </div>
         {(from ?? (salon.minPrice != null ? formatServicePrice({ price: salon.minPrice, priceType: "FROM", currency: salon.currency }, locale) : null)) && (

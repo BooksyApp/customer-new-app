@@ -16,7 +16,8 @@ import { Icon } from "./Icon";
 import { SalonLooks } from "./LooksExplore";
 import { Sheet } from "./Sheet";
 import { Sk } from "./Skeletons";
-import { categoryText, salonCategories } from "@/lib/salon-categories";
+import { salonCategories } from "@/lib/salon-categories";
+import { useCategoryLabel } from "./useCategoryLabel";
 
 /** A calm placeholder for a section the salon has not filled in yet: icon, one line, an optional action. */
 function EmptyBlock({ kind, title, body, action }: { kind: "services" | "team" | "reviews" | "works"; title: string; body: string; action?: React.ReactNode }) {
@@ -64,6 +65,7 @@ const dayName = (d: string) => AZ_DAYS[DAYS.indexOf(d.toUpperCase())] ?? d;
  * a sticky book bar on phone and a sticky summary card on desktop. Live data only: services and slots from the API.
  */
 export function SalonView({ profile: p, portfolio, hours }: { profile: PublicSalonProfile; portfolio: StaffWorkPhoto[]; hours: BusinessHoursItem[] }) {
+  const catLabel = useCategoryLabel();
   const router = useRouter();
   const cur = !p.currency || p.currency === "AZN" ? "₼" : p.currency;
   const price = (s: PublicService) => fmtPrice(s.price ?? null, cur, s.priceType ?? (s.priceFrom ? "FROM" : null), s.priceMax);
@@ -225,7 +227,7 @@ export function SalonView({ profile: p, portfolio, hours }: { profile: PublicSal
       <div className="relative">
         <div className="md:wrap md:pt-6">
           <nav aria-label="breadcrumb" className="mb-3 hidden text-[13px] text-muted md:block">
-            <Link href="/" className="hover:text-ink">Kəşf</Link> / {salonCategories(p)[0] && <><Link href={`/search?category=${encodeURIComponent(salonCategories(p)[0])}`} className="hover:text-ink">{categoryText(salonCategories(p)[0])}</Link> / </>}{p.city && <>{p.city} / </>}<span className="text-ink">{p.name}</span>
+            <Link href="/" className="hover:text-ink">Kəşf</Link> / {salonCategories(p)[0] && <><Link href={`/search?category=${encodeURIComponent(salonCategories(p)[0])}`} className="hover:text-ink">{catLabel(salonCategories(p)[0])}</Link> / </>}{p.city && <>{p.city} / </>}<span className="text-ink">{p.name}</span>
           </nav>
           <div className="relative grid md:grid-cols-4 md:grid-rows-2 md:gap-2 md:overflow-hidden md:rounded-[24px]">
             <div className="relative h-[300px] overflow-hidden bg-fill md:col-span-2 md:row-span-2 md:h-[420px]">
@@ -251,7 +253,7 @@ export function SalonView({ profile: p, portfolio, hours }: { profile: PublicSal
             <h1 className="flex flex-wrap items-center gap-2 text-[28px] font-extrabold leading-[1.1] tracking-tight text-ink md:text-[40px]">{p.name}{p.verified && <Icon n="verified" s={24} className="text-vtext" />}</h1>
             {salonCategories(p).length > 0 && (
               <div className="mt-2 flex flex-wrap gap-1.5">
-                {salonCategories(p).slice(0, 3).map((c) => <Link key={c} href={`/search?category=${encodeURIComponent(c)}`} className="rounded-full bg-fill px-3 py-1 text-[12.5px] font-semibold text-ink hover:bg-gsoft">{categoryText(c)}</Link>)}
+                {salonCategories(p).slice(0, 3).map((c) => <Link key={c} href={`/search?category=${encodeURIComponent(c)}`} className="rounded-full bg-fill px-3 py-1 text-[12.5px] font-semibold text-ink hover:bg-gsoft">{catLabel(c)}</Link>)}
               </div>
             )}
             <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[14px]">

@@ -3,6 +3,7 @@
  * Only text, images and spec-class markup built by lib/spec/h.ts are written; nothing here invents a class.
  * Blocks whose API is still deferred are hidden unless NEXT_PUBLIC_USE_MOCKS=true.
  */
+import { categoryLabel, loadCategoryLabels } from "@/lib/category-labels";
 import { flagOn, platformFeatures } from "@/lib/features";
 import { clientMarket } from "@/lib/market";
 import { api, assetUrl, salonPath, type Look, type PublicSalon, type SavedSalon } from "@/lib/api";
@@ -61,7 +62,7 @@ export function toCard(s: PublicSalon, dist?: number | null): Card {
   if (!photos.length) photos.push(brandFallback(s.name, false, s.category)); // salon without photos: booqi's own generated picture
   return {
     href: salonPath(s), name: s.name, rating: s.ratingAverage, count: s.reviewCount,
-    meta: [s.category, dist != null ? km(dist) : null].filter(Boolean).join(" · "),
+    meta: [s.category ? categoryLabel(s.category, document.documentElement.lang || "az") : null, dist != null ? km(dist) : null].filter(Boolean).join(" · "),
     where: [s.city, s.businessAddress].filter(Boolean).slice(0, 2).join(" · "),
     price: s.minPrice != null ? `${fmt(s.minPrice)} ${c}-dan` : "",
     chips: s.topServices ?? [], photos,
@@ -792,3 +793,6 @@ export async function hydrateMe(ctx: Ctx) {
     }
   } catch { /* frame stays */ }
 }
+
+// Warm the category-name catalog so card meta lines read in the visitor's language (first paint may use the readable fallback).
+if (typeof document !== "undefined") void loadCategoryLabels(document.documentElement.lang || "az");
