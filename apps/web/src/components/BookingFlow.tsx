@@ -12,6 +12,7 @@ import { realCover } from "@/lib/format";
 import { cancelWindowText, fmtPrice, fmtTotal, linePrice } from "@/lib/booking-pricing";
 import { bookingErrorText } from "@/lib/booking-errors";
 import { useSession } from "@/lib/session";
+import { track } from "@/lib/track";
 import { Block, BookNav, Cta, Ring, SectionHead, StepBar } from "./blocks";
 import { Icon } from "./Icon";
 import { TimeGridSkeleton } from "./Skeletons";
@@ -165,10 +166,12 @@ export function BookingFlow({ profile: p }: { profile: PublicSalonProfile }) {
         }
         setPending(st === "PENDING");
         setDone(r.visitId);
+        track("booking_created");
       } else {
         const r = await api.createBooking(token, { businessId: p.id, serviceId: svc.id, staffId: staffId !== "any" ? staffId : undefined, appointmentDate: date, startTime: time, notes: note.trim() || undefined, paymentPreference: "SALON", locale, source: bookingSource(), addonIds: adIds.length ? adIds : undefined, answers: answerList(svc) });
         setPending(String((r as { status?: unknown }).status ?? "").toUpperCase() === "PENDING");
         setDone(String((r as { id?: unknown }).id ?? ""));
+        track("booking_created");
       }
     } catch (e) { if (e instanceof ApiError && e.status < 500) setErr(bookingErrorText(e, "Rezerv edilmədi. Yenidən cəhd edin.")); else setFailed(true); } finally { setBusy(false); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -233,8 +236,8 @@ export function BookingFlow({ profile: p }: { profile: PublicSalonProfile }) {
         set({ st: enc || null, time: null }); setPickTime(null); break;
       }
       case "day": set({ date: v, time: null }); setPickTime(null); break;
-      case "slot": setPickTime(v); break;
-      case "toReview": if (pickTime) set({ date: day, time: pickTime }); break;
+      case "slot": setPickTime(v); track("slot_selected", `${p.id}|${day}|${v}`); break;
+      case "toReview": if (pickTime) { set({ date: day, time: pickTime }); track("checkout_started", `${p.id}|${day}|${pickTime}`); } break;
       case "confirm": void confirm(); break;
       case "back":
         if (step === "review") set({ time: null });

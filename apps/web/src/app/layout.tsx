@@ -10,6 +10,7 @@ import { ImgSrcset } from "@/components/ImgSrcset";
 import { cspNonce } from "@/lib/nonce";
 import { StoryHost } from "@/components/StoryViewer";
 import { BookingSourceTracker } from "@/components/BookingSourceTracker";
+import { FunnelTracker } from "@/components/FunnelTracker";
 import { LocationPrompt } from "@/components/LocationPrompt";
 import { MobileBack } from "@/components/MobileBack";
 import { PopularSearches } from "@/components/PopularSearches";
@@ -57,6 +58,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <StoryHost />
           <ImgSrcset />
           <BookingSourceTracker />
+          <FunnelTracker />
           <LocationPrompt />
           <MobileBack />
           <PopularSearches />

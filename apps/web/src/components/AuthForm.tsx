@@ -7,6 +7,7 @@ import { api, ApiError, isVerifyNeeded, wrongAccount, type AuthResponse } from "
 import { accountApi } from "@/lib/api-account";
 import { safeNext } from "@/lib/safe-next";
 import { useSession } from "@/lib/session";
+import { track } from "@/lib/track";
 import { esc } from "@/lib/spec/h";
 import d16 from "@/spec-html/W16.desktop.html";
 import m16 from "@/spec-html/W16.mobile.html";
@@ -35,6 +36,7 @@ export function AuthForm() {
   const [err, setErr] = useState(""), [busy, setBusy] = useState(false), [show, setShow] = useState(false);
   const next = safeNext(sp.get("next"), "/");
   // Email OTP: the code step after sign-up, or after signing in to an unverified account.
+  useEffect(() => { if (mode === "up") track("signup_started", "up"); }, [mode]);
   const [verify, setVerify] = useState<{ from: "in" | "up"; resendAfter: number; notice?: string } | null>(null);
 
   /** Signed in: the sign-up's name/phone go onto the profile (sent after the session exists). */
@@ -50,6 +52,7 @@ export function AuthForm() {
     setBusy(true); setErr("");
     try {
       const r = mode === "in" ? await api.login({ email: v.email.trim(), password: v.pw }) : await api.register({ email: v.email.trim(), password: v.pw, referralCode: v.ref.trim() || undefined });
+      if (mode === "up") track("signup_done");
       if (isVerifyNeeded(r)) { setVerify({ from: "up", resendAfter: r.resendAfterSeconds }); return; }
       await finish(r, mode === "up");
     } catch (x) {
